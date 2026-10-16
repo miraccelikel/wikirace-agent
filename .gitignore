@@ -1,0 +1,7 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Veri: indirilen dökümler ve üretilen ara dosyalar depoya girmez
+/data/

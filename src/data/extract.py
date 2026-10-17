@@ -5,9 +5,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
 WIKISPEEDIA_DIR = RAW_DIR / "wikispeedia"
 
+# download.py arşivleri açılacakları klasöre indirir
 ARCHIVES = [
-    RAW_DIR / "wikispeedia_paths-and-graph.tar.gz",
-    RAW_DIR / "wikispeedia_articles_plaintext.tar.gz",
+    WIKISPEEDIA_DIR / "wikispeedia_paths-and-graph.tar.gz",
+    WIKISPEEDIA_DIR / "wikispeedia_articles_plaintext.tar.gz",
 ]
 
 

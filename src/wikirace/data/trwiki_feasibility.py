@@ -13,10 +13,11 @@ from urllib.parse import quote
 
 import numpy as np
 
-from sqldump import iter_int_chunks, iter_rows
-from trwiki import DUMP_DATE, MAIN_NAMESPACE, PROJECT_ROOT, REQUIRED_COLUMNS, dump_path, missing_dumps
+from wikirace.data.sqldump import iter_int_chunks, iter_rows
+from wikirace.data.trwiki import DUMP_DATE, MAIN_NAMESPACE, REQUIRED_COLUMNS, dump_path, missing_dumps
+from wikirace.paths import DATA_DIR, INTERIM_DIR
 
-OUT_DIR = PROJECT_ROOT / "data" / "interim" / "trwiki_feasibility"
+OUT_DIR = INTERIM_DIR / "trwiki_feasibility"
 SUBGRAPH_SIZE = 1000
 N_SAMPLES = 5            # canlı sayfayla elle karşılaştırılacak madde sayısı
 SEED = 42
@@ -108,7 +109,7 @@ def main() -> None:
     missing = missing_dumps()
     if missing:
         listed = "\n".join(f"  {p}" for p in missing)
-        raise SystemExit(f"Eksik döküm dosyaları:\n{listed}\nÖnce: python src/data/download.py trwiki")
+        raise SystemExit(f"Eksik döküm dosyaları:\n{listed}\nÖnce: python -m wikirace.data.download trwiki")
 
     start = time.perf_counter()
 
@@ -159,7 +160,7 @@ def main() -> None:
         f.write("# FORMAT: kaynak\thedef\n")
         for source, target in sub_edges:
             f.write(f"{id_to_title[source]}\t{id_to_title[target]}\n")
-    step(f"Alt graf yazıldı: {OUT_DIR.relative_to(PROJECT_ROOT)}")
+    step(f"Alt graf yazıldı: {OUT_DIR.relative_to(DATA_DIR)}")
 
     # 3. Canlı sayfayla elle karşılaştırma için örnek maddeler
     sample_dir = OUT_DIR / "samples"
@@ -177,7 +178,7 @@ def main() -> None:
             f.write("# * işaretli linkler alt grafta da var\n")
             for t in targets:
                 f.write(f"{'*' if in_subgraph[t] else ' '} {id_to_title[t].replace('_', ' ')}\n")
-        print(f"  {title.replace('_', ' ')}: {len(targets)} link -> {path.relative_to(PROJECT_ROOT)}")
+        print(f"  {title.replace('_', ' ')}: {len(targets)} link -> {path.relative_to(DATA_DIR)}")
         print(f"    {url}")
 
     print(

@@ -2,8 +2,12 @@ from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-GRAPH_DIR = PROJECT_ROOT / "data" / "raw" / "wikispeedia" / "wikispeedia_paths-and-graph"
+from wikirace.graph import Graph
+from wikirace.paths import INTERIM_DIR, WIKISPEEDIA_DIR
+from wikirace.tfidf import TfidfIndex
+
+GRAPH_DIR = WIKISPEEDIA_DIR / "wikispeedia_paths-and-graph"
+TEXT_DIR = WIKISPEEDIA_DIR / "plaintext_articles"
 
 # Öneri belgesinde ve SNAP sayfasında verilen boyutlar
 EXPECTED = {
@@ -34,9 +38,53 @@ def load_graph() -> tuple[list[str], list[tuple[str, str]]]:
     return articles, links
 
 
+def build_graph() -> tuple[Graph, list[str]]:
+    """CSR graf ve düğüm no -> madde adı listesi (articles.tsv sırasıyla).
+
+    Kendine linkler (110 tane) grafa alınmaz; bir sayfadan kendisine gitmek
+    oyunda anlamsızdır.
+    """
+    articles, links = load_graph()
+    node_ids = {title: i for i, title in enumerate(articles)}
+    sources = [node_ids[s] for s, _ in links]
+    targets = [node_ids[d] for _, d in links]
+    return Graph.from_edges(len(articles), sources, targets), articles
+
+
+def load_tfidf(articles: list[str]) -> TfidfIndex:
+    """Madde düz metinlerinden TF-IDF indeksi; ilk hesaplamadan sonra diskten okunur."""
+    cache = INTERIM_DIR / "wikispeedia_tfidf.npz"
+    if cache.exists():
+        index = TfidfIndex.load(cache)
+        if index.n_documents == len(articles):
+            return index
+
+    def texts() -> Iterator[str]:
+        for title in articles:
+            yield (TEXT_DIR / f"{title}.txt").read_text(encoding="utf-8", errors="replace")
+
+    index = TfidfIndex.fit(texts())
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    index.save(cache)
+    return index
+
+
+def load_human_paths() -> list[list[str]]:
+    """Tamamlanmış insan yolları; geri tıklamalar '<' olarak yoldadır."""
+    return [row[3].split(";") for row in read_tsv(GRAPH_DIR / "paths_finished.tsv")]
+
+
+def read_distance_matrix() -> Iterator[str]:
+    """Veri setindeki en kısa yol matrisi; i. satırın j. karakteri i'den j'ye uzaklık ('_': yol yok)."""
+    with (GRAPH_DIR / "shortest-path-distance-matrix.txt").open(encoding="utf-8") as f:
+        for line in f:
+            if not line.startswith("#") and line.strip():
+                yield line.strip()
+
+
 def main() -> None:
     if not GRAPH_DIR.exists():
-        raise SystemExit(f"Klasör yok: {GRAPH_DIR}\nÖnce extract.py'yi çalıştır.")
+        raise SystemExit(f"Klasör yok: {GRAPH_DIR}\nÖnce: python -m wikirace.data.extract")
 
     articles, links = load_graph()
     article_set = set(articles)

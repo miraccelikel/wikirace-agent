@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wikirace"
+version = "0.1.0"
+description = "Türkçe Vikipedi'de yalnızca yerel bilgiyle gezinen Wikirace ajanı"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = [
+    "networkx>=3.0",  # yalnızca testlerde sonuçları doğrulamak için
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+wikirace = "wikirace.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["data: indirilmiş veri setini gerektirir; veri yoksa atlanır"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]

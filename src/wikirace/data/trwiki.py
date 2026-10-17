@@ -1,8 +1,9 @@
 import os
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TRWIKI_DIR = PROJECT_ROOT / "data" / "raw" / "trwiki"
+from wikirace.paths import RAW_DIR
+
+TRWIKI_DIR = RAW_DIR / "trwiki"
 
 OFFICIAL_DUMPS = "https://dumps.wikimedia.org"
 # Ana sunucu yavaşsa resmî aynalardan biri verilebilir, ör.

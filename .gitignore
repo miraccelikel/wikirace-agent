@@ -2,6 +2,8 @@
 __pycache__/
 *.py[cod]
 .venv/
+*.egg-info/
+build/
 
 # Veri: indirilen dökümler ve üretilen ara dosyalar depoya girmez
 /data/

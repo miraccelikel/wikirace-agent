@@ -1,8 +1,7 @@
 from collections import defaultdict
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-WIKISPEEDIA_DIR = PROJECT_ROOT / "data" / "raw" / "wikispeedia"
+from wikirace.paths import WIKISPEEDIA_DIR
 
 PREVIEW_LINES = 15        # her dosyadan gösterilecek satır sayısı
 SAMPLE_LINES = 5          # kalabalık klasörlerdeki örnek dosya için
@@ -33,7 +32,7 @@ def preview(path: Path, n_lines: int) -> None:
 
 def main() -> None:
     if not WIKISPEEDIA_DIR.exists():
-        raise SystemExit(f"Klasör yok: {WIKISPEEDIA_DIR}\nÖnce extract.py'yi çalıştır.")
+        raise SystemExit(f"Klasör yok: {WIKISPEEDIA_DIR}\nÖnce: python -m wikirace.data.extract")
 
     files = sorted(
         p for p in WIKISPEEDIA_DIR.rglob("*")

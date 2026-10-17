@@ -7,10 +7,11 @@ aynı kurallarla karşılaştırılır. Farklar elle incelenmek üzere listeleni
 """
 import requests
 
-from download import USER_AGENT
-from trwiki import DUMP_DATE, MAIN_NAMESPACE, PROJECT_ROOT
+from wikirace.data.download import USER_AGENT
+from wikirace.data.trwiki import DUMP_DATE, MAIN_NAMESPACE
+from wikirace.paths import INTERIM_DIR
 
-SAMPLE_DIR = PROJECT_ROOT / "data" / "interim" / "trwiki_feasibility" / "samples"
+SAMPLE_DIR = INTERIM_DIR / "trwiki_feasibility" / "samples"
 API_URL = "https://tr.wikipedia.org/w/api.php"
 MAX_LISTED = 15   # her yönde gösterilecek en fazla fark
 
@@ -51,7 +52,7 @@ def live_links(session: requests.Session, title: str) -> set[str]:
 def main() -> None:
     samples = sorted(SAMPLE_DIR.glob("*.txt"))
     if not samples:
-        raise SystemExit(f"Örnek bulunamadı: {SAMPLE_DIR}\nÖnce trwiki_feasibility.py'yi çalıştır.")
+        raise SystemExit(f"Örnek bulunamadı: {SAMPLE_DIR}\nÖnce: python -m wikirace.data.trwiki_feasibility")
 
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT

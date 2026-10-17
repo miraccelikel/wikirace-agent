@@ -4,14 +4,12 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import urlparse, unquote
+from urllib.parse import unquote, urlparse
 
 import requests
 
-from trwiki import TABLES, checksums_url, dump_path, dump_url
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RAW_DIR = PROJECT_ROOT / "data" / "raw"
+from wikirace.data.trwiki import TABLES, checksums_url, dump_path, dump_url
+from wikirace.paths import RAW_DIR
 
 # YENİ: iletişim adresi koddan değil ortam değişkeninden okunuyor
 CONTACT = os.environ.get("WIKIRACE_CONTACT", "iletisim-belirtilmedi")
@@ -140,7 +138,7 @@ def verify_trwiki() -> None:
 
 
 if __name__ == "__main__":
-    # Kullanım: python src/data/download.py [wikispeedia|trwiki]
+    # Kullanım: python -m wikirace.data.download [wikispeedia|trwiki]
     name = sys.argv[1] if len(sys.argv) > 1 else "wikispeedia"
     if name not in DATASETS:
         raise SystemExit(f"Bilinmeyen veri seti: {name} (seçenekler: {', '.join(DATASETS)})")

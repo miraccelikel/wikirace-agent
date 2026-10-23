@@ -40,6 +40,9 @@ class Summary:
     median_overhead: float
     long_rate: float
     mean_costs: dict[float, float] = field(default_factory=dict)  # c -> ortalama toplam maliyet
+    # c -> bütün oyunlarda ortalama maliyet, kazanılamayan oyun tıklama sınırı kadar tıklama sayılır.
+    # Başarı oranları farklı ajanları karşılaştırmak için adil ölçüt (eşik kuralı da bununla ayarlanır).
+    penalized_costs: dict[float, float] = field(default_factory=dict)
 
     @property
     def success_rate(self) -> float:
@@ -55,13 +58,19 @@ def summarize(
     reached: np.ndarray,
     gave_up: np.ndarray,
     costs: Sequence[float] = (),
+    failure_clicks: float | None = None,
 ) -> Summary:
-    clicks, peeks, distances = clicks[reached], peeks[reached], distances[reached]
-    overhead = clicks / distances
-
     def mean(values: np.ndarray) -> float:
         return float(values.mean()) if values.size else float("nan")
 
+    penalized = {}
+    if failure_clicks is not None:
+        played = ~gave_up
+        penalized_clicks = np.where(reached, clicks, failure_clicks)[played]
+        penalized = {c: mean(penalized_clicks + c * peeks[played]) for c in costs}
+
+    clicks, peeks, distances = clicks[reached], peeks[reached], distances[reached]
+    overhead = clicks / distances
     return Summary(
         name=name,
         games=len(reached),
@@ -73,6 +82,7 @@ def summarize(
         median_overhead=float(np.median(overhead)) if overhead.size else float("nan"),
         long_rate=mean(overhead > 2),
         mean_costs={c: mean(clicks + c * peeks) for c in costs},
+        penalized_costs=penalized,
     )
 
 
@@ -101,7 +111,11 @@ def run_agent(
 
 
 def summarize_games(
-    name: str, results: Sequence[Result], distances: np.ndarray, costs: Sequence[float] = ()
+    name: str,
+    results: Sequence[Result],
+    distances: np.ndarray,
+    costs: Sequence[float] = (),
+    failure_clicks: float | None = None,
 ) -> Summary:
     return summarize(
         name,
@@ -111,6 +125,7 @@ def summarize_games(
         np.array([r.reached for r in results], dtype=bool),
         np.array([getattr(r, "gave_up", False) for r in results], dtype=bool),
         costs,
+        failure_clicks,
     )
 
 

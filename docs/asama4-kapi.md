@@ -103,7 +103,7 @@ Eşleştirilmiş karşılaştırma, ikisinin de kazandığı 1.471 oyunda:
 Bu bulgular, planın "giriş modeli başlık modelinden belirgin şekilde iyi değil" durumuna karşılık
 geliyor. Göz atmanın bir değeri var, ama planın denediği maliyetlerde bedelini ödemiyor.
 
-## 5. Seçenekler (karar danışmanla birlikte verilir)
+## 5. Seçenekler (karar danışmanla birlikte verilir; seçilen: 2, bkz. 6. bölüm)
 
 1. **Planın öngördüğü yol:** 14 Ekim planındaki tıklama odaklı tanıma dönmek ve bu bulguyu raporda
    sonuç olarak vermek. Mevcut çekirdeğin büyük kısmı yeniden kullanılır: graf, bölmeler, başlık
@@ -116,12 +116,75 @@ geliyor. Göz atmanın bir değeri var, ama planın denediği maliyetlerde bedel
    toplam maliyet" ister. Eşik kuralı burada hiç göz atmadığı için, RL'in kazancı göz atmadan değil
    tıklama seçiminden gelebilir. Bu, planın karar noktası kuralıyla çelişir.
 
-## 6. Yeniden üretmek için
+## 6. Karar (danışman onaylı, 23 Ekim 2026)
+
+**Seçenek 2 seçildi:** bilgi maliyetli tanım korunuyor ve göz atma maliyetleri takasın var olduğu
+aralığa çekiliyor: **c = 0,005 / 0,01 / 0,02 / 0,03.** Planın 0,05 / 0,2 / 0,5 değerlerinin yerini
+alır; RL ajanı (5. aşama) her c için ayrı eğitilir ve AS2'deki c taraması bu değerlerle yapılır.
+
+Değerlerin gerekçesi, eşik kuralının doğrulama oyunlarındaki davranışıdır. Her τ için ajanın davranışı
+c'den bağımsızdır; maliyet c ile doğrusal değiştiği için herhangi bir c'nin en iyi τ'su aynı sonuçlardan
+hesaplanır:
+
+| c | en iyi τ | davranış | hiç göz atmayana göre kazanç (doğrulama, tıklama) |
+|---|---|---|---|
+| ≤ 0,015 | 0,5 | bolca göz atar | 2,4 – 5,1 |
+| 0,02 | 0,2 | seçerek göz atar | 1,1 |
+| 0,025 | 0,05 | çok seyrek göz atar | 0,1 |
+| ≥ 0,03 | 0 | hiç göz atmaz | — |
+
+Seçilen dört değer, stratejinin bolca göz atmaktan hiç göz atmamaya geçtiği aralığın tamamını kapsar.
+c = 0,03 sabit kuralın artık göz atmadığı sınırdır.
+
+### Yeni c değerleriyle üç sabit kurallı ajan (test hedefli 2.000 çift)
+
+Seçilen eşikler: c = 0,005 ve 0,01'de τ = 0,5; c = 0,02'de τ = 0,2; c = 0,03'te τ = 0.
+
+| ajan | başarı | tıklama | göz atma |
+|---|---|---|---|
+| hiç göz atmayan | %75,6 | 14,24 | 0 |
+| hep göz atan | %80,2 | 13,08 | 120,4 |
+| eşik kuralı, c = 0,005 ve 0,01 (τ = 0,5) | %80,0 | 12,86 | 112,7 |
+| eşik kuralı, c = 0,02 (τ = 0,2) | %79,9 | 13,29 | 87,4 |
+| eşik kuralı, c = 0,03 (τ = 0) | %75,6 | 14,24 | 0 |
+
+Tıklama ve göz atma, kazanılan oyunların ortalamasıdır.
+
+Başarı oranları farklı olduğundan karşılaştırma **cezalı maliyetle** yapılır: bütün oyunlar sayılır ve
+kazanılamayan oyun 100 tıklama sayılır. Eşik kuralı da bu ölçütle ayarlanır.
+
+| ajan | c = 0,005 | c = 0,01 | c = 0,02 | c = 0,03 |
+|---|---|---|---|---|
+| random | 50,93 | 50,93 | 50,93 | 50,93 |
+| hiç göz atmayan | 35,16 | 35,16 | 35,16 | 35,16 |
+| hep göz atan | 31,81 | 33,28 | 36,23 | 39,18 |
+| eşik kuralı (o c için ayarlanmış) | **31,73** | **33,17** | 35,50 | 35,16 |
+| bfs | 3,42 | 3,42 | 3,42 | 3,42 |
+
+Aynı çiftlerde eşik kuralı ile hiç göz atmayan ajan arasındaki cezalı maliyet farkı (%95 güven aralığı):
+
+| c | fark | yorum |
+|---|---|---|
+| 0,005 | −3,43 ± 0,99 | kazanç |
+| 0,01 | −1,99 ± 1,02 | kazanç |
+| 0,02 | +0,34 ± 1,00 | fark yok; doğrulamadaki küçük kazanç teste taşınmadı |
+| 0,03 | 0 | kural göz atmıyor |
+
+**Sonuç.** Göz atmanın değeri bu aralıkta ölçülebilir ve c'ye göre değişiyor: küçük c'de seçici göz
+atma toplam maliyeti düşürüyor. c = 0,02–0,03'te sabit kural kârlı bir strateji bulamıyor. 5. aşamada
+RL ajanının eşik kuralını geçip geçemeyeceği (kapı: en az bir c'de daha düşük toplam maliyet) en çok
+bu aralıkta anlam taşır.
+
+## 7. Yeniden üretmek için
 
 ```bash
 wikirace train --graph trwiki
 wikirace eval --graph trwiki --text models --pairs 2000 --agents random,title-greedy,intro-greedy,threshold,bfs
+wikirace eval --graph trwiki --text models --pairs 2000 --agents random,title-greedy,intro-greedy,threshold,bfs --cost 0.05,0.2,0.5
 ```
+
+İlk değerlendirme komutu varsayılan (yeni) c değerleriyle 6. bölümü, sonuncusu planın ilk c değerleriyle
+3. bölümü üretir. Eşikler her c için doğrulama oyunlarının tablosundan seçilir; yeniden eğitim gerekmez.
 
 Eğitim, ölçüm ve eşik ayarı işlemcide yaklaşık 28 dakika sürer; eşik ayarı (11 τ × 1.000 doğrulama oyunu)
 bunun ~19 dakikasıdır.

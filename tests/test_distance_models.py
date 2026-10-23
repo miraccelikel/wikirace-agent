@@ -152,3 +152,16 @@ def test_threshold_infinite_peeks_everything():
     peek = CountingPeek([-3.0, -2.0, -1.0])
     assert ThresholdAgent(math.inf).act(state([-1.0, -2.0, -3.0]), peek) == 2
     assert peek.asked == [0, 1, 2]
+
+
+def test_thresholds_are_chosen_per_cost_from_cost_free_quantities():
+    from training import choose_thresholds, upgrade_table
+
+    # τ=0 hiç göz atmaz; τ=1 her adımda göz atar ve tıklamayı azaltır
+    table = {"0": {"success": 0.7, "penalized_clicks": 30.0, "peeks": 0.0},
+             "1": {"success": 0.8, "penalized_clicks": 25.0, "peeks": 200.0}}
+    # Eşit maliyet c* = 5 / 200 = 0.025
+    assert choose_thresholds(table, [0.01, 0.025, 0.05]) == {"0.01": 1.0, "0.025": 0.0, "0.05": 0.0}
+    # Eski biçim (c başına maliyet) aynı büyüklüklere çevrilir
+    old = {"1": {"success": 0.8, "cost_0.05": 25.0 + 0.05 * 200, "cost_0.2": 25.0 + 0.2 * 200}}
+    assert upgrade_table(old)["1"] == pytest.approx({"success": 0.8, "penalized_clicks": 25.0, "peeks": 200.0})

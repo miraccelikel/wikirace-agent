@@ -62,7 +62,7 @@ python -m data.compare_live data/interim/trwiki/20261001/samples
 ## Değerlendirme
 
 ```bash
-wikirace eval --graph wikispeedia --agents random,title-greedy,intro-greedy,bfs --cost 0.05,0.2,0.5
+wikirace eval --graph wikispeedia --agents random,title-greedy,intro-greedy,bfs --cost 0.005,0.01,0.02,0.03
 ```
 
 Ajanlar: `random`, `title-greedy` (hiç göz atmaz), `intro-greedy` (10 adayın hepsine göz atar), `bfs`

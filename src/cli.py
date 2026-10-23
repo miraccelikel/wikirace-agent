@@ -27,22 +27,31 @@ from game import N_CANDIDATES
 from pairs import random_pairs, stratified_pairs
 
 RULES = {"cost": AGENT_NAMES, "west-leskovec": ["random", "sbn", "bfs"]}
-DEFAULT_COSTS = "0.05,0.2,0.5"  # öneri belgesinde denenen üç c değeri
+DEFAULT_COSTS = ",".join(f"{c:g}" for c in training.COSTS)  # 4. aşama kararıyla seçilen c değerleri
 
 
 def format_summaries(summaries: list[Summary], costs: list[float], show_gave_up: bool) -> str:
     header = f"{'ajan':<20}{'oyun':>7}{'başarı':>9}"
     header += f"{'bırakılan':>11}" if show_gave_up else ""
-    header += f"{'tıklama':>9}{'göz atma':>10}" + "".join(f"{f'maliyet c={c:g}':>15}" for c in costs)
+    header += f"{'tıklama':>9}{'göz atma':>10}" + "".join(f"{f'maliyet c={c:g}':>17}" for c in costs)
     header += f"{'ort. ek yük':>13}{'medyan':>8}{'uzun yol':>10}"
     lines = [header, "-" * len(header)]
     for s in summaries:
         line = f"{s.name:<20}{s.games:>7}{s.success_rate:>9.1%}"
         line += f"{s.gave_up:>11}" if show_gave_up else ""
         line += f"{s.mean_clicks:>9.2f}{s.mean_peeks:>10.2f}"
-        line += "".join(f"{s.mean_costs[c]:>15.2f}" if c in s.mean_costs else f"{'—':>15}" for c in costs)
+        line += "".join(f"{s.mean_costs[c]:>17.2f}" if c in s.mean_costs else f"{'—':>17}" for c in costs)
         line += f"{s.mean_overhead:>13.2f}{s.median_overhead:>8.2f}{s.long_rate:>10.1%}"
         lines.append(line)
+    return "\n".join(lines)
+
+
+def format_penalized(summaries: list[Summary], costs: list[float]) -> str:
+    header = f"{'ajan':<20}" + "".join(f"{f'c={c:g}':>10}" for c in costs)
+    lines = [header, "-" * len(header)]
+    for s in summaries:
+        if s.penalized_costs:
+            lines.append(f"{s.name:<20}" + "".join(f"{s.penalized_costs[c]:>10.2f}" for c in costs))
     return "\n".join(lines)
 
 
@@ -129,11 +138,16 @@ def run_eval(args: argparse.Namespace) -> None:
         humans = human_missions(graph, node_ids, wikispeedia.load_human_paths(), args.min_plays)
         pairs = humans.pairs
 
+    # Eşik kuralı c'ye bağlıdır: mesafe modelleriyle her c için, doğrulama oyunlarından seçilen τ ile
+    # ayrı bir ajan oynar
+    taus = training.choose_thresholds(meta["threshold_table"], costs) if models else {}
     if args.rules == "cost":
         if not models:
             information = datasets.load_information(args.graph, args.text, articles)
         split = " · test hedefleri" if models else ""
         details = f"metin {args.text}{split} · tıklama sınırı {args.max_clicks} · {args.candidates} aday"
+        if models and "threshold" in agent_names:
+            details += " · eşikler " + ", ".join(f"c={c}: τ={tau:g}" for c, tau in taus.items())
     else:
         full_text = wikispeedia.load_full_text_tfidf(articles) if "sbn" in agent_names else None
         scorers = {
@@ -145,11 +159,10 @@ def run_eval(args: argparse.Namespace) -> None:
     print(f"{args.graph} · {args.test_set} test seti · {len(pairs)} çift · tohum {args.seed} · "
           f"kurallar {args.rules} · {details}\n")
 
-    # Eşik kuralı c'ye bağlıdır: mesafe modelleriyle her c için ayarlanmış τ ile ayrı bir ajan oynar
     players = []
     for name in agent_names:
         if name == "threshold" and models:
-            players += [(f"threshold c={c:g}", ThresholdAgent(meta["thresholds"][f"{c:g}"])) for c in costs]
+            players += [(f"threshold c={c:g}", ThresholdAgent(taus[f"{c:g}"])) for c in costs]
         elif name == "threshold":
             players.append((f"threshold τ={args.tau:g}", ThresholdAgent(args.tau)))
         else:
@@ -167,13 +180,18 @@ def run_eval(args: argparse.Namespace) -> None:
             results = westleskovec.run(graph, scorers[name], pairs, args.seed, args.give_up)
         print(f"  {name}: {time.perf_counter() - started:.1f} sn", file=sys.stderr)
         all_results[name] = results
-        summaries.append(summarize_games(name, results, pairs.distances, costs))
+        failure_clicks = args.max_clicks if args.rules == "cost" else None
+        summaries.append(summarize_games(name, results, pairs.distances, costs, failure_clicks))
         breakdowns[name] = breakdown_by_distance(name, results, pairs.distances)
         for r, d in zip(results, pairs.distances.tolist(), strict=True):
             rows.append([name, articles[r.start], articles[r.target], d, r.clicks, r.peeks, r.reached,
                          getattr(r, "gave_up", False)])
 
     print(format_summaries(summaries, costs, show_gave_up=args.rules == "west-leskovec"))
+    if costs:
+        print(f"\nCezalı maliyet: bütün oyunlar, kazanılamayan oyun {args.max_clicks} tıklama sayılır "
+              "(başarısı farklı ajanları karşılaştırmak için)")
+        print(format_penalized(summaries, costs))
     print("\nEn kısa yol uzunluğuna göre (başarı / ortalama ek yük):")
     print(format_breakdown(breakdowns))
     if {"title-greedy", "intro-greedy"} <= all_results.keys():

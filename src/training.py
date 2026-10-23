@@ -17,7 +17,10 @@ from splits import FRACTIONS, split_targets
 
 SIZES = {"train": 4000, "validation": 1000, "test": 2000}  # çift sayısı
 TAUS = (0.0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, math.inf)
-COSTS = (0.05, 0.2, 0.5)
+# Göz atma maliyetleri. Plan 0,05 / 0,2 / 0,5'i öngörüyordu; 4. aşamanın karar noktasında göz atma
+# yalnızca c ≲ 0,03'te kendini amorti ettiği için, takasın var olduğu aralığa çekildi (23 Ekim 2026 kararı,
+# docs/asama4-kapi.md). 0,03 eşik kuralının artık göz atmadığı sınırdır.
+COSTS = (0.005, 0.01, 0.02, 0.03)
 MAX_CLICKS = 100
 
 
@@ -28,30 +31,53 @@ def split_pairs(graph, splits: dict[str, np.ndarray], sizes: dict[str, int], see
     return {name: random_pairs(graph, n, rng, nodes, target_nodes=splits[name]) for name, n in sizes.items()}
 
 
-def penalized_cost(results, c: float, max_clicks: int) -> float:
-    """Ortalama toplam maliyet; kazanılamayan oyun tıklama sınırı kadar tıklama sayılır."""
-    return float(np.mean([(r.clicks if r.reached else max_clicks) + c * r.peeks for r in results]))
-
-
 def tune_thresholds(graph, information, pairs: Pairs, seed: int, costs=COSTS, max_clicks=MAX_CLICKS, log=print):
     """Her c için doğrulama çiftlerinde en düşük cezalı maliyeti veren τ.
 
-    Ajanın davranışı c'ye değil yalnızca τ'ya bağlıdır; her τ bir kez oynanır,
-    bütün c'ler aynı sonuçlardan değerlendirilir.
+    Cezalı maliyet = cezalı tıklama + c × göz atma; kazanılamayan oyun tıklama
+    sınırı kadar tıklama sayılır. Ajanın davranışı c'ye değil yalnızca τ'ya
+    bağlıdır: her τ bir kez oynanır ve c'den bağımsız iki büyüklük (oyun başına
+    cezalı tıklama ve göz atma) saklanır; her c için seçim bunlardan yapılır.
     """
     table = {}
     for tau in TAUS:
         results = run_agent(graph, information, ThresholdAgent(tau), pairs, max_clicks, seed)
-        table[tau] = {
+        table[f"{tau:g}"] = {
             "success": float(np.mean([r.reached for r in results])),
-            "peeks_per_click": float(sum(r.peeks for r in results) / max(1, sum(r.clicks for r in results))),
-            **{f"cost_{c:g}": penalized_cost(results, c, max_clicks) for c in costs},
+            "penalized_clicks": float(np.mean([r.clicks if r.reached else max_clicks for r in results])),
+            "peeks": float(np.mean([r.peeks for r in results])),
         }
-        log(f"  τ={tau:g}: başarı {table[tau]['success']:.1%}, tıklama başına göz atma "
-            f"{table[tau]['peeks_per_click']:.2f}, " + ", ".join(f"c={c:g}: {table[tau][f'cost_{c:g}']:.2f}"
-                                                               for c in costs))
-    best = {f"{c:g}": min(TAUS, key=lambda tau, c=c: table[tau][f"cost_{c:g}"]) for c in costs}
-    return best, {f"{tau:g}": row for tau, row in table.items()}
+        row = table[f"{tau:g}"]
+        log(f"  τ={tau:g}: başarı {row['success']:.1%}, cezalı tıklama {row['penalized_clicks']:.2f}, "
+            f"göz atma {row['peeks']:.1f}")
+    return choose_thresholds(table, costs), table
+
+
+def upgrade_table(table: dict[str, dict]) -> dict[str, dict]:
+    """Eski biçimdeki tabloyu (c başına cezalı maliyet) c'den bağımsız büyüklüklere çevirir.
+
+    Maliyet c ile doğrusal olduğundan iki c'deki değer yeterlidir:
+    göz atma = eğim, cezalı tıklama = c = 0'daki değer.
+    """
+    upgraded = {}
+    for tau, row in table.items():
+        if "penalized_clicks" in row:
+            upgraded[tau] = row
+            continue
+        (c1, v1), (c2, v2) = sorted((float(k[5:]), v) for k, v in row.items() if k.startswith("cost_"))[:2]
+        peeks = (v2 - v1) / (c2 - c1)
+        upgraded[tau] = {"success": row["success"], "penalized_clicks": v1 - c1 * peeks, "peeks": peeks}
+    return upgraded
+
+
+def choose_thresholds(table: dict[str, dict], costs) -> dict[str, float]:
+    """Her c için cezalı maliyeti en düşük τ (eşitlikte daha az göz atan, küçük τ)."""
+
+    def cost(row: dict, c: float) -> float:
+        return row["penalized_clicks"] + c * row["peeks"]
+
+    taus = sorted(table, key=float)
+    return {f"{c:g}": float(min(taus, key=lambda tau, c=c: cost(table[tau], c))) for c in costs}
 
 
 def train_and_evaluate(graph_name: str, seed: int, sizes: dict[str, int] = SIZES, log=print) -> dict:
@@ -106,6 +132,7 @@ def train_and_evaluate(graph_name: str, seed: int, sizes: dict[str, int] = SIZES
         "trees": {level: models[level].best_iteration for level in LEVELS},
         "metrics": asdict(metrics),
         "importance_gain": importance,
+        "costs": list(COSTS),
         "thresholds": thresholds,
         "threshold_table": table,
     }
@@ -118,6 +145,7 @@ def load_trained(graph_name: str):
     """(graf, düğüm adları, ModelInformation, meta, hedef bölümleri)."""
     graph, articles = datasets.load_graph(graph_name)
     title_model, intro_model, meta = distance.load(datasets.model_dir(graph_name))
+    meta["threshold_table"] = upgrade_table(meta["threshold_table"])
     texts = {text: datasets.load_information(graph_name, text, articles) for text in meta["texts"]}
     information = distance.ModelInformation(FeatureBuilder(graph, texts), title_model, intro_model)
     splits = split_targets(graph.largest_scc(), meta["seed"], tuple(meta["fractions"]))

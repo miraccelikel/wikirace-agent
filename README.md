@@ -76,9 +76,21 @@ Türkçe alt graf için `--graph trwiki`; başlık ve giriş puanlarının metin
 ikisinin de kazandığı oyunlardaki tıklama farkı ve her şeye göz atmanın kendini amorti ettiği c*
 de yazdırılır.
 
+### Mesafe modelleri (4. aşama)
+
+```bash
+wikirace train --graph trwiki
+wikirace eval --graph trwiki --text models --pairs 2000 --agents random,title-greedy,intro-greedy,threshold,bfs
+```
+
+`train` hedef maddeleri eğitim, doğrulama ve test olarak böler. Ardından başlık ve giriş LightGBM mesafe
+modellerini eğitir, test hedeflerinde ölçer (MAE, recall@10) ve eşik kuralının τ'sunu her c için
+doğrulama setinde ayarlar. `--text models` ajanları bu modellerle ve yalnızca test hedefli çiftlerde oynatır.
+
 West ve Leskovec (2012) ile karşılaştırma `--rules west-leskovec` ile yapılır (makalenin Algoritma 1'i,
 göz atma maliyeti olmadan). Kapı ölçümleri: [docs/asama2-kapi.md](docs/asama2-kapi.md),
-[docs/asama3-kapi.md](docs/asama3-kapi.md).
+[docs/asama3-kapi.md](docs/asama3-kapi.md),
+[docs/asama4-kapi.md](docs/asama4-kapi.md).
 
 ## Testler
 

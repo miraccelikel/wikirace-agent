@@ -34,6 +34,31 @@ python -m data.trwiki_feasibility
 
 Veriler `data/` altına iner ve depoya girmez.
 
+### Türkçe alt graf ve metin özellikleri (3. aşama)
+
+```bash
+python -m data.pageviews
+python -m data.trwiki_graph
+python -m data.trwiki_texts
+.venv/Scripts/python -m pip install -e ".[embeddings]"
+python -m data.embeddings
+```
+
+- `data.pageviews`: Eylül 2026 görüntülenmeleri. 6 GB'lık aylık dosyanın yalnızca tr.wikipedia
+  aralığı (~36 MB) indirilir ve Wikimedia'nın en çok okunan 1000 sayfa listesiyle doğrulanır.
+  Ana sunucu yavaşsa `WIKIRACE_OTHER_MIRROR=https://ftp.acc.umu.se/mirror/wikimedia.org/other`.
+- `data.trwiki_graph`: tam link grafı ve en çok okunan 30.000 maddenin en büyük güçlü bağlı
+  bileşeni (29.178 madde).
+- `data.trwiki_texts`: madde metni dökümünden giriş bölümleri; başlık ve giriş TF-IDF'i.
+- `data.embeddings`: çok dilli ve BERTurk tabanlı modellerle başlık ve giriş gömmeleri.
+
+Canlı sayfayla karşılaştırılacak 20 rastgele madde:
+
+```bash
+python -m data.trwiki_samples
+python -m data.compare_live data/interim/trwiki/20261001/samples
+```
+
 ## Değerlendirme
 
 ```bash
@@ -46,8 +71,14 @@ Ajanlar: `random`, `title-greedy` (hiç göz atmaz), `intro-greedy` (10 adayın 
 görevler; insanlarla yalnızca tıklama karşılaştırılır). Aynı tohum (`--seed`) aynı sonucu verir.
 Bütün seçenekler: `wikirace eval --help`.
 
+Türkçe alt graf için `--graph trwiki`; başlık ve giriş puanlarının metin temsili `--text tfidf`,
+`--text multilingual` ya da `--text berturk`. Başlık ve giriş açgözlüsü birlikte çalıştırıldığında
+ikisinin de kazandığı oyunlardaki tıklama farkı ve her şeye göz atmanın kendini amorti ettiği c*
+de yazdırılır.
+
 West ve Leskovec (2012) ile karşılaştırma `--rules west-leskovec` ile yapılır (makalenin Algoritma 1'i,
-göz atma maliyeti olmadan). 2. aşama kapısının ölçümleri: [docs/asama2-kapi.md](docs/asama2-kapi.md).
+göz atma maliyeti olmadan). Kapı ölçümleri: [docs/asama2-kapi.md](docs/asama2-kapi.md),
+[docs/asama3-kapi.md](docs/asama3-kapi.md).
 
 ## Testler
 

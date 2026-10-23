@@ -1,9 +1,12 @@
 import os
 from pathlib import Path
 
-from wikirace.paths import RAW_DIR
+from paths import RAW_DIR
 
-TRWIKI_DIR = RAW_DIR / "trwiki"
+# Ajan sabit bir anlık görüntüde çalışır; "latest" her ay değiştiği için
+# sonuçlar tekrarlanabilir olsun diye döküm tarihi sabitlenir.
+DUMP_DATE = "20261001"
+TRWIKI_DIR = RAW_DIR / "trwiki" / DUMP_DATE  # download.py ile aynı: her döküm tarihi kendi klasöründe
 
 OFFICIAL_DUMPS = "https://dumps.wikimedia.org"
 # Ana sunucu yavaşsa resmî aynalardan biri verilebilir, ör.
@@ -11,9 +14,6 @@ OFFICIAL_DUMPS = "https://dumps.wikimedia.org"
 # Dosyalar her durumda ana sunucudaki SHA-1 özetleriyle doğrulanır.
 DUMP_BASE_URL = os.environ.get("WIKIRACE_DUMP_MIRROR", OFFICIAL_DUMPS).rstrip("/")
 
-# Ajan sabit bir anlık görüntüde çalışır; "latest" her ay değiştiği için
-# sonuçlar tekrarlanabilir olsun diye döküm tarihi sabitlenir.
-DUMP_DATE = "20261001"
 MAIN_NAMESPACE = 0
 
 # Kullanılan tablolar ve her birinden okunan sütunlar
@@ -44,3 +44,8 @@ def dump_path(table: str) -> Path:
 
 def missing_dumps() -> list[Path]:
     return [dump_path(t) for t in TABLES if not dump_path(t).exists()]
+
+
+def article_dump_path() -> Path:
+    """Madde metinleri (pages-articles): giriş bölümleri ve metin özellikleri için."""
+    return TRWIKI_DIR / f"trwiki-{DUMP_DATE}-pages-articles.xml.bz2"

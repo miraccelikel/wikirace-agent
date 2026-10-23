@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from wikirace.tfidf import TfidfIndex, tokenize
+from tfidf import TfidfMatrix, TfidfModel, tokenize
 
 
 def test_tokenize_lowercases_and_splits():
@@ -16,46 +16,68 @@ def test_tokenize_turkish_dotted_and_dotless_i():
 
 
 def test_weights_match_hand_computation():
-    index = TfidfIndex.fit(["a a b", "b c", "c"])
+    _, m = TfidfModel.fit_transform(["a a b", "b c", "c"])
     # idf: a = ln 3, b = c = ln 1.5; belge 0: a -> (1 + ln 2) ln 3, b -> ln 1.5
     w_a, w_b = (1 + math.log(2)) * math.log(3), math.log(1.5)
     doc0_b = w_b / math.hypot(w_a, w_b)
-    assert index.similarity(1, 2) == pytest.approx(1 / math.sqrt(2))
-    assert index.similarity(0, 1) == pytest.approx(doc0_b / math.sqrt(2))
-    assert index.similarity(0, 2) == pytest.approx(0.0)
+    assert m.similarity(1, m, 2) == pytest.approx(1 / math.sqrt(2))
+    assert m.similarity(0, m, 1) == pytest.approx(doc0_b / math.sqrt(2))
+    assert m.similarity(0, m, 2) == pytest.approx(0.0)
 
 
 def test_similarity_properties():
     docs = ["the cat sat on the mat", "the cat sat on the mat", "dogs bark loudly", "the end"]
-    index = TfidfIndex.fit(docs)
-    assert index.similarity(0, 0) == pytest.approx(1.0)
-    assert index.similarity(0, 1) == pytest.approx(1.0)
-    assert index.similarity(0, 2) == pytest.approx(0.0)
-    assert index.similarity(0, 3) == pytest.approx(index.similarity(3, 0))
+    _, m = TfidfModel.fit_transform(docs)
+    assert m.similarity(0, m, 0) == pytest.approx(1.0)
+    assert m.similarity(0, m, 1) == pytest.approx(1.0)
+    assert m.similarity(0, m, 2) == pytest.approx(0.0)
+    assert m.similarity(0, m, 3) == pytest.approx(m.similarity(3, m, 0))
 
 
 def test_terms_in_every_document_are_ignored():
-    index = TfidfIndex.fit(["x a", "x b"])
-    assert "x" in index.vocabulary
-    assert index.similarity(0, 1) == pytest.approx(0.0)
+    model, m = TfidfModel.fit_transform(["x a", "x b"])
+    assert "x" in model.vocabulary
+    assert m.similarity(0, m, 1) == pytest.approx(0.0)
+
+
+def test_titles_and_intros_share_one_space():
+    # Sözlük ve IDF girişlerden öğrenilir; başlıklar aynı modelle dönüştürülür
+    intros = ["zebra is a striped horse of africa", "the lion hunts zebra", "tides follow the moon"]
+    titles = ["Zebra", "Lion", "Tide"]
+    model, intro_vectors = TfidfModel.fit_transform(intros)
+    title_vectors = model.transform(titles)
+    assert title_vectors.n_terms == intro_vectors.n_terms == len(model.vocabulary)
+    # "Zebra" başlığı her iki zebra girişine benzer, "Tide" sözlükte yok ("tides" var)
+    assert title_vectors.similarity(0, intro_vectors, 1) > 0
+    assert title_vectors.similarity(2, intro_vectors, 2) == pytest.approx(0.0)
+
+
+def test_unknown_terms_are_skipped():
+    model = TfidfModel.fit(["alpha beta", "beta gamma"])
+    m = model.transform(["delta epsilon", "alpha delta"])
+    assert m.row(0)[0].size == 0
+    assert m.row(1)[0].tolist() == [model.vocabulary.index("alpha")]
 
 
 def test_similarities_match_brute_force_cosine():
     rng = np.random.default_rng(0)
     words = [f"w{i}" for i in range(40)]
     docs = [" ".join(rng.choice(words, rng.integers(1, 30))) for _ in range(25)]
-    index = TfidfIndex.fit(docs)
-    dense = np.zeros((index.n_documents, len(index.vocabulary)))
-    for d in range(index.n_documents):
-        start, end = index.indptr[d], index.indptr[d + 1]
-        dense[d, index.indices[start:end]] = index.data[start:end]
-    for target in (0, 7, 24):
-        np.testing.assert_allclose(index.similarities(np.arange(25), target), dense @ dense[target], atol=1e-12)
+    model, m = TfidfModel.fit_transform(docs)
+    queries = model.transform(docs[:5])
+    dense = np.zeros((m.n_rows, m.n_terms))
+    for d in range(m.n_rows):
+        dense[d, m.row(d)[0]] = m.row(d)[1]
+    for target in (0, 3, 4):
+        expected = dense @ dense[target]  # sorgu belgeleri ilk 5 belgeyle aynı
+        np.testing.assert_allclose(m.similarities_to(queries, target), expected, atol=1e-12)
 
 
 def test_save_and_load_roundtrip(tmp_path):
-    index = TfidfIndex.fit(["alpha beta", "beta gamma", "gamma delta"])
-    index.save(tmp_path / "tfidf.npz")
-    loaded = TfidfIndex.load(tmp_path / "tfidf.npz")
-    assert loaded.vocabulary == index.vocabulary
-    np.testing.assert_allclose(loaded.similarities(np.arange(3), 1), index.similarities(np.arange(3), 1))
+    model, m = TfidfModel.fit_transform(["alpha beta", "beta gamma", "gamma delta"], turkish=True)
+    model.save(tmp_path / "model.npz")
+    m.save(tmp_path / "matrix.npz")
+    loaded_model = TfidfModel.load(tmp_path / "model.npz")
+    loaded = TfidfMatrix.load(tmp_path / "matrix.npz")
+    assert loaded_model.vocabulary == model.vocabulary and loaded_model.turkish
+    np.testing.assert_allclose(loaded.similarities_to(loaded, 1), m.similarities_to(m, 1))

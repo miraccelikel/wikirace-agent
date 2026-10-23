@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "wikirace"
+name = "wikirace-agent"
 version = "0.1.0"
 description = "Türkçe Vikipedi'de yalnızca yerel bilgiyle gezinen Wikirace ajanı"
 requires-python = ">=3.11"
@@ -20,18 +20,25 @@ dev = [
 ]
 
 [project.scripts]
-wikirace = "wikirace.cli:main"
+wikirace = "cli:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+# src kaynak kökü: modüller doğrudan içe aktarılır (from graph import Graph, from data import wikispeedia)
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["data"]
+py-modules = ["agents", "cli", "evaluate", "game", "graph", "information", "pairs", "paths", "tfidf", "westleskovec"]
 
 [tool.pytest.ini_options]
+pythonpath = ["src"]
 testpaths = ["tests"]
-markers = ["data: indirilmiş veri setini gerektirir; veri yoksa atlanır"]
+markers = [
+    "slow: tüm matrisle karşılaştırma gibi uzun süren testler",
+    "data: indirilmiş veri setini gerektirir; veri yoksa atlanır",
+]
 
 [tool.ruff]
 line-length = 120
-src = ["src", "tests"]
+src = ["src", "src/data", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B"]

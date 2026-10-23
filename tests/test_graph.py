@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from conftest import random_graph
-from wikirace.graph import Graph
+from graph import Graph
 
 
 def to_networkx(graph: Graph) -> nx.DiGraph:

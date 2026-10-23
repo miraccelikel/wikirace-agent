@@ -1,17 +1,26 @@
 import numpy as np
 import pytest
 
+from agents import BfsAgent, IntroGreedyAgent, RandomAgent, TitleGreedyAgent
 from conftest import random_graph
-from wikirace.agents import BfsAgent, GreedyTfidfAgent, RandomAgent
-from wikirace.evaluate import human_missions, run_agent, summarize, summarize_games
-from wikirace.graph import Graph
-from wikirace.pairs import random_pairs, stratified_pairs
-from wikirace.tfidf import TfidfIndex
+from evaluate import human_missions, run_agent, summarize, summarize_games
+from graph import Graph
+from information import TfidfInformation
+from pairs import random_pairs, stratified_pairs
+from tfidf import TfidfModel
 
 
 @pytest.fixture
 def graph():
     return random_graph(200, 900, seed=7)
+
+
+@pytest.fixture
+def information(graph):
+    """Her düğümün girişi kendi ve komşularının sözcüklerini taşır (homofili); başlık tek sözcük."""
+    intros = [" ".join([f"w{u}"] + [f"w{v}" for v in graph.neighbors(u)]) for u in range(graph.n_nodes)]
+    model, intro_vectors = TfidfModel.fit_transform(intros)
+    return TfidfInformation(model.transform([f"w{u}" for u in range(graph.n_nodes)]), intro_vectors)
 
 
 def test_random_pairs_are_solvable_and_reproducible(graph):
@@ -30,44 +39,45 @@ def test_stratified_pairs_fill_each_level(graph):
 
 
 def test_summarize_definitions():
-    lengths = np.array([3.0, 4.0, 9.0, 50.0, 2.0])
+    clicks = np.array([3.0, 4.0, 9.0, 50.0, 2.0])
+    peeks = np.array([0.0, 10.0, 20.0, 5.0, 0.0])
     distances = np.array([3.0, 2.0, 3.0, 2.0, 1.0])
     reached = np.array([True, True, True, False, False])
     gave_up = np.array([False, False, False, False, True])
-    s = summarize("x", lengths, distances, reached, gave_up)
-    # Başarılı oyunlarda ek yük: 1, 2, 3; bırakılan oyun paydadan çıkar
+    s = summarize("x", clicks, peeks, distances, reached, gave_up, costs=[0.5])
+    # Başarılı oyunlar: tıklama 3, 4, 9; ek yük 1, 2, 3; bırakılan oyun paydadan çıkar
     assert s.success_rate == pytest.approx(3 / 4)
+    assert s.mean_clicks == pytest.approx(16 / 3)
+    assert s.mean_peeks == pytest.approx(10.0)
+    assert s.mean_costs[0.5] == pytest.approx((3 + 4 + 9 + 0.5 * 30) / 3)
     assert s.mean_overhead == pytest.approx(2.0)
     assert s.median_overhead == pytest.approx(2.0)
     assert s.long_rate == pytest.approx(1 / 3)  # yalnızca 3 > 2
 
 
-def test_bfs_agent_is_optimal(graph):
+def test_bfs_agent_is_optimal(graph, information):
     pairs = random_pairs(graph, 200, np.random.default_rng(3))
-    results = run_agent(graph, BfsAgent(graph), pairs, max_steps=100, seed=0)
-    assert [r.length for r in results] == pairs.distances.tolist()
+    results = run_agent(graph, information, BfsAgent(graph), pairs, max_clicks=100, seed=0)
+    assert [r.clicks for r in results] == pairs.distances.tolist()
+    assert all(r.peeks == 0 for r in results)
 
 
-def test_evaluation_is_reproducible_with_same_seed(graph):
+def test_evaluation_is_reproducible_with_same_seed(graph, information):
     pairs = random_pairs(graph, 100, np.random.default_rng(4))
-    first = run_agent(graph, RandomAgent(), pairs, max_steps=300, seed=5, give_up_prob=0.01)
-    second = run_agent(graph, RandomAgent(), pairs, max_steps=300, seed=5, give_up_prob=0.01)
+    first = run_agent(graph, information, RandomAgent(), pairs, max_clicks=50, seed=5)
+    second = run_agent(graph, information, RandomAgent(), pairs, max_clicks=50, seed=5)
     assert [r.path for r in first] == [r.path for r in second]
-    other = run_agent(graph, RandomAgent(), pairs, max_steps=300, seed=6, give_up_prob=0.01)
+    other = run_agent(graph, information, RandomAgent(), pairs, max_clicks=50, seed=6)
     assert [r.path for r in first] != [r.path for r in other]
 
 
-def test_greedy_beats_random_on_homophilous_graph():
-    # Komşu düğümler ortak sözcük taşıyor: benzerlik hedefe doğru yol gösterir
-    n = 60
-    sources = [i for i in range(n)] + [i for i in range(n)]
-    targets = [(i + 1) % n for i in range(n)] + [(i * 7 + 3) % n for i in range(n)]
-    graph = Graph.from_edges(n, sources, targets)
-    index = TfidfIndex.fit([" ".join(f"t{(i + k) % n}" for k in range(4)) for i in range(n)])
-    pairs = random_pairs(graph, 200, np.random.default_rng(8))
-    greedy = summarize_games("g", run_agent(graph, GreedyTfidfAgent(index, True), pairs, 500, 0), pairs.distances)
-    random = summarize_games("r", run_agent(graph, RandomAgent(), pairs, 500, 0), pairs.distances)
-    assert greedy.mean_overhead < random.mean_overhead
+def test_peeking_helps_on_homophilous_graph(graph, information):
+    # Girişler komşuluk bilgisi taşıdığı için hep göz atan ajan daha çok oyunu kazanmalı
+    pairs = random_pairs(graph, 300, np.random.default_rng(8))
+    title = summarize_games("t", run_agent(graph, information, TitleGreedyAgent(), pairs, 50, 0), pairs.distances)
+    intro = summarize_games("i", run_agent(graph, information, IntroGreedyAgent(), pairs, 50, 0), pairs.distances)
+    assert title.mean_peeks == 0 and intro.mean_peeks > 0
+    assert intro.success_rate > title.success_rate
 
 
 def test_human_missions_count_back_clicks_and_filter_rare_missions():
@@ -80,7 +90,8 @@ def test_human_missions_count_back_clicks_and_filter_rare_missions():
         ["B", "C", "D"],              # yalnızca bir kez oynanmış görev
     ]
     missions = human_missions(graph, ids, paths, min_plays=3)
-    assert len(missions.lengths) == 1
-    assert missions.lengths[0] == 3  # medyan(2, 4, 3)
+    assert len(missions.clicks) == 1
+    assert missions.clicks[0] == 3  # medyan(2, 4, 3)
     assert missions.pairs.distances.tolist() == [2]
     assert missions.plays.tolist() == [3]
+    assert missions.summary().mean_peeks == 0

@@ -1,7 +1,7 @@
 from collections import defaultdict
 from pathlib import Path
 
-from wikirace.paths import WIKISPEEDIA_DIR
+from paths import WIKISPEEDIA_DIR
 
 PREVIEW_LINES = 15        # her dosyadan gösterilecek satır sayısı
 SAMPLE_LINES = 5          # kalabalık klasörlerdeki örnek dosya için
@@ -32,7 +32,7 @@ def preview(path: Path, n_lines: int) -> None:
 
 def main() -> None:
     if not WIKISPEEDIA_DIR.exists():
-        raise SystemExit(f"Klasör yok: {WIKISPEEDIA_DIR}\nÖnce: python -m wikirace.data.extract")
+        raise SystemExit(f"Klasör yok: {WIKISPEEDIA_DIR}\nÖnce: python -m data.extract")
 
     files = sorted(
         p for p in WIKISPEEDIA_DIR.rglob("*")

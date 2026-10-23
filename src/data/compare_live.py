@@ -7,9 +7,9 @@ aynı kurallarla karşılaştırılır. Farklar elle incelenmek üzere listeleni
 """
 import requests
 
-from wikirace.data.download import USER_AGENT
-from wikirace.data.trwiki import DUMP_DATE, MAIN_NAMESPACE
-from wikirace.paths import INTERIM_DIR
+from data.download import USER_AGENT
+from data.trwiki import DUMP_DATE, MAIN_NAMESPACE
+from paths import INTERIM_DIR
 
 SAMPLE_DIR = INTERIM_DIR / "trwiki_feasibility" / "samples"
 API_URL = "https://tr.wikipedia.org/w/api.php"
@@ -52,7 +52,7 @@ def live_links(session: requests.Session, title: str) -> set[str]:
 def main() -> None:
     samples = sorted(SAMPLE_DIR.glob("*.txt"))
     if not samples:
-        raise SystemExit(f"Örnek bulunamadı: {SAMPLE_DIR}\nÖnce: python -m wikirace.data.trwiki_feasibility")
+        raise SystemExit(f"Örnek bulunamadı: {SAMPLE_DIR}\nÖnce: python -m data.trwiki_feasibility")
 
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT

@@ -1,9 +1,10 @@
 """SQL döküm ayrıştırıcısı ve fizibilite hattı, gerçek dökümün biçimini taklit eden küçük dökümlerle."""
+import bz2
 import gzip
 
 import pytest
 
-from wikirace.data import sqldump, trwiki_feasibility
+from data import articles, sqldump, trwiki_feasibility
 
 HEADER = """-- MySQL dump 10.19  Distrib 10.11.6-MariaDB, for debian-linux-gnu (x86_64)
 DROP TABLE IF EXISTS `{t}`;
@@ -120,3 +121,37 @@ def test_feasibility_builds_the_expected_graph(dump_dir, tmp_path, monkeypatch):
     # Ankara->D, D->A, Ters->A. Kırmızı link, başka ad alanı, yönlendirme sayfasından çıkan link ve
     # kendine link (C->Bağlantı_R->C) atılır. En çok link alan 5: A(4), eşitlikte sayfa no ile B, C, D, Rock.
     assert edges == {("A", "B"), ("A", "C"), ("B", "Rock_'n'_roll"), ("C", "A"), ("Rock_'n'_roll", "A"), ("D", "A")}
+
+
+ARTICLES_XML = """<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" xml:lang="tr">
+  <siteinfo><sitename>Vikipedi</sitename></siteinfo>
+  <page>
+    <title>Cengiz Han</title><ns>0</ns><id>10</id>
+    <revision><id>99</id><text bytes="40" xml:space="preserve">'''Cengiz Han''' bir [[Moğol]] hükümdarıdır.
+
+== Hayatı ==</text></revision>
+  </page>
+  <page>
+    <title>Temuçin</title><ns>0</ns><id>11</id><redirect title="Cengiz Han" />
+    <revision><id>100</id><text xml:space="preserve">#YÖNLENDİRME [[Cengiz Han]]</text></revision>
+  </page>
+  <page>
+    <title>Vikipedi:Hakkında</title><ns>4</ns><id>12</id>
+    <revision><id>101</id><text xml:space="preserve" /></revision>
+  </page>
+</mediawiki>
+"""
+
+
+def test_iter_pages_reads_the_article_dump(tmp_path):
+    path = tmp_path / "pages-articles.xml.bz2"
+    with bz2.open(path, "wt", encoding="utf-8") as f:
+        f.write(ARTICLES_XML)
+    pages = list(articles.iter_pages(path))
+    assert [(p.id, p.namespace, p.title, p.redirect) for p in pages] == [
+        (10, 0, "Cengiz Han", None),
+        (11, 0, "Temuçin", "Cengiz Han"),
+        (12, 4, "Vikipedi:Hakkında", None),
+    ]
+    assert pages[0].text.startswith("'''Cengiz Han''' bir [[Moğol]]") and "== Hayatı ==" in pages[0].text
+    assert pages[2].text == ""

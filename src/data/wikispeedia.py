@@ -1,13 +1,18 @@
+import re
 from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import unquote
 
-from wikirace.graph import Graph
-from wikirace.paths import INTERIM_DIR, WIKISPEEDIA_DIR
-from wikirace.tfidf import TfidfIndex
+from graph import Graph
+from paths import INTERIM_DIR, WIKISPEEDIA_DIR
+from tfidf import TfidfMatrix, TfidfModel
 
 GRAPH_DIR = WIKISPEEDIA_DIR / "wikispeedia_paths-and-graph"
 TEXT_DIR = WIKISPEEDIA_DIR / "plaintext_articles"
+
+PROSE_LINE = re.compile(r"^   \S")  # düzyazı satırları 3 boşlukla girintilidir
+MIN_PROSE_LINE = 57
 
 # Öneri belgesinde ve SNAP sayfasında verilen boyutlar
 EXPECTED = {
@@ -51,22 +56,77 @@ def build_graph() -> tuple[Graph, list[str]]:
     return Graph.from_edges(len(articles), sources, targets), articles
 
 
-def load_tfidf(articles: list[str]) -> TfidfIndex:
-    """Madde düz metinlerinden TF-IDF indeksi; ilk hesaplamadan sonra diskten okunur."""
-    cache = INTERIM_DIR / "wikispeedia_tfidf.npz"
+def display_title(article: str) -> str:
+    """URL kodlu madde adının okunur başlığı: '%C3%85land' -> 'Åland', 'Tide_pool' -> 'Tide pool'."""
+    return unquote(article).replace("_", " ")
+
+
+def read_text(article: str) -> str:
+    return (TEXT_DIR / f"{article}.txt").read_text(encoding="utf-8", errors="replace")
+
+
+def _prose(block: str) -> str:
+    """Bloğun başındaki düzyazı satırları (3 boşlukla girintili); bilgi kutusu ve tablolar atlanır."""
+    lines = []
+    for line in block.split("\n"):
+        if PROSE_LINE.match(line):
+            lines.append(line.strip())
+        elif lines:
+            break
+    # Bilgi kutusu satırları kısadır; sarılmış düzyazıda en az bir uzun satır bulunur
+    return " ".join(lines) if lines and max(len(line) for line in lines) >= MIN_PROSE_LINE else ""
+
+
+def extract_intro(text: str) -> str:
+    """Düz metin maddenin giriş bölümü: ilk bölüm başlığından önceki düzyazı paragrafları.
+
+    Dosya yapısı: '#copyright', başlık, '2007 Schools Wikipedia Selection...'
+    satırı, girintili bilgi kutusu ve resim altları, 3 boşlukla girintili
+    paragraflar; bölüm başlıkları girintisiz tek satırdır. Giriş bölümünde
+    düzyazı yoksa (ör. yalnızca liste) maddenin ilk düzyazı paragrafı alınır.
+    """
+    blocks = [b for b in re.split(r"\n\s*\n", text) if b.strip()]
+    header_end = next(
+        (i + 1 for i, b in enumerate(blocks[:5]) if b.lstrip().startswith("2007 Schools Wikipedia Selection")), 0
+    )
+    lead, first_paragraph, in_lead = [], "", True
+    for block in blocks[header_end:]:
+        if "\n" not in block.strip("\n") and not block[0].isspace():  # bölüm başlığı
+            in_lead = False
+            continue
+        paragraph = _prose(block)
+        if paragraph and in_lead:
+            lead.append(paragraph)
+        if paragraph and not first_paragraph:
+            first_paragraph = paragraph
+    return " ".join(lead) or first_paragraph
+
+
+def load_title_intro_tfidf(articles: list[str]) -> tuple[TfidfMatrix, TfidfMatrix]:
+    """Başlık ve giriş metni için ayrı TF-IDF vektörleri, aynı uzayda.
+
+    Sözlük ve IDF giriş metinlerinden öğrenilir; başlıklar aynı modelle
+    dönüştürülür, böylece bir adayın başlığı hedefin girişiyle karşılaştırılabilir.
+    """
+    model, intros = TfidfModel.fit_transform(extract_intro(read_text(a)) for a in articles)
+    titles = model.transform(display_title(a) for a in articles)
+    return titles, intros
+
+
+def load_full_text_tfidf(articles: list[str]) -> TfidfMatrix:
+    """Madde metninin tamamından TF-IDF (West ve Leskovec'in benzerlik ajanıyla karşılaştırma için).
+
+    İlk hesaplamadan sonra diskten okunur.
+    """
+    cache = INTERIM_DIR / "wikispeedia_fulltext_tfidf.npz"
     if cache.exists():
-        index = TfidfIndex.load(cache)
-        if index.n_documents == len(articles):
-            return index
-
-    def texts() -> Iterator[str]:
-        for title in articles:
-            yield (TEXT_DIR / f"{title}.txt").read_text(encoding="utf-8", errors="replace")
-
-    index = TfidfIndex.fit(texts())
+        matrix = TfidfMatrix.load(cache)
+        if matrix.n_rows == len(articles):
+            return matrix
+    _, matrix = TfidfModel.fit_transform(read_text(a) for a in articles)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    index.save(cache)
-    return index
+    matrix.save(cache)
+    return matrix
 
 
 def load_human_paths() -> list[list[str]]:
@@ -84,7 +144,7 @@ def read_distance_matrix() -> Iterator[str]:
 
 def main() -> None:
     if not GRAPH_DIR.exists():
-        raise SystemExit(f"Klasör yok: {GRAPH_DIR}\nÖnce: python -m wikirace.data.extract")
+        raise SystemExit(f"Klasör yok: {GRAPH_DIR}\nÖnce: python -m data.extract")
 
     articles, links = load_graph()
     article_set = set(articles)

@@ -13,9 +13,9 @@ from urllib.parse import quote
 
 import numpy as np
 
-from wikirace.data.sqldump import iter_int_chunks, iter_rows
-from wikirace.data.trwiki import DUMP_DATE, MAIN_NAMESPACE, REQUIRED_COLUMNS, dump_path, missing_dumps
-from wikirace.paths import DATA_DIR, INTERIM_DIR
+from data.sqldump import iter_int_chunks, iter_rows
+from data.trwiki import DUMP_DATE, MAIN_NAMESPACE, REQUIRED_COLUMNS, dump_path, missing_dumps
+from paths import DATA_DIR, INTERIM_DIR
 
 OUT_DIR = INTERIM_DIR / "trwiki_feasibility"
 SUBGRAPH_SIZE = 1000
@@ -109,7 +109,7 @@ def main() -> None:
     missing = missing_dumps()
     if missing:
         listed = "\n".join(f"  {p}" for p in missing)
-        raise SystemExit(f"Eksik döküm dosyaları:\n{listed}\nÖnce: python -m wikirace.data.download trwiki")
+        raise SystemExit(f"Eksik döküm dosyaları:\n{listed}\nÖnce: python -m data.download trwiki")
 
     start = time.perf_counter()
 

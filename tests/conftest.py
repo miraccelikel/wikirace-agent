@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from wikirace.graph import Graph
+from graph import Graph
 
 
 def random_graph(n_nodes: int, n_edges: int, seed: int) -> Graph:

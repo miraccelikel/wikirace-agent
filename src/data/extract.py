@@ -1,7 +1,7 @@
 import tarfile
 from pathlib import Path
 
-from wikirace.paths import WIKISPEEDIA_DIR
+from paths import WIKISPEEDIA_DIR
 
 # download.py arşivleri açılacakları klasöre indirir
 ARCHIVES = [
@@ -13,7 +13,7 @@ ARCHIVES = [
 def extract(archive: Path, dest_dir: Path) -> None:
     if not archive.exists():
         raise FileNotFoundError(
-            f"Arşiv bulunamadı: {archive}\nÖnce: python -m wikirace.data.download wikispeedia"
+            f"Arşiv bulunamadı: {archive}\nÖnce: python -m data.download wikispeedia"
         )
 
     # İki arşiv aynı klasöre açıldığı için "klasör dolu mu?" kontrolü yetmez;

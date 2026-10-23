@@ -35,14 +35,27 @@ def shortest_distances(graph: Graph, starts: np.ndarray, targets: np.ndarray) ->
     return distances
 
 
-def random_pairs(graph: Graph, n_pairs: int, rng: np.random.Generator, nodes: np.ndarray | None = None) -> Pairs:
-    """Düğüm kümesinden düzgün dağılımlı rastgele çiftler (başlangıç hedeften farklı)."""
+def random_pairs(
+    graph: Graph,
+    n_pairs: int,
+    rng: np.random.Generator,
+    nodes: np.ndarray | None = None,
+    target_nodes: np.ndarray | None = None,
+) -> Pairs:
+    """Düğüm kümesinden düzgün dağılımlı rastgele çiftler (başlangıç hedeften farklı).
+
+    target_nodes verilirse hedefler yalnızca oradan seçilir (ör. test hedefleri).
+    """
     nodes = graph.largest_scc() if nodes is None else np.asarray(nodes)
     starts = rng.choice(nodes, n_pairs)
-    targets = rng.choice(nodes, n_pairs)
+    targets = rng.choice(nodes if target_nodes is None else target_nodes, n_pairs)
     same = starts == targets
     while same.any():
-        targets[same] = rng.choice(nodes, int(same.sum()))
+        # Hedef havuzu kısıtlıysa başlangıç, değilse (önceki sürümlerle aynı sonuç için) hedef yeniden çekilir
+        if target_nodes is None:
+            targets[same] = rng.choice(nodes, int(same.sum()))
+        else:
+            starts[same] = rng.choice(nodes, int(same.sum()))
         same = starts == targets
     return Pairs(starts, targets, shortest_distances(graph, starts, targets))
 

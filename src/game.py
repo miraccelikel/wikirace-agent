@@ -64,15 +64,19 @@ class GameResult:
 class _Peek:
     """Bir sayfadaki göz atmalar: i. adayın giriş puanını açar, açılanları sayar."""
 
-    def __init__(self, information: Information, candidates: np.ndarray, target: int):
+    def __init__(self, information: Information, candidates: np.ndarray, target: int, current: int, step: int):
         self.information = information
         self.candidates = candidates
         self.target = target
+        self.current = current
+        self.step = step
         self.revealed: dict[int, float] = {}
 
     def __call__(self, i: int) -> float:
         if i not in self.revealed:
-            self.revealed[i] = float(self.information.intro_scores(self.candidates[i : i + 1], self.target)[0])
+            self.revealed[i] = float(
+                self.information.intro_scores(self.candidates[i : i + 1], self.target, self.current, self.step)[0]
+            )
         return self.revealed[i]
 
 
@@ -102,12 +106,12 @@ def play(
         if np.any(links == target):
             chosen = target
         else:
-            title_scores = information.title_scores(links, target)
+            title_scores = information.title_scores(links, target, path[-1], len(path) - 1)
             order = np.argsort(-title_scores, kind="stable")
             if not agent.sees_all_links:
                 order = order[:n_candidates]
             candidates, title_scores = links[order], title_scores[order]
-            peek = _Peek(information, candidates, target)
+            peek = _Peek(information, candidates, target, path[-1], len(path) - 1)
             state = GameState(path[-1], target, candidates, title_scores, len(path) - 1, rng)
             chosen = int(candidates[agent.act(state, peek)])
             peeks += len(peek.revealed)

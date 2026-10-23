@@ -15,11 +15,11 @@ from tfidf import TfidfMatrix
 
 
 class Information(Protocol):
-    def title_scores(self, candidates: np.ndarray, target: int) -> np.ndarray:
+    def title_scores(self, candidates: np.ndarray, target: int, current: int = -1, step: int = 0) -> np.ndarray:
         """Adayların başlık temelli puanı (bedava)."""
         ...
 
-    def intro_scores(self, candidates: np.ndarray, target: int) -> np.ndarray:
+    def intro_scores(self, candidates: np.ndarray, target: int, current: int = -1, step: int = 0) -> np.ndarray:
         """Adayların giriş metni temelli puanı (göz atınca)."""
         ...
 
@@ -29,10 +29,10 @@ class TfidfInformation:
         self.titles = titles
         self.intros = intros
 
-    def title_scores(self, candidates: np.ndarray, target: int) -> np.ndarray:
+    def title_scores(self, candidates: np.ndarray, target: int, current: int = -1, step: int = 0) -> np.ndarray:
         return self.titles.similarities_to(self.intros, target)[candidates]
 
-    def intro_scores(self, candidates: np.ndarray, target: int) -> np.ndarray:
+    def intro_scores(self, candidates: np.ndarray, target: int, current: int = -1, step: int = 0) -> np.ndarray:
         return self.intros.similarities_to(self.intros, target)[candidates]
 
 
@@ -43,8 +43,8 @@ class EmbeddingInformation:
         self.titles = titles
         self.intros = intros
 
-    def title_scores(self, candidates: np.ndarray, target: int) -> np.ndarray:
+    def title_scores(self, candidates: np.ndarray, target: int, current: int = -1, step: int = 0) -> np.ndarray:
         return self.titles[candidates] @ self.intros[target]
 
-    def intro_scores(self, candidates: np.ndarray, target: int) -> np.ndarray:
+    def intro_scores(self, candidates: np.ndarray, target: int, current: int = -1, step: int = 0) -> np.ndarray:
         return self.intros[candidates] @ self.intros[target]

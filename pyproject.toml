@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Türkçe Vikipedi'de yalnızca yerel bilgiyle gezinen Wikirace ajanı"
 requires-python = ">=3.11"
 dependencies = [
+    "lightgbm>=4.0",
     "numpy>=2.0",
     "requests>=2.31",
 ]
@@ -31,7 +32,10 @@ wikirace = "cli:main"
 [tool.setuptools]
 package-dir = {"" = "src"}
 packages = ["data"]
-py-modules = ["agents", "cli", "evaluate", "game", "graph", "information", "pairs", "paths", "tfidf", "westleskovec"]
+py-modules = [
+    "agents", "cli", "datasets", "distance", "evaluate", "features", "game", "graph", "information", "pairs",
+    "paths", "splits", "tfidf", "training", "westleskovec",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

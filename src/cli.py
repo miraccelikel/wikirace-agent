@@ -17,12 +17,13 @@ from pathlib import Path
 
 import numpy as np
 
+import datasets
+import training
 import westleskovec
-from agents import AGENT_NAMES, make_agent
-from data import embeddings, trwiki_graph, trwiki_texts, wikispeedia
+from agents import AGENT_NAMES, ThresholdAgent, make_agent
+from data import wikispeedia
 from evaluate import Summary, breakdown_by_distance, human_missions, paired, run_agent, summarize_games
 from game import N_CANDIDATES
-from information import EmbeddingInformation, TfidfInformation
 from pairs import random_pairs, stratified_pairs
 
 RULES = {"cost": AGENT_NAMES, "west-leskovec": ["random", "sbn", "bfs"]}
@@ -30,13 +31,13 @@ DEFAULT_COSTS = "0.05,0.2,0.5"  # öneri belgesinde denenen üç c değeri
 
 
 def format_summaries(summaries: list[Summary], costs: list[float], show_gave_up: bool) -> str:
-    header = f"{'ajan':<16}{'oyun':>7}{'başarı':>9}"
+    header = f"{'ajan':<20}{'oyun':>7}{'başarı':>9}"
     header += f"{'bırakılan':>11}" if show_gave_up else ""
     header += f"{'tıklama':>9}{'göz atma':>10}" + "".join(f"{f'maliyet c={c:g}':>15}" for c in costs)
     header += f"{'ort. ek yük':>13}{'medyan':>8}{'uzun yol':>10}"
     lines = [header, "-" * len(header)]
     for s in summaries:
-        line = f"{s.name:<16}{s.games:>7}{s.success_rate:>9.1%}"
+        line = f"{s.name:<20}{s.games:>7}{s.success_rate:>9.1%}"
         line += f"{s.gave_up:>11}" if show_gave_up else ""
         line += f"{s.mean_clicks:>9.2f}{s.mean_peeks:>10.2f}"
         line += "".join(f"{s.mean_costs[c]:>15.2f}" if c in s.mean_costs else f"{'—':>15}" for c in costs)
@@ -47,11 +48,11 @@ def format_summaries(summaries: list[Summary], costs: list[float], show_gave_up:
 
 def format_breakdown(breakdowns: dict[str, dict[int, Summary]]) -> str:
     levels = sorted({d for b in breakdowns.values() for d in b})
-    header = f"{'ajan':<16}" + "".join(f"{f'ℓ*={d}':>16}" for d in levels)
+    header = f"{'ajan':<20}" + "".join(f"{f'ℓ*={d}':>16}" for d in levels)
     counts = next(iter(breakdowns.values()))
     lines = [
         header,
-        f"{'(oyun sayısı)':<16}" + "".join(f"{counts[d].games if d in counts else 0:>16}" for d in levels),
+        f"{'(oyun sayısı)':<20}" + "".join(f"{counts[d].games if d in counts else 0:>16}" for d in levels),
         "-" * len(header),
     ]
     for name, by_level in breakdowns.items():
@@ -64,7 +65,7 @@ def format_breakdown(breakdowns: dict[str, dict[int, Summary]]) -> str:
                 cells.append(f"{0:>7.0%} /   —  ")
             else:
                 cells.append(f"{s.success_rate:>7.0%} / {s.mean_overhead:<5.2f}")
-        lines.append(f"{name:<16}" + "".join(f"{c:>16}" for c in cells))
+        lines.append(f"{name:<20}" + "".join(f"{c:>16}" for c in cells))
     return "\n".join(lines)
 
 
@@ -102,20 +103,26 @@ def run_eval(args: argparse.Namespace) -> None:
     costs = [float(c) for c in args.cost.split(",")] if args.rules == "cost" else []
     if args.graph == "trwiki" and (args.rules == "west-leskovec" or args.test_set == "human"):
         raise SystemExit("West ve Leskovec protokolü ve insan görevleri yalnızca Wikispeedia'da vardır")
-    if args.graph == "wikispeedia" and args.text != "tfidf":
-        raise SystemExit("Gömmeler yalnızca Türkçe alt graf için hesaplanır (--graph trwiki)")
+    if args.text not in [*datasets.TEXTS[args.graph], "models"]:
+        raise SystemExit(f"{args.graph} için metin temsili yok: {args.text}")
+    models = args.text == "models"
+    if models and (args.rules != "cost" or args.test_set != "random"):
+        raise SystemExit("Mesafe modelleri yalnızca bilgi maliyetli kurallarla ve test hedefli rastgele çiftlerde "
+                         "değerlendirilir (--rules cost --test-set random)")
 
-    if args.graph == "wikispeedia":
-        graph, articles = wikispeedia.build_graph()
+    meta = None
+    if models:
+        graph, articles, information, meta, splits = training.load_trained(args.graph)
+        target_nodes = splits["test"]  # eğitimde hiç görülmemiş hedefler
     else:
-        subgraph = trwiki_graph.Subgraph.load(trwiki_graph.SUBGRAPH_PATH)
-        graph, articles = subgraph.graph, subgraph.titles
+        graph, articles = datasets.load_graph(args.graph)
+        target_nodes = None
     node_ids = {article: i for i, article in enumerate(articles)}
 
     rng = np.random.default_rng(args.seed)
     humans = None
     if args.test_set == "random":
-        pairs = random_pairs(graph, args.pairs, rng)
+        pairs = random_pairs(graph, args.pairs, rng, target_nodes=target_nodes)
     elif args.test_set == "stratified":
         pairs = stratified_pairs(graph, args.per_level, rng)
     else:
@@ -123,13 +130,10 @@ def run_eval(args: argparse.Namespace) -> None:
         pairs = humans.pairs
 
     if args.rules == "cost":
-        if args.graph == "wikispeedia":
-            information = TfidfInformation(*wikispeedia.load_title_intro_tfidf(articles))
-        elif args.text == "tfidf":
-            information = TfidfInformation(*trwiki_texts.load_title_intro_tfidf())
-        else:
-            information = EmbeddingInformation(*embeddings.load_embeddings(args.text))
-        details = f"metin {args.text} · tıklama sınırı {args.max_clicks} · {args.candidates} aday"
+        if not models:
+            information = datasets.load_information(args.graph, args.text, articles)
+        split = " · test hedefleri" if models else ""
+        details = f"metin {args.text}{split} · tıklama sınırı {args.max_clicks} · {args.candidates} aday"
     else:
         full_text = wikispeedia.load_full_text_tfidf(articles) if "sbn" in agent_names else None
         scorers = {
@@ -141,15 +145,24 @@ def run_eval(args: argparse.Namespace) -> None:
     print(f"{args.graph} · {args.test_set} test seti · {len(pairs)} çift · tohum {args.seed} · "
           f"kurallar {args.rules} · {details}\n")
 
+    # Eşik kuralı c'ye bağlıdır: mesafe modelleriyle her c için ayarlanmış τ ile ayrı bir ajan oynar
+    players = []
+    for name in agent_names:
+        if name == "threshold" and models:
+            players += [(f"threshold c={c:g}", ThresholdAgent(meta["thresholds"][f"{c:g}"])) for c in costs]
+        elif name == "threshold":
+            players.append((f"threshold τ={args.tau:g}", ThresholdAgent(args.tau)))
+        else:
+            players.append((name, make_agent(name, graph) if args.rules == "cost" else None))
+
     summaries = [humans.summary()] if humans else []
     all_results = {}
     breakdowns = {}
     rows = []
-    for name in agent_names:
+    for name, agent in players:
         started = time.perf_counter()
         if args.rules == "cost":
-            results = run_agent(graph, information, make_agent(name, graph), pairs, args.max_clicks, args.seed,
-                                args.candidates)
+            results = run_agent(graph, information, agent, pairs, args.max_clicks, args.seed, args.candidates)
         else:
             results = westleskovec.run(graph, scorers[name], pairs, args.seed, args.give_up)
         print(f"  {name}: {time.perf_counter() - started:.1f} sn", file=sys.stderr)
@@ -175,6 +188,22 @@ def run_eval(args: argparse.Namespace) -> None:
         print(f"\nOyun bazında sonuçlar: {args.csv}")
 
 
+def run_train(args: argparse.Namespace) -> None:
+    sizes = {name: getattr(args, f"{name}_pairs") for name in training.SIZES}
+    meta = training.train_and_evaluate(args.graph, args.seed, sizes)
+    m = meta["metrics"]
+    low, high = m["mae_difference_ci"]
+    print(f"\nTest hedeflerinde ({m['states']} karar durumu):")
+    print(f"  mesafe tahmin hatası (MAE): başlık {m['title_mae']:.3f}, giriş {m['intro_mae']:.3f}, "
+          f"fark {m['title_mae'] - m['intro_mae']:.3f} (%95 güven aralığı {low:.3f} – {high:.3f})")
+    print(f"  RMSE: başlık {m['title_rmse']:.3f}, giriş {m['intro_rmse']:.3f}")
+    print(f"  recall@10: başlık modeli {m['recall_at_10']:.1%}, "
+          f"yalnızca TF-IDF başlık benzerliği {m['baseline_recall_at_10']:.1%}")
+    print(f"  en iyi aday iyi link: başlık modeli {m['title_precision_at_1']:.1%}, "
+          f"giriş modeli (10 aday içinde) {m['intro_precision_at_1']:.1%}")
+    print("Eşik kuralı: " + ", ".join(f"c={c}: τ={tau:g}" for c, tau in meta["thresholds"].items()))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="wikirace", description="Wikirace ajanı araçları")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -182,8 +211,9 @@ def main(argv: list[str] | None = None) -> None:
     ev = commands.add_parser("eval", help="ajanları test çiftlerinde oynatıp sonuç tablosu üretir")
     ev.add_argument("--graph", choices=["wikispeedia", "trwiki"], default="wikispeedia",
                     help="trwiki: Türkçe Vikipedi alt grafı (python -m data.trwiki_graph ile kurulur)")
-    ev.add_argument("--text", choices=["tfidf", *embeddings.MODELS], default="tfidf",
-                    help="başlık ve giriş puanlarının metin temsili (gömmeler yalnızca trwiki için)")
+    ev.add_argument("--text", choices=["tfidf", "multilingual", "berturk", "models"], default="tfidf",
+                    help="başlık ve giriş puanları: metin benzerliği (gömmeler yalnızca trwiki için) ya da "
+                         "models: wikirace train ile eğitilmiş mesafe modelleri (test hedeflerinde)")
     ev.add_argument("--rules", choices=list(RULES), default="cost",
                     help="cost: bilgi maliyetli oyun; west-leskovec: makalenin Algoritma 1'i (karşılaştırma için)")
     ev.add_argument("--agents", help="virgülle ayrılmış; cost: " + ", ".join(RULES["cost"])
@@ -200,8 +230,17 @@ def main(argv: list[str] | None = None) -> None:
     ev.add_argument("--candidates", type=int, default=N_CANDIDATES, help="aday sayısı (cost kuralları)")
     ev.add_argument("--give-up", type=float, default=0.0,
                     help="her adımda aramayı bırakma olasılığı ρ (west-leskovec kuralları)")
+    ev.add_argument("--tau", type=float, default=0.05,
+                    help="eşik kuralının τ'su (--text models dışında; modellerle her c için ayarlanmış τ kullanılır)")
     ev.add_argument("--csv", type=Path, help="oyun bazında sonuçların yazılacağı CSV dosyası")
     ev.set_defaults(func=run_eval)
+
+    tr = commands.add_parser("train", help="başlık ve giriş mesafe modellerini eğitir, ölçer ve eşik kuralını ayarlar")
+    tr.add_argument("--graph", choices=list(datasets.GRAPHS), default="trwiki")
+    tr.add_argument("--seed", type=int, default=0, help="hedef bölümleri, çiftler ve modeller için tohum")
+    for name, n in training.SIZES.items():
+        tr.add_argument(f"--{name}-pairs", type=int, default=n, help=f"{name} bölümündeki çift sayısı")
+    tr.set_defaults(func=run_train)
 
     args = parser.parse_args(argv)
     args.func(args)

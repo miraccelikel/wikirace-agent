@@ -14,10 +14,10 @@ class FixedInformation:
         self.title = np.array(title)
         self.intro = np.array(intro)
 
-    def title_scores(self, candidates, target):
+    def title_scores(self, candidates, target, current=-1, step=0):
         return self.title[candidates]
 
-    def intro_scores(self, candidates, target):
+    def intro_scores(self, candidates, target, current=-1, step=0):
         return self.intro[candidates]
 
 

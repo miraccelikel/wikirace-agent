@@ -19,14 +19,18 @@ import numpy as np
 TOKEN_RE = re.compile(r"[^\W_]+")
 
 
+CIRCUMFLEX = str.maketrans("âÂîÎûÛ", "aAiIuU")
+
+
 def tokenize(text: str, turkish: bool = False) -> list[str]:
     """Metni küçük harfli sözcüklere ayırır.
 
-    Türkçede I/İ harflerinin küçüğü ı/i olduğu için str.lower() tek başına
-    yanlış sonuç verir ("I" -> "i"); turkish=True bu iki harfi önce dönüştürür.
+    turkish=True iki Türkçe kuralı uygular: I/İ harflerinin küçüğü ı/i'dir
+    (str.lower() tek başına "I" -> "i" yapar) ve şapkalı harfler düzleştirilir,
+    çünkü metinlerde tutarsız kullanılırlar ("Melâmîlik" / "Melamilik").
     """
     if turkish:
-        text = text.replace("I", "ı").replace("İ", "i")
+        text = text.replace("I", "ı").replace("İ", "i").translate(CIRCUMFLEX)
     return TOKEN_RE.findall(text.lower())
 
 

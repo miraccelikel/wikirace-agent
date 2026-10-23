@@ -18,7 +18,7 @@ import numpy as np
 
 from game import N_CANDIDATES, Agent, GameResult, play
 from graph import Graph
-from information import TfidfInformation
+from information import Information
 from pairs import Pairs, shortest_distances
 
 
@@ -78,7 +78,7 @@ def summarize(
 
 def run_agent(
     graph: Graph,
-    information: TfidfInformation,
+    information: Information,
     agent: Agent,
     pairs: Pairs,
     max_clicks: int,
@@ -111,6 +111,54 @@ def summarize_games(
         np.array([r.reached for r in results], dtype=bool),
         np.array([getattr(r, "gave_up", False) for r in results], dtype=bool),
         costs,
+    )
+
+
+@dataclass
+class Paired:
+    """İki ajanın aynı çiftlerdeki eşleştirilmiş karşılaştırması (ikisinin de kazandığı oyunlar)."""
+
+    only_a: int  # yalnızca a'nın kazandığı oyun sayısı
+    only_b: int
+    both: int
+    clicks_a: float  # ortak oyunlarda ortalama tıklama
+    clicks_b: float
+    click_diff_ci: float  # tıklama farkının (a - b) %95 güven aralığı yarı genişliği
+    peeks_a: float
+    peeks_b: float
+
+    @property
+    def break_even_cost(self) -> float:
+        """Ortak oyunlarda iki ajanın ortalama toplam maliyetini eşitleyen c.
+
+        a + c·pa = b + c·pb  =>  c* = (a - b) / (pb - pa). c < c* iken çok göz atan ajan daha ucuzdur.
+        """
+        extra_peeks = self.peeks_b - self.peeks_a
+        return (self.clicks_a - self.clicks_b) / extra_peeks if extra_peeks else float("nan")
+
+
+def paired(results_a: Sequence[Result], results_b: Sequence[Result]) -> Paired:
+    reached_a = np.array([r.reached for r in results_a])
+    reached_b = np.array([r.reached for r in results_b])
+    both = reached_a & reached_b
+    clicks_a = np.array([r.clicks for r in results_a], dtype=np.float64)[both]
+    clicks_b = np.array([r.clicks for r in results_b], dtype=np.float64)[both]
+    peeks_a = np.array([r.peeks for r in results_a], dtype=np.float64)[both]
+    peeks_b = np.array([r.peeks for r in results_b], dtype=np.float64)[both]
+    diff = clicks_a - clicks_b
+
+    def mean(values: np.ndarray) -> float:
+        return float(values.mean()) if values.size else float("nan")
+
+    return Paired(
+        only_a=int(np.sum(reached_a & ~reached_b)),
+        only_b=int(np.sum(~reached_a & reached_b)),
+        both=int(both.sum()),
+        clicks_a=mean(clicks_a),
+        clicks_b=mean(clicks_b),
+        click_diff_ci=float(1.96 * diff.std(ddof=1) / np.sqrt(len(diff))) if len(diff) > 1 else float("nan"),
+        peeks_a=mean(peeks_a),
+        peeks_b=mean(peeks_b),
     )
 
 

@@ -15,6 +15,11 @@ def test_tokenize_turkish_dotted_and_dotless_i():
     assert tokenize("IGDIR") == ["igdir"]
 
 
+def test_tokenize_turkish_folds_circumflex():
+    assert tokenize("Melâmîlik Kâğıt ÛMİT", turkish=True) == ["melamilik", "kağıt", "umit"]
+    assert tokenize("Kâğıt") == ["kâğıt"]  # yalnızca Türkçe kuralında
+
+
 def test_weights_match_hand_computation():
     _, m = TfidfModel.fit_transform(["a a b", "b c", "c"])
     # idf: a = ln 3, b = c = ln 1.5; belge 0: a -> (1 + ln 2) ln 3, b -> ln 1.5
@@ -81,3 +86,14 @@ def test_save_and_load_roundtrip(tmp_path):
     loaded = TfidfMatrix.load(tmp_path / "matrix.npz")
     assert loaded_model.vocabulary == model.vocabulary and loaded_model.turkish
     np.testing.assert_allclose(loaded.similarities_to(loaded, 1), m.similarities_to(m, 1))
+
+
+def test_embedding_information_uses_cosine_to_target_intro():
+    from information import EmbeddingInformation
+
+    titles = np.array([[1.0, 0.0], [0.0, 1.0], [0.6, 0.8]])
+    intros = np.array([[0.0, 1.0], [1.0, 0.0], [0.8, 0.6]])
+    info = EmbeddingInformation(titles, intros)
+    # Hedef 1'in girişi (1, 0): başlık puanı = başlık · hedef girişi, giriş puanı = giriş · hedef girişi
+    np.testing.assert_allclose(info.title_scores(np.array([0, 2]), 1), [1.0, 0.6])
+    np.testing.assert_allclose(info.intro_scores(np.array([0, 2]), 1), [0.0, 0.8])

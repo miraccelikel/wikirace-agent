@@ -13,96 +13,14 @@ from urllib.parse import quote
 
 import numpy as np
 
-from data.sqldump import iter_int_chunks, iter_rows
-from data.trwiki import DUMP_DATE, MAIN_NAMESPACE, REQUIRED_COLUMNS, dump_path, missing_dumps
+from data.trwiki import DUMP_DATE, dump_path, missing_dumps
+from data.trwiki_graph import load_edges, load_linktargets, load_pages, load_redirects
 from paths import DATA_DIR, INTERIM_DIR
 
 OUT_DIR = INTERIM_DIR / "trwiki_feasibility"
 SUBGRAPH_SIZE = 1000
 N_SAMPLES = 5            # canlı sayfayla elle karşılaştırılacak madde sayısı
 SEED = 42
-MAX_REDIRECT_HOPS = 5    # çift yönlendirmeler (A -> B -> C) için üst sınır
-
-
-def load_pages() -> tuple[dict[str, int], set[int]]:
-    """Ana ad alanı için başlık -> sayfa no eşlemesi ve yönlendirme sayfaları."""
-    title_to_id = {}
-    redirect_ids = set()
-    for page_id, namespace, title, is_redirect in iter_rows(dump_path("page"), REQUIRED_COLUMNS["page"]):
-        if namespace != MAIN_NAMESPACE:
-            continue
-        title_to_id[title] = page_id
-        if is_redirect:
-            redirect_ids.add(page_id)
-    return title_to_id, redirect_ids
-
-
-def load_redirects(title_to_id: dict[str, int], redirect_ids: set[int]) -> dict[int, int]:
-    """Yönlendirme sayfası no -> sonunda varılan madde no.
-
-    Başka ad alanına, başka bir vikiye ya da var olmayan sayfaya giden ve
-    döngüye giren yönlendirmeler çözülemez sayılır.
-    """
-    targets = {}
-    for rd_from, namespace, title, interwiki in iter_rows(dump_path("redirect"), REQUIRED_COLUMNS["redirect"]):
-        if rd_from in redirect_ids and namespace == MAIN_NAMESPACE and not interwiki:
-            target = title_to_id.get(title)
-            if target is not None:
-                targets[rd_from] = target
-
-    resolved = {}
-    for source, target in targets.items():
-        for _ in range(MAX_REDIRECT_HOPS):
-            if target not in redirect_ids:
-                resolved[source] = target
-                break
-            target = targets.get(target)
-            if target is None:
-                break
-    return resolved
-
-
-def load_linktargets(
-    title_to_id: dict[str, int], redirect_ids: set[int], redirects: dict[int, int]
-) -> np.ndarray:
-    """Link hedefi no -> madde no dizisi.
-
-    -1: ana ad alanı dışı, kırmızı link (sayfa yok) ya da çözülemeyen yönlendirme.
-    Yönlendirmeye giden link, yönlendirmenin vardığı maddeye bağlanır.
-    """
-    lt_ids, article_ids = [], []
-    for lt_id, namespace, title in iter_rows(dump_path("linktarget"), REQUIRED_COLUMNS["linktarget"]):
-        if namespace != MAIN_NAMESPACE:
-            continue
-        page_id = title_to_id.get(title)
-        if page_id is not None and page_id in redirect_ids:
-            page_id = redirects.get(page_id)
-        if page_id is not None:
-            lt_ids.append(lt_id)
-            article_ids.append(page_id)
-
-    lt_to_article = np.full(max(lt_ids) + 1, -1, dtype=np.int64)
-    lt_to_article[lt_ids] = article_ids
-    return lt_to_article
-
-
-def load_edges(lt_to_article: np.ndarray, is_article: np.ndarray) -> np.ndarray:
-    """Maddeden maddeye linkler, her satır (kaynak, hedef).
-
-    Tekrarlar (aynı maddeye farklı yönlendirmelerle verilen linkler) ve
-    kendine linkler atılır.
-    """
-    chunks = []
-    for rows in iter_int_chunks(dump_path("pagelinks"), REQUIRED_COLUMNS["pagelinks"]):
-        source, source_ns, target = rows.T
-        keep = (source_ns == MAIN_NAMESPACE) & (source < len(is_article)) & (target < len(lt_to_article))
-        source, target = source[keep], lt_to_article[target[keep]]
-        keep = is_article[source] & (target >= 0) & (source != target)
-        # (kaynak, hedef) çifti tek bir sayıya paketlenir; tekrarları np.unique atar
-        chunks.append((source[keep] << 32) | target[keep])
-
-    keys = np.unique(np.concatenate(chunks))
-    return np.column_stack((keys >> 32, keys & 0xFFFFFFFF))
 
 
 def main() -> None:
@@ -117,20 +35,20 @@ def main() -> None:
         print(f"[{time.perf_counter() - start:5.0f} sn] {message}", flush=True)
 
     # 1. Tam graf: ana ad alanındaki maddeler ve aralarındaki linkler
-    title_to_id, redirect_ids = load_pages()
+    title_to_id, redirect_ids = load_pages(dump_path("page"))
     article_ids = np.array(sorted(set(title_to_id.values()) - redirect_ids))
     id_to_title = {page_id: title for title, page_id in title_to_id.items() if page_id not in redirect_ids}
     step(f"Sayfalar: {len(article_ids)} madde, {len(redirect_ids)} yönlendirme (ana ad alanı)")
 
-    redirects = load_redirects(title_to_id, redirect_ids)
+    redirects = load_redirects(dump_path("redirect"), title_to_id, redirect_ids)
     step(f"Yönlendirmeler: {len(redirects)} / {len(redirect_ids)} tanesi bir maddeye çözüldü")
 
-    lt_to_article = load_linktargets(title_to_id, redirect_ids, redirects)
+    lt_to_article = load_linktargets(dump_path("linktarget"), title_to_id, redirect_ids, redirects)
     step(f"Link hedefleri: {np.count_nonzero(lt_to_article >= 0)} tanesi bir maddeye çözüldü")
 
     is_article = np.zeros(max(title_to_id.values()) + 1, dtype=bool)
     is_article[article_ids] = True
-    edges = load_edges(lt_to_article, is_article)
+    edges = load_edges(dump_path("pagelinks"), lt_to_article, is_article)
     step(f"Linkler: {len(edges)} (madde başına ortalama {len(edges) / len(article_ids):.1f})")
 
     # 2. En çok link alan maddelerden alt graf; eşitlikte sayfa no küçük olan önce gelir

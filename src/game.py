@@ -21,7 +21,7 @@ from typing import Protocol
 import numpy as np
 
 from graph import Graph
-from information import TfidfInformation
+from information import Information
 
 N_CANDIDATES = 10
 
@@ -64,7 +64,7 @@ class GameResult:
 class _Peek:
     """Bir sayfadaki göz atmalar: i. adayın giriş puanını açar, açılanları sayar."""
 
-    def __init__(self, information: TfidfInformation, candidates: np.ndarray, target: int):
+    def __init__(self, information: Information, candidates: np.ndarray, target: int):
         self.information = information
         self.candidates = candidates
         self.target = target
@@ -78,7 +78,7 @@ class _Peek:
 
 def play(
     graph: Graph,
-    information: TfidfInformation,
+    information: Information,
     agent: Agent,
     start: int,
     target: int,

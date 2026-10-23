@@ -95,3 +95,20 @@ def test_human_missions_count_back_clicks_and_filter_rare_missions():
     assert missions.pairs.distances.tolist() == [2]
     assert missions.plays.tolist() == [3]
     assert missions.summary().mean_peeks == 0
+
+
+def test_paired_comparison_and_break_even_cost():
+    from evaluate import paired
+    from game import GameResult
+
+    def result(clicks, peeks, reached):
+        return GameResult(0, 1, list(range(clicks + 1)), peeks, reached)
+
+    title = [result(5, 0, True), result(6, 0, True), result(10, 0, False)]
+    intro = [result(3, 20, True), result(4, 20, True), result(7, 30, True)]
+    p = paired(title, intro)
+    assert (p.only_a, p.only_b, p.both) == (0, 1, 2)
+    assert p.clicks_a == pytest.approx(5.5) and p.clicks_b == pytest.approx(3.5)
+    assert p.peeks_b == pytest.approx(20)
+    # 5.5 + c·0 = 3.5 + c·20  =>  c* = 0.1
+    assert p.break_even_cost == pytest.approx(0.1)

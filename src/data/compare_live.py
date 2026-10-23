@@ -5,6 +5,10 @@ için Wikimedia API'sinden güncel linkleri alır. API'de de yönlendirmeler
 çözülür ve var olmayan sayfalar (kırmızı linkler) atılır; böylece iki taraf
 aynı kurallarla karşılaştırılır. Farklar elle incelenmek üzere listelenir.
 """
+import sys
+import time
+from pathlib import Path
+
 import requests
 
 from data.download import USER_AGENT
@@ -14,6 +18,8 @@ from paths import INTERIM_DIR
 SAMPLE_DIR = INTERIM_DIR / "trwiki_feasibility" / "samples"
 API_URL = "https://tr.wikipedia.org/w/api.php"
 MAX_LISTED = 15   # her yönde gösterilecek en fazla fark
+REQUEST_DELAY = 1.0  # saniye; Wikimedia API nezaket sınırı
+MAX_ATTEMPTS = 6
 
 
 def read_sample(path) -> tuple[str, set[str]]:
@@ -22,6 +28,19 @@ def read_sample(path) -> tuple[str, set[str]]:
     title = lines[0].removeprefix("# ")
     links = {line[2:] for line in lines if not line.startswith("#")}
     return title, links
+
+
+def _get(session: requests.Session, params: dict) -> dict:
+    """API isteği; Wikimedia'nın hız sınırına (429) takılırsa söylenen süre kadar bekleyip yeniden dener."""
+    for attempt in range(MAX_ATTEMPTS):
+        time.sleep(REQUEST_DELAY)
+        response = session.get(API_URL, params=params, timeout=(10, 60))
+        if response.status_code == 429 and attempt < MAX_ATTEMPTS - 1:
+            time.sleep(float(response.headers.get("Retry-After", 2 ** (attempt + 2))))
+            continue
+        response.raise_for_status()
+        return response.json()
+    raise RuntimeError("buraya ulaşılmamalı")
 
 
 def live_links(session: requests.Session, title: str) -> set[str]:
@@ -38,9 +57,7 @@ def live_links(session: requests.Session, title: str) -> set[str]:
     }
     links = set()
     while True:
-        response = session.get(API_URL, params=params, timeout=(10, 60))
-        response.raise_for_status()
-        data = response.json()
+        data = _get(session, params)
         for page in data.get("query", {}).get("pages", []):
             if not page.get("missing") and page.get("ns") == MAIN_NAMESPACE:
                 links.add(page["title"])
@@ -49,17 +66,21 @@ def live_links(session: requests.Session, title: str) -> set[str]:
         params.update(data["continue"])
 
 
-def main() -> None:
-    samples = sorted(SAMPLE_DIR.glob("*.txt"))
+def main(sample_dir: Path = SAMPLE_DIR) -> None:
+    samples = sorted(sample_dir.glob("*.txt"))
     if not samples:
-        raise SystemExit(f"Örnek bulunamadı: {SAMPLE_DIR}\nÖnce: python -m data.trwiki_feasibility")
+        raise SystemExit(f"Örnek bulunamadı: {sample_dir}\nÖnce: python -m data.trwiki_feasibility")
 
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT
+    totals = [0, 0, 0]
+    identical = 0
     for path in samples:
         title, dump = read_sample(path)
         live = live_links(session, title)
         common = dump & live
+        totals = [totals[0] + len(dump), totals[1] + len(live), totals[2] + len(common)]
+        identical += dump == live
         print(f"\n=== {title} ===")
         print(f"  Döküm ({DUMP_DATE}): {len(dump)}, canlı: {len(live)}, ortak: {len(common)}")
         for label, diff in (("Yalnızca dökümde", dump - live), ("Yalnızca canlıda", live - dump)):
@@ -67,7 +88,10 @@ def main() -> None:
                 shown = ", ".join(sorted(diff)[:MAX_LISTED])
                 more = f" ... (+{len(diff) - MAX_LISTED})" if len(diff) > MAX_LISTED else ""
                 print(f"  {label} ({len(diff)}): {shown}{more}")
+    print(f"\nToplam: {len(samples)} madde, {identical} tanesi birebir aynı; döküm {totals[0]}, canlı {totals[1]}, "
+          f"ortak {totals[2]} link")
 
 
 if __name__ == "__main__":
-    main()
+    # Kullanım: python -m data.compare_live [örnek klasörü]
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else SAMPLE_DIR)

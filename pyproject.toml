@@ -18,6 +18,11 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.6",
 ]
+# Başlık ve giriş gömmeleri (3. aşama): python -m data.embeddings
+embeddings = [
+    "sentence-transformers>=3.0",
+    "torch>=2.5",
+]
 
 [project.scripts]
 wikirace = "cli:main"

@@ -5,6 +5,17 @@ ajan (bitirme projesi). Ajan sayfadaki linklerin yalnızca başlıklarını beda
 metnini öğrenmek için ona göz atar ve bunun bedeli c'dir. Toplam maliyet = tıklama + c × göz atma.
 Sistem önce Wikispeedia veri setinde kurulup doğrulanır, ardından Türkçe Vikipedi'ye taşınır.
 
+Gerçek dünyadaki karşılığı: Vikipedi'de göz atma, sayfa önizlemelerinin de dayandığı hafif özet
+isteğine; tıklama ise tam sayfa isteğine karşılık gelir. Ajan dökümde eğitilir. Ardından canlı Türkçe
+Vikipedi'de, her sayfayı okuyan saf bir ajana göre kaç istek ve bayt tasarruf ettiği ölçülür (AS5).
+Proje üç ekranlı bir uygulamayla teslim edilir: Oyna (insan ajana karşı aynı kurallarla oynar), İzle
+(ajanın oyunları adım adım) ve Canlı (canlı Vikipedi'de okuma tasarrufu).
+
+Dayanak belgeler: *Wikirace Agent (Bilgi Maliyetli)* ve *Wikirace Ajanı — Geliştirme Planı (Bilgi
+Maliyetli)*, 21 Ekim 2026, 24 Ekim güncellemesi. Göz atma maliyetleri 4. aşamadaki danışman onaylı
+kararla c = 0,005 / 0,01 / 0,02 / 0,03'tür. Aşamaların durumu ve plan güncellemesinin projeye etkisi:
+[docs/plan-guncellemesi.md](docs/plan-guncellemesi.md).
+
 ## Kurulum
 
 ```bash
@@ -33,6 +44,10 @@ python -m data.trwiki_feasibility
 ```
 
 Veriler `data/` altına iner ve depoya girmez.
+
+Wikimedia'ya giden bütün istekler kendini tanıtan bir User-Agent ile, düşük hızla yapılır ve hız
+sınırına (429) takılınca söylenen süre kadar beklenir. User-Agent'taki iletişim bilgisi
+`WIKIRACE_CONTACT` ortam değişkeniyle verilir; Wikimedia'nın User-Agent politikası bunu ister.
 
 ### Türkçe alt graf ve metin özellikleri (3. aşama)
 

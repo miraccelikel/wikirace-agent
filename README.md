@@ -1,7 +1,7 @@
 # Wikirace Ajanı (Bilgi Maliyetli)
 
 Türkçe Vikipedi'de bir başlangıç maddesinden hedef maddeye en düşük toplam maliyetle ulaşmayı öğrenen
-ajan (bitirme projesi). Ajan sayfadaki linklerin yalnızca başlıklarını bedavaya görür; bir adayın giriş
+ajan. Ajan sayfadaki linklerin yalnızca başlıklarını bedavaya görür; bir adayın giriş
 metnini öğrenmek için ona göz atar ve bunun bedeli c'dir. Toplam maliyet = tıklama + c × göz atma.
 Sistem önce Wikispeedia veri setinde kurulup doğrulanır, ardından Türkçe Vikipedi'ye taşınır.
 

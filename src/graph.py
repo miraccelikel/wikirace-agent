@@ -1,9 +1,9 @@
-"""Yönlü graf: NumPy dizileriyle sıkıştırılmış komşuluk listesi (CSR).
+"""Directed graph: compressed adjacency lists in NumPy arrays (CSR).
 
-Düğümler 0..n-1 tamsayılarıdır. i düğümünün komşuları sıralı olarak
-indices[indptr[i]:indptr[i + 1]] aralığında durur. Bir düğümün hedefe
-uzaklığı, ters grafta (bütün kenarlar ters çevrilmiş) hedeften başlayan
-BFS ile tek seferde bütün düğümler için hesaplanır.
+Nodes are the integers 0..n-1. The sorted neighbours of node i are in
+indices[indptr[i]:indptr[i + 1]]. The distances of all nodes to a target are
+computed in one pass by a BFS from the target on the reverse graph (all edges
+reversed).
 """
 import numpy as np
 
@@ -16,16 +16,16 @@ class Graph:
 
     @classmethod
     def from_edges(cls, n_nodes: int, sources, targets) -> "Graph":
-        """Kenar listesinden graf kurar; tekrar eden kenarlar ve kendine kenarlar atılır."""
+        """Builds a graph from an edge list; duplicate edges and self-loops are dropped."""
         sources = np.asarray(sources, dtype=np.int64)
         targets = np.asarray(targets, dtype=np.int64)
         if sources.shape != targets.shape:
-            raise ValueError("Kaynak ve hedef dizileri aynı uzunlukta olmalı")
+            raise ValueError("Sources and targets must have the same shape")
         if sources.size and (min(sources.min(), targets.min()) < 0 or max(sources.max(), targets.max()) >= n_nodes):
-            raise ValueError(f"Düğüm numaraları 0..{n_nodes - 1} aralığında olmalı")
+            raise ValueError(f"Edges numbers must be between 0 and {n_nodes - 1}")
 
         keep = sources != targets
-        # (kaynak, hedef) çiftini tek sayıya paketlemek sıralamayı ve tekrar atmayı tek adımda yapar
+        # packing each (source, target) pair into one number sorts and deduplicates in one step
         keys = np.unique(sources[keep] * n_nodes + targets[keep])
         indptr = np.zeros(n_nodes + 1, dtype=np.int64)
         np.cumsum(np.bincount(keys // n_nodes, minlength=n_nodes), out=indptr[1:])
@@ -52,7 +52,7 @@ class Graph:
 
     @property
     def reversed(self) -> "Graph":
-        """Bütün kenarları ters çevrilmiş graf (bir kez kurulup saklanır)."""
+        """Graph with all edges reversed (built once and cached)."""
         if self._reversed is None:
             sources = np.repeat(np.arange(self.n_nodes), self.out_degree())
             self._reversed = Graph.from_edges(self.n_nodes, self.indices, sources)
@@ -60,18 +60,18 @@ class Graph:
         return self._reversed
 
     def _gather(self, nodes: np.ndarray) -> np.ndarray:
-        """Verilen düğümlerin bütün komşularını tek dizide döndürür (döngüsüz)."""
+        """Returns all neighbours of the given nodes in a single array (no Python loop)."""
         starts = self.indptr[nodes]
         lengths = self.indptr[nodes + 1] - starts
         total = int(lengths.sum())
         if total == 0:
             return np.empty(0, dtype=self.indices.dtype)
-        # Her düğümün komşu aralığını [start, start + length) tek bir indeks dizisine aç
+        # Expand each node's neighbour range [start, start + length) into one index array
         offsets = np.repeat(starts - np.cumsum(lengths) + lengths, lengths) + np.arange(total)
         return self.indices[offsets]
 
     def bfs(self, source: int) -> np.ndarray:
-        """source'tan her düğüme en kısa yol uzunluğu; ulaşılamayanlar -1."""
+        """Shortest path length from source to every node; unreachable nodes are -1."""
         distances = np.full(self.n_nodes, -1, dtype=np.int32)
         distances[source] = 0
         frontier = np.array([source], dtype=np.int64)
@@ -84,11 +84,11 @@ class Graph:
         return distances
 
     def distances_to(self, target: int) -> np.ndarray:
-        """Her düğümden target'a en kısa yol uzunluğu (ters grafta BFS); ulaşamayanlar -1."""
+        """Shortest path length from every node to target (BFS on the reverse graph); unreachable nodes are -1."""
         return self.reversed.bfs(target)
 
     def shortest_path(self, source: int, target: int) -> list[int] | None:
-        """source'tan target'a bir en kısa yol; yol yoksa None."""
+        """A shortest path from source to target; None if there is no path."""
         distances = self.distances_to(target)
         if distances[source] < 0:
             return None
@@ -100,11 +100,11 @@ class Graph:
         return path
 
     def strongly_connected_components(self) -> np.ndarray:
-        """Her düğümün güçlü bağlı bileşen etiketi (Kosaraju algoritması).
+        """Strongly connected component label of every node (Kosaraju's algorithm).
 
-        1. geçiş: ileri grafta derinlik öncelikli arama ile düğümlerin bitiş sırası.
-        2. geçiş: ters grafta, bitiş sırasının tersinden başlayarak her aramanın
-        ulaştığı etiketsiz düğümler bir bileşen oluşturur.
+        Pass 1: a depth-first search on the forward graph gives the nodes' finishing order.
+        Pass 2: on the reverse graph, starting from the end of the finishing order, the
+        unlabelled nodes reached by each search form one component.
         """
         n = self.n_nodes
         indptr = self.indptr.tolist()
@@ -146,7 +146,7 @@ class Graph:
         return labels
 
     def largest_scc(self) -> np.ndarray:
-        """En büyük güçlü bağlı bileşenin düğümleri (sıralı)."""
+        """Nodes of the largest strongly connected component (sorted)."""
         labels = self.strongly_connected_components()
         largest = np.argmax(np.bincount(labels))
         return np.flatnonzero(labels == largest)

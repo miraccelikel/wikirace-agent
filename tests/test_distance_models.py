@@ -1,4 +1,4 @@
-"""4. aşama: hedefe göre bölme, özellikler, mesafe modelleri ve eşik kuralı."""
+"""Phase 4: split by target, features, distance models and the threshold rule."""
 import math
 
 import numpy as np
@@ -20,7 +20,7 @@ def test_split_is_a_disjoint_cover_with_requested_sizes():
     parts = split_targets(nodes, seed=1)
     assert list(parts) == list(SPLITS)
     joined = np.concatenate(list(parts.values()))
-    assert sorted(joined.tolist()) == nodes.tolist()  # her düğüm tam bir bölümde
+    assert sorted(joined.tolist()) == nodes.tolist()  # each node is in exactly one split
     assert [len(p) for p in parts.values()] == [700, 150, 150]
 
 
@@ -29,7 +29,7 @@ def test_split_is_reproducible_and_depends_on_seed():
     first, again, other = split_targets(nodes, 7), split_targets(nodes, 7), split_targets(nodes, 8)
     assert all(np.array_equal(first[s], again[s]) for s in SPLITS)
     assert not np.array_equal(first["test"], other["test"])
-    # Düğümlerin sırası sonucu değiştirmez
+    # The order of the nodes does not change the result
     shuffled = split_targets(np.random.default_rng(0).permutation(nodes), 7)
     assert all(np.array_equal(first[s], shuffled[s]) for s in SPLITS)
 
@@ -68,13 +68,13 @@ def test_feature_sets(setup):
     title = builder.build(0, candidates, 7, 3, "title")
     intro = builder.build(0, candidates, 7, 3, "intro")
     assert title.shape == (len(candidates), 4) and intro.shape == (len(candidates), 5)
-    np.testing.assert_allclose(intro[:, [0, 1, 3, 4]], title)  # başlık özellikleri girişin alt kümesi
+    np.testing.assert_allclose(intro[:, [0, 1, 3, 4]], title)  # title features are a subset of the intro features
     np.testing.assert_allclose(intro[:, 2], info.intro_scores(candidates, 7), rtol=1e-6)
     assert np.all(title[:, 3] == 3)
 
 
 class DistanceSignal:
-    """Puanları gerçek uzaklığı taşıyan bilgi kaynağı: giriş tam, başlık gürültülü."""
+    """Information source whose scores carry the true distance: exact for intros, noisy for titles."""
 
     def __init__(self, graph, noise):
         self.graph = graph
@@ -110,8 +110,8 @@ def test_distance_pipeline_learns_and_uses_intro_information():
     prediction = {level: m.predict(test.features[level]) for level, m in models.items()}
     metrics = distance.evaluate(test, prediction["title"], prediction["intro"], test.features["title"][:, 0], 0)
     constant = np.abs(test.distance - np.median(examples["train"].distance)).mean()
-    assert metrics.title_mae < constant  # gürültülü başlık bilgisi de işe yarar
-    assert metrics.intro_mae < 0.2 < metrics.title_mae  # giriş bilgisi uzaklığı neredeyse tam verir
+    assert metrics.title_mae < constant  # noisy title information still helps
+    assert metrics.intro_mae < 0.2 < metrics.title_mae  # intro information gives the distance almost exactly
     assert metrics.mae_difference_ci[0] > 0
     assert metrics.intro_precision_at_1 > metrics.title_precision_at_1
 
@@ -119,6 +119,31 @@ def test_distance_pipeline_learns_and_uses_intro_information():
     start, target = int(pairs["test"].starts[0]), int(pairs["test"].targets[0])
     result = play(graph, information, ThresholdAgent(math.inf), start, target, 50, np.random.default_rng(0))
     assert result.reached and result.clicks == graph.distances_to(target)[start]
+
+
+def test_evaluate_counts_recall_and_precision_per_state():
+    # Three states; a good link is one step closer to the target than the current page
+    # state 0: current distance 3, good link = row 2. Title ranking keeps rows 0, 1 -> recall miss
+    # state 1: current distance 2, good link = row 0. Title ranking keeps it and ranks it first
+    # state 2: current distance 2, no good link -> the state is skipped
+    examples = distance.Examples(
+        features={},
+        distance=np.array([4, 3, 2, 1, 3, 2, 3], dtype=np.float32),
+        state=np.array([0, 0, 0, 1, 1, 2, 2]),
+        target=np.array([7, 7, 7, 8, 8, 9, 9]),
+        current_distance=np.array([3, 2, 2]),
+    )
+    title = np.array([1.0, 2.0, 3.0, 0.5, 1.5, 1.0, 2.0])
+    intro = np.array([5.0, 1.0, 0.0, 2.0, 0.0, 0.0, 0.0])
+    baseline = np.array([0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0])
+    m = distance.evaluate(examples, title, intro, baseline, seed=0, n_candidates=2)
+    assert m.states == 2
+    assert m.recall_at_10 == pytest.approx(0.5)
+    assert m.baseline_recall_at_10 == pytest.approx(1.0)
+    assert m.title_precision_at_1 == pytest.approx(0.5)
+    # The intro model picks among the title model's 2 candidates: row 1 in state 0, row 4 in state 1
+    assert m.intro_precision_at_1 == pytest.approx(0.0)
+    assert m.title_mae == pytest.approx(np.abs(title - examples.distance).mean())
 
 
 class CountingPeek:
@@ -142,7 +167,7 @@ def test_threshold_zero_never_peeks():
 
 
 def test_threshold_peeks_only_close_candidates():
-    # Tahmini uzaklıklar 1.0, 1.1, 2.0: τ=0.5 ile yalnızca ilk ikisine bakılır
+    # Predicted distances 1.0, 1.1, 2.0: with τ=0.5 only the first two are peeked at
     peek = CountingPeek([-1.5, -0.5, -0.1])
     assert ThresholdAgent(0.5).act(state([-1.0, -1.1, -2.0]), peek) == 1
     assert peek.asked == [0, 1]
@@ -157,11 +182,11 @@ def test_threshold_infinite_peeks_everything():
 def test_thresholds_are_chosen_per_cost_from_cost_free_quantities():
     from training import choose_thresholds, upgrade_table
 
-    # τ=0 hiç göz atmaz; τ=1 her adımda göz atar ve tıklamayı azaltır
+    # τ=0 never peeks; τ=1 peeks at every step and reduces clicks
     table = {"0": {"success": 0.7, "penalized_clicks": 30.0, "peeks": 0.0},
              "1": {"success": 0.8, "penalized_clicks": 25.0, "peeks": 200.0}}
-    # Eşit maliyet c* = 5 / 200 = 0.025
+    # Break-even cost c* = 5 / 200 = 0.025
     assert choose_thresholds(table, [0.01, 0.025, 0.05]) == {"0.01": 1.0, "0.025": 0.0, "0.05": 0.0}
-    # Eski biçim (c başına maliyet) aynı büyüklüklere çevrilir
+    # The old format (cost per c) is converted into the same quantities
     old = {"1": {"success": 0.8, "cost_0.05": 25.0 + 0.05 * 200, "cost_0.2": 25.0 + 0.2 * 200}}
     assert upgrade_table(old)["1"] == pytest.approx({"success": 0.8, "penalized_clicks": 25.0, "peeks": 200.0})

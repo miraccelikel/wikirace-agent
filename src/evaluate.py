@@ -1,13 +1,13 @@
-"""Değerlendirme: ajanları aynı çiftlerde oynatır ve ölçer.
+"""Evaluation: plays the agents on the same pairs and measures them.
 
-- Başarı oranı: hedefe varılan oyunların, bırakılmayan oyunlara oranı.
-- Tıklama ve göz atma sayısı; toplam maliyet = tıklama + c × göz atma.
-- Ek yük: tıklama sayısı / en kısa yol uzunluğu (ℓ/ℓ*). BFS tıklama için alt
-  sınırdır; toplam maliyet için optimum bilinmez.
-- Uzun yol oranı: en kısa yolun iki katından uzun yolların oranı (West ve Leskovec).
+- Success rate: games that reach the target, out of the games not abandoned.
+- Clicks and peeks; total cost = clicks + c × peeks.
+- Overhead: clicks / shortest path length (ℓ/ℓ*). BFS is a lower bound on clicks;
+  the optimum of the total cost is unknown.
+- Long path ratio: share of paths longer than twice the shortest path (West and Leskovec).
 
-Tıklama, göz atma, maliyet ve ek yük başarılı oyunlar üzerinden ortalanır;
-bırakılan oyunlar (yalnızca West ve Leskovec protokolünde) hesaba girmez.
+Clicks, peeks, cost and overhead are averaged over successful games; abandoned games
+(only in the West and Leskovec protocol) are left out.
 """
 from collections import defaultdict
 from collections.abc import Sequence
@@ -39,9 +39,9 @@ class Summary:
     mean_overhead: float
     median_overhead: float
     long_rate: float
-    mean_costs: dict[float, float] = field(default_factory=dict)  # c -> ortalama toplam maliyet
-    # c -> bütün oyunlarda ortalama maliyet, kazanılamayan oyun tıklama sınırı kadar tıklama sayılır.
-    # Başarı oranları farklı ajanları karşılaştırmak için adil ölçüt (eşik kuralı da bununla ayarlanır).
+    mean_costs: dict[float, float] = field(default_factory=dict)  # c -> mean total cost
+    # c -> mean cost over all games; a lost game counts as many clicks as the click limit.
+    # Fair measure for agents with different success rates (the threshold rule is tuned on it too).
     penalized_costs: dict[float, float] = field(default_factory=dict)
 
     @property
@@ -95,11 +95,11 @@ def run_agent(
     seed: int,
     n_candidates: int = N_CANDIDATES,
 ) -> list[GameResult]:
-    """Ajanı bütün çiftlerde bilgi maliyetli kurallarla oynatır.
+    """Plays the agent on all pairs under the information-cost rules.
 
-    Her oyunun kendi rastgele üreteci (seed, oyun no) vardır; böylece sonuçlar
-    oyunların oynanma sırasından bağımsızdır ve aynı tohumla aynen tekrarlanır.
-    Oyunlar hedefe göre sıralı oynanır ki hedefe bağlı hesaplar önbellekte kalsın.
+    Each game has its own random generator (seed, game index), so the results do not depend
+    on the order in which games are played and repeat exactly with the same seed.
+    Games are played sorted by target so that target-dependent computations stay cached.
     """
     results: list[GameResult | None] = [None] * len(pairs)
     for i in np.argsort(pairs.targets, kind="stable").tolist():
@@ -131,22 +131,22 @@ def summarize_games(
 
 @dataclass
 class Paired:
-    """İki ajanın aynı çiftlerdeki eşleştirilmiş karşılaştırması (ikisinin de kazandığı oyunlar)."""
+    """Paired comparison of two agents on the same pairs (games both of them won)."""
 
-    only_a: int  # yalnızca a'nın kazandığı oyun sayısı
+    only_a: int  # number of games only a won
     only_b: int
     both: int
-    clicks_a: float  # ortak oyunlarda ortalama tıklama
+    clicks_a: float  # mean clicks on the common games
     clicks_b: float
-    click_diff_ci: float  # tıklama farkının (a - b) %95 güven aralığı yarı genişliği
+    click_diff_ci: float  # half-width of the 95% confidence interval of the click difference (a - b)
     peeks_a: float
     peeks_b: float
 
     @property
     def break_even_cost(self) -> float:
-        """Ortak oyunlarda iki ajanın ortalama toplam maliyetini eşitleyen c.
+        """The c at which the two agents' mean total costs on the common games are equal.
 
-        a + c·pa = b + c·pb  =>  c* = (a - b) / (pb - pa). c < c* iken çok göz atan ajan daha ucuzdur.
+        a + c·pa = b + c·pb  =>  c* = (a - b) / (pb - pa). For c < c* the agent that peeks more is cheaper.
         """
         extra_peeks = self.peeks_b - self.peeks_a
         return (self.clicks_a - self.clicks_b) / extra_peeks if extra_peeks else float("nan")
@@ -177,10 +177,28 @@ def paired(results_a: Sequence[Result], results_b: Sequence[Result]) -> Paired:
     )
 
 
+def paired_penalized_cost(
+    results_a: Sequence[Result], results_b: Sequence[Result], c: float, failure_clicks: float
+) -> tuple[float, float]:
+    """Mean penalized cost difference a - b on the same pairs, and the half-width of its 95% confidence interval.
+
+    Every game counts: a lost game counts failure_clicks clicks, and its peeks are paid as well. The interval is
+    the normal approximation over the per-game differences, which are independent because every pair is a
+    separate game.
+    """
+
+    def penalized(results: Sequence[Result]) -> np.ndarray:
+        return np.array([(r.clicks if r.reached else failure_clicks) + c * r.peeks for r in results], dtype=np.float64)
+
+    diff = penalized(results_a) - penalized(results_b)
+    half_width = float(1.96 * diff.std(ddof=1) / np.sqrt(len(diff))) if len(diff) > 1 else float("nan")
+    return float(diff.mean()), half_width
+
+
 def breakdown_by_distance(
     name: str, results: Sequence[Result], distances: np.ndarray, costs: Sequence[float] = ()
 ) -> dict[int, Summary]:
-    """En kısa yol uzunluğuna (zorluk seviyesine) göre ayrı özetler."""
+    """Separate summaries per shortest path length (difficulty level)."""
     distances = np.asarray(distances)
     return {
         int(d): summarize_games(
@@ -192,9 +210,9 @@ def breakdown_by_distance(
 
 @dataclass
 class HumanMissions:
-    """İnsanların oynadığı görevler ve her görevin medyan insan tıklama sayısı.
+    """Missions played by humans and the median human click count of each.
 
-    İnsanlar sayfanın tamamını gördüğü için onlarla yalnızca tıklama karşılaştırılır.
+    Humans see the whole page, so only clicks are compared with them.
     """
 
     pairs: Pairs
@@ -212,10 +230,10 @@ class HumanMissions:
 def human_missions(
     graph: Graph, node_ids: dict[str, int], paths: list[list[str]], min_plays: int = 4
 ) -> HumanMissions:
-    """En az min_plays kez tamamlanmış görevler (West ve Leskovec: en az 4).
+    """Missions completed at least min_plays times (West and Leskovec: at least 4).
 
-    Bir insan yolunun uzunluğu, geri tıklamalar ('<') dahil tıklama sayısıdır.
-    Görevin insan performansı olarak tamamlanan oyunların medyan uzunluğu alınır.
+    The length of a human path is its click count, back clicks ('<') included.
+    A mission's human performance is the median length of its completed games.
     """
     clicks_by_mission: dict[tuple[int, int], list[int]] = defaultdict(list)
     for path in paths:
@@ -227,7 +245,7 @@ def human_missions(
     starts = np.array([s for (s, _), _ in missions], dtype=np.int64)
     targets = np.array([t for (_, t), _ in missions], dtype=np.int64)
     distances = shortest_distances(graph, starts, targets)
-    keep = distances > 0  # grafta yolu olmayan görevler karşılaştırılamaz
+    keep = distances > 0  # missions with no path in the graph cannot be compared
     return HumanMissions(
         Pairs(starts[keep], targets[keep], distances[keep]),
         np.array([np.median(clicks) for _, clicks in missions], dtype=np.float64)[keep],

@@ -1,13 +1,13 @@
-"""Başlık ve giriş mesafe modelleri (4. aşama, 3. ve 4. madde).
+"""Title and intro distance models (Phase 4, items 3 and 4).
 
-İki LightGBM modeli aynı şeyi tahmin eder: bir adaya tıklanırsa hedefe kalan en
-kısa yol uzunluğu. Başlık modeli yalnızca bedava bilgiyi, giriş modeli ayrıca göz
-atınca açılan bilgiyi görür (features.py). BFS mesafeleri yalnızca etiket olarak
-kullanılır; ajanın gözlemine girmez.
+Both LightGBM models predict the same quantity: the shortest path length to the target
+left after clicking a candidate. The title model sees only the free information; the
+intro model also sees the information revealed by peeking (features.py). BFS distances
+are used only as labels; they never enter the agent's observation.
 
-Örnekler, hedefi ilgili bölümde (eğitim / doğrulama / test) olan çiftlerde oynanan
-oyunlardan toplanır: ajan başlık puanına göre ilerler, ε olasılıkla 10 aday
-arasından rastgele birini seçer; böylece hem iyi hem kötü yollardaki durumlar görülür.
+Samples are collected from games played on pairs whose target is in the given split
+(train / validation / test): the agent follows the title score and with probability ε
+picks a random one of the 10 candidates, so states on both good and bad paths are seen.
 """
 import json
 from dataclasses import dataclass
@@ -22,9 +22,9 @@ from graph import Graph
 from information import Information
 from pairs import Pairs
 
-EPSILON = 0.3  # örnek toplarken rastgele aday seçme olasılığı
+EPSILON = 0.3  # probability of a random candidate while collecting samples
 MAX_ROLLOUT_CLICKS = 30
-TRAIN_CANDIDATES = 100  # eğitimde bir durumdan en fazla bu kadar aday (çok linkli sayfalar için)
+TRAIN_CANDIDATES = 100  # at most this many candidates per state in training (for pages with many links)
 PARAMS = {
     "objective": "regression",
     "learning_rate": 0.05,
@@ -45,15 +45,15 @@ class State:
     current: int
     target: int
     step: int
-    links: np.ndarray  # ziyaret edilmemiş linkler (hedef aralarında değil)
+    links: np.ndarray  # unvisited links (the target is not among them)
 
 
 def collect_states(
     graph: Graph, information: Information, pairs: Pairs, seed: int, epsilon: float = EPSILON
 ) -> list[State]:
-    """Bilgi maliyetli kurallarla oynanan oyunlardaki karar durumları.
+    """Decision states in games played under the information-cost rules.
 
-    Hedefin linki sayfadaysa karar yoktur (oyun ona tıklar); bu durumlar alınmaz.
+    If the target's link is on the page there is no decision (the game clicks it); such states are skipped.
     """
     states = []
     for i in np.argsort(pairs.targets, kind="stable").tolist():
@@ -77,13 +77,13 @@ def collect_states(
 
 @dataclass
 class Examples:
-    """Aday satırları; aynı durumun adayları ardışıktır."""
+    """Candidate rows; the candidates of a state are consecutive."""
 
-    features: dict[str, np.ndarray]  # seviye -> (satır x özellik)
-    distance: np.ndarray  # etiket: adaydan hedefe en kısa yol
-    state: np.ndarray  # satırın durum numarası
-    target: np.ndarray  # satırın hedefi
-    current_distance: np.ndarray  # durum başına: bulunulan sayfadan hedefe en kısa yol
+    features: dict[str, np.ndarray]  # level -> (rows x features)
+    distance: np.ndarray  # label: shortest path from the candidate to the target
+    state: np.ndarray  # state index of the row
+    target: np.ndarray  # target of the row
+    current_distance: np.ndarray  # per state: shortest path from the current page to the target
 
 
 def build_examples(
@@ -116,7 +116,7 @@ def build_examples(
 
 
 def train(train: Examples, validation: Examples, level: str, names: list[str], seed: int) -> lgb.Booster:
-    """Doğrulama hatası iyileşmeyi bırakınca duran LightGBM regresyonu."""
+    """LightGBM regression that stops when the validation error stops improving."""
     train_set = lgb.Dataset(train.features[level], train.distance, feature_name=names, free_raw_data=False)
     valid_set = lgb.Dataset(validation.features[level], validation.distance, reference=train_set)
     return lgb.train(
@@ -132,23 +132,23 @@ def train(train: Examples, validation: Examples, level: str, names: list[str], s
 class Metrics:
     title_mae: float
     intro_mae: float
-    mae_difference_ci: tuple[float, float]  # başlık - giriş, hedeflere göre küme önyüklemesi (%95)
+    mae_difference_ci: tuple[float, float]  # title - intro, cluster bootstrap over targets (95%)
     title_rmse: float
     intro_rmse: float
-    recall_at_10: float  # başlık modelinin en iyi 10 adayı en az bir iyi link içeriyor
-    baseline_recall_at_10: float  # yalnızca TF-IDF başlık benzerliğiyle sıralama
-    title_precision_at_1: float  # başlık modelinin en iyi adayı iyi link
-    intro_precision_at_1: float  # başlık modelinin 10 adayı içinde giriş modelinin en iyisi iyi link
+    recall_at_10: float  # the title model's top 10 candidates contain at least one good link
+    baseline_recall_at_10: float  # ranking by TF-IDF title similarity only
+    title_precision_at_1: float  # the title model's best candidate is a good link
+    intro_precision_at_1: float  # the intro model's best among the title model's 10 candidates is a good link
     states: int
 
 
 def evaluate(examples: Examples, title_pred: np.ndarray, intro_pred: np.ndarray, baseline_score: np.ndarray,
              seed: int, n_candidates: int = N_CANDIDATES) -> Metrics:
-    """İyi link: adaydan hedefe uzaklık, bulunulan sayfanınkinden bir eksik (uzaklığı azaltan link)."""
+    """Good link: its distance to the target is one less than the current page's (it reduces the distance)."""
     title_error = np.abs(title_pred - examples.distance)
     intro_error = np.abs(intro_pred - examples.distance)
 
-    # Hedeflere göre küme önyüklemesi: aynı hedefin satırları birbirinden bağımsız değildir
+    # Cluster bootstrap over targets: rows with the same target are not independent
     unique_targets, target_index = np.unique(examples.target, return_inverse=True)
     sums = np.bincount(target_index, weights=title_error - intro_error, minlength=len(unique_targets))
     counts = np.bincount(target_index, minlength=len(unique_targets))
@@ -186,7 +186,7 @@ def evaluate(examples: Examples, title_pred: np.ndarray, intro_pred: np.ndarray,
 
 
 class ModelInformation:
-    """Mesafe modellerinin tahminleri; puan = -tahmini uzaklık (yüksek puan daha iyi)."""
+    """Predictions of the distance models; score = -predicted distance (higher is better)."""
 
     def __init__(self, builder: FeatureBuilder, title_model: lgb.Booster, intro_model: lgb.Booster):
         self.builder = builder

@@ -1,9 +1,9 @@
-"""Örnek maddelerin dökümdeki linklerini canlı Türkçe Vikipedi ile karşılaştırır.
+"""Compares the dump links of sample articles with the live Turkish Wikipedia.
 
-trwiki_feasibility.py'nin yazdığı samples/*.txt dosyalarını okur ve her madde
-için Wikimedia API'sinden güncel linkleri alır. API'de de yönlendirmeler
-çözülür ve var olmayan sayfalar (kırmızı linkler) atılır; böylece iki taraf
-aynı kurallarla karşılaştırılır. Farklar elle incelenmek üzere listelenir.
+Reads the samples/*.txt files written by trwiki_feasibility.py and fetches the current
+links of each article from the Wikimedia API. The API also resolves redirects and drops
+non-existent pages (red links), so both sides are compared under the same rules.
+Differences are listed for manual review.
 """
 import sys
 import time
@@ -17,13 +17,13 @@ from paths import INTERIM_DIR
 
 SAMPLE_DIR = INTERIM_DIR / "trwiki_feasibility" / "samples"
 API_URL = "https://tr.wikipedia.org/w/api.php"
-MAX_LISTED = 15   # her yönde gösterilecek en fazla fark
-REQUEST_DELAY = 1.0  # saniye; Wikimedia API nezaket sınırı
+MAX_LISTED = 15   # maximum number of differences to show in each direction
+REQUEST_DELAY = 1.0  # seconds; courtesy limit for the Wikimedia API
 MAX_ATTEMPTS = 6
 
 
 def read_sample(path) -> tuple[str, set[str]]:
-    """Örnek dosyasından madde başlığını ve dökümdeki linkleri okur."""
+    """Reads the article title and its dump links from a sample file."""
     lines = path.read_text(encoding="utf-8").splitlines()
     title = lines[0].removeprefix("# ")
     links = {line[2:] for line in lines if not line.startswith("#")}
@@ -31,7 +31,7 @@ def read_sample(path) -> tuple[str, set[str]]:
 
 
 def _get(session: requests.Session, params: dict) -> dict:
-    """API isteği; Wikimedia'nın hız sınırına (429) takılırsa söylenen süre kadar bekleyip yeniden dener."""
+    """API request; on Wikimedia's rate limit (429) it waits as long as it is told and retries."""
     for attempt in range(MAX_ATTEMPTS):
         time.sleep(REQUEST_DELAY)
         response = session.get(API_URL, params=params, timeout=(10, 60))
@@ -44,7 +44,7 @@ def _get(session: requests.Session, params: dict) -> dict:
 
 
 def live_links(session: requests.Session, title: str) -> set[str]:
-    """Canlı sayfanın ana ad alanındaki, var olan maddelere giden linkleri."""
+    """Links of the live page to existing articles in the main namespace."""
     params = {
         "action": "query",
         "format": "json",
@@ -93,5 +93,5 @@ def main(sample_dir: Path = SAMPLE_DIR) -> None:
 
 
 if __name__ == "__main__":
-    # Kullanım: python -m data.compare_live [örnek klasörü]
+    # Usage: python -m data.compare_live [sample directory]
     main(Path(sys.argv[1]) if len(sys.argv) > 1 else SAMPLE_DIR)

@@ -4,9 +4,9 @@ from data.articles import iter_pages
 from data.sqldump import iter_rows, read_columns
 from data.trwiki import MAIN_NAMESPACE, REQUIRED_COLUMNS, TABLES, article_dump_path, dump_path, missing_dumps
 
-SAMPLE_ROWS = 5           # her tablodan gösterilecek satır sayısı
-MAX_VALUE_CHARS = 60      # uzun metin değerlerini kırp
-CHECK_PAGES = 2000        # page tablosuyla karşılaştırılacak döküm sayfası sayısı
+SAMPLE_ROWS = 5           # rows to show from each table
+MAX_VALUE_CHARS = 60      # truncate long text values
+CHECK_PAGES = 2000        # number of dump pages to compare with the page table
 
 
 def human_size(n_bytes: float) -> str:
@@ -23,10 +23,10 @@ def short(value) -> str:
 
 
 def inspect_articles() -> bool:
-    """Madde metni dökümünün ilk sayfalarını page tablosuyla karşılaştırır.
+    """Compares the first pages of the article text dump with the page table.
 
-    Aynı sayfa numarasında aynı ad alanı, aynı başlık ve aynı yönlendirme
-    durumu beklenir. Ana ad alanındaki ilk birkaç maddenin metni de gösterilir.
+    The same page id should have the same namespace, the same title and the same
+    redirect status. The text of the first few main-namespace articles is shown too.
     """
     path = article_dump_path()
     print(f"\n=== {path.name}  ({human_size(path.stat().st_size)}) ===")
@@ -42,11 +42,11 @@ def inspect_articles() -> bool:
     for page_id, namespace, title, is_redirect in iter_rows(dump_path("page"), REQUIRED_COLUMNS["page"]):
         if page_id in by_id:
             rows[page_id] = (namespace, title, bool(is_redirect))
-        if page_id >= last_id:  # page tablosu sayfa numarasına göre sıralı
+        if page_id >= last_id:  # the page table is sorted by page id
             break
 
     def expected(page) -> tuple[int, str, bool]:
-        # Dökümde başlık boşluklu ve ad alanı önekli; page tablosunda alt çizgili ve öneksiz
+        # The dump has titles with spaces and namespace prefixes; the page table uses underscores and no prefix
         title = page.title.split(":", 1)[1] if page.namespace != MAIN_NAMESPACE else page.title
         return page.namespace, title.replace(" ", "_"), page.redirect is not None
 

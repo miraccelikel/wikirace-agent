@@ -18,5 +18,5 @@ jobs:
       - name: Ruff
         run: ruff check src tests
       - name: Testler
-        # Veri seti CI'de indirilmez; veri gerektiren testler kendiliğinden atlanır
+        # The datasets are not downloaded in CI; tests that need data are skipped automatically
         run: pytest -q

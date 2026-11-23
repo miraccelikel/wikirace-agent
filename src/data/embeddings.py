@@ -1,13 +1,13 @@
-"""Türkçe alt grafın başlık ve giriş gömmeleri (3. aşama, 4. madde).
+"""Title and intro embeddings of the Turkish subgraph (Phase 3, item 4).
 
-İki hazır sentence-transformers modeli olduğu gibi (ince ayarsız) kullanılır:
+Two off-the-shelf sentence-transformers models are used as is (no fine-tuning):
 
-- multilingual: paraphrase-multilingual-MiniLM-L12-v2 (çok dilli, 384 boyut)
-- berturk: emrecan/bert-base-turkish-cased-mean-nli-stsb-tr (BERTurk tabanlı, 768 boyut)
+- multilingual: paraphrase-multilingual-MiniLM-L12-v2 (multilingual, 384 dimensions)
+- berturk: emrecan/bert-base-turkish-cased-mean-nli-stsb-tr (BERTurk-based, 768 dimensions)
 
-Gömmeler bir kez hesaplanıp float32 olarak saklanır; satırlar birim uzunluktadır,
-böylece kosinüs benzerliği iç çarpımdır. Modelin en fazla token sınırını aşan
-giriş metinleri kırpılır; girişin ilk cümleleri maddeyi en iyi tanımlayan kısımdır.
+Embeddings are computed once and stored as float32; rows have unit length, so cosine
+similarity is a dot product. Intro texts longer than the model's token limit are
+truncated; the first sentences of an intro describe the article best.
 """
 import sys
 import time
@@ -31,12 +31,12 @@ def embedding_path(model: str, level: str) -> Path:
 
 
 def load_embeddings(model: str) -> tuple[np.ndarray, np.ndarray]:
-    """(başlık, giriş) gömmeleri, alt grafın düğüm sırasıyla."""
+    """(title, intro) embeddings in the subgraph's node order."""
     return tuple(np.load(embedding_path(model, level)) for level in LEVELS)
 
 
 def compute(texts: list[str], model_name: str) -> np.ndarray:
-    from sentence_transformers import SentenceTransformer  # yalnızca gömme hesaplanırken gerekli
+    from sentence_transformers import SentenceTransformer  # only needed while computing embeddings
 
     encoder = SentenceTransformer(model_name, device="cpu")
     vectors = encoder.encode(
@@ -61,5 +61,5 @@ def main(models: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    # Kullanım: python -m data.embeddings [multilingual] [berturk]
+    # Usage: python -m data.embeddings [multilingual] [berturk]
     main(sys.argv[1:] or list(MODELS))

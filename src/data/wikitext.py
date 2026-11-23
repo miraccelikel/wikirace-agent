@@ -1,11 +1,11 @@
-"""Vikimetinden giriş bölümünü düz metin olarak çıkarır (3. aşama, 3. madde).
+"""Extracts the lead section of wikitext as plain text (Phase 3, item 3).
 
-Giriş bölümü, ilk bölüm başlığından ("== Tarihçe ==") önceki kısımdır. Düz metne
-çevirirken şablonlar ({{...}}, iç içe olabilir), tablolar ({| ... |}),
-dipnotlar (<ref>...</ref>), HTML yorumları, dosya ve kategori linkleri, diller
-arası linkler atılır; iç linkler görünen metinlerine ([[Ankara|başkent]] ->
-başkent), dış linkler etiketlerine ([https://... etiket] -> etiket) çevrilir;
-kalın ve italik işaretleri ile HTML etiketleri kaldırılır.
+The lead section is the part before the first section heading ("== Tarihçe =="). When
+converting to plain text, templates ({{...}}, possibly nested), tables ({| ... |}),
+footnotes (<ref>...</ref>), HTML comments, file and category links and interlanguage
+links are dropped; internal links become their display text ([[Ankara|başkent]] ->
+başkent) and external links their labels ([https://... label] -> label); bold and
+italic markup and HTML tags are removed.
 """
 import html
 import re
@@ -22,23 +22,23 @@ MAGIC_WORD = re.compile(r"__[A-ZÇĞİÖŞÜ_]+__")
 QUOTES = re.compile(r"'{2,}")
 LIST_MARKER = re.compile(r"^[*#:;]+\s*", re.MULTILINE)
 WHITESPACE = re.compile(r"\s+")
-# Silinen şablon ve linklerden kalan artıklar: boş parantez, noktalamadan önceki boşluk
+# Leftovers of removed templates and links: empty parentheses, space before punctuation
 EMPTY_PARENS = re.compile(r"\(\s*[,;]?\s*\)")
 SPACE_BEFORE_PUNCTUATION = re.compile(r"\s+([.,;:!?)])")
 SPACE_AFTER_PAREN = re.compile(r"\(\s+")
 
-# Link hedefi bu öneklerden biriyle başlarsa metne girmez (dosya, kategori, ...)
+# Links whose target starts with one of these prefixes do not enter the text (file, category, ...)
 DROPPED_LINK_PREFIXES = {"dosya", "file", "resim", "image", "kategori", "category", "medya", "media"}
 
 
 def lead_section(wikitext: str) -> str:
-    """İlk bölüm başlığından önceki vikimetin."""
+    """The wikitext before the first section heading."""
     heading = HEADING.search(wikitext)
     return wikitext[: heading.start()] if heading else wikitext
 
 
 def _remove_templates(text: str) -> str:
-    """İç içe şablonları içten dışa siler."""
+    """Removes nested templates from the inside out."""
     while True:
         text, n = INNERMOST_TEMPLATE.subn("", text)
         if n == 0:
@@ -46,7 +46,7 @@ def _remove_templates(text: str) -> str:
 
 
 def _replace_links(text: str) -> str:
-    """[[...]] linklerini iç içe yapıyı gözeterek görünen metinlerine çevirir."""
+    """Turns [[...]] links into their display text, respecting nesting."""
     out, i = [], 0
     while i < len(text):
         start = text.find("[[", i)
@@ -66,7 +66,7 @@ def _replace_links(text: str) -> str:
                     break
             else:
                 j += 1
-        else:  # kapanmayan link: kalanını olduğu gibi bırak
+        else:  # unclosed link: leave the rest as is
             out.append(text[start:])
             break
         out.append(_link_text(text[start + 2 : j - 2]))
@@ -78,9 +78,9 @@ def _link_text(inner: str) -> str:
     target = inner.split("|", 1)[0].strip()
     prefix, colon, _ = target.partition(":")
     if colon and prefix.strip().lower() in DROPPED_LINK_PREFIXES:
-        return ""  # dosya ya da kategori linki
+        return ""  # file or category link
     label = inner.rsplit("|", 1)[1] if "|" in inner else target
-    return _replace_links(label)  # etiketin içinde link kalmışsa
+    return _replace_links(label)  # if a link is left inside the label
 
 
 def to_plain_text(wikitext: str) -> str:
@@ -104,9 +104,9 @@ def to_plain_text(wikitext: str) -> str:
 
 
 def intro_text(wikitext: str) -> str:
-    """Maddenin giriş bölümü, düz metin.
+    """Lead section of the article as plain text.
 
-    Giriş bölümü boşsa (madde doğrudan bir başlıkla başlıyorsa) ilk bölüm alınır.
+    If the lead is empty (the article starts directly with a heading), the first section is used.
     """
     intro = to_plain_text(lead_section(wikitext))
     if intro:

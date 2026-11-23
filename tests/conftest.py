@@ -11,9 +11,9 @@ def random_graph(n_nodes: int, n_edges: int, seed: int) -> Graph:
 
 @pytest.fixture
 def maze() -> Graph:
-    """Çıkmazı ve döngüsü olan küçük graf.
+    """Small graph with a dead end and a cycle.
 
-        0 -> 1 -> 3 (çıkmaz)
+        0 -> 1 -> 3 (dead end)
         0 -> 2 -> 4 -> 5 -> 0
     """
     edges = [(0, 1), (0, 2), (1, 3), (2, 4), (4, 5), (5, 0)]

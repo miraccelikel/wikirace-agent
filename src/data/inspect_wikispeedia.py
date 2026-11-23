@@ -3,10 +3,10 @@ from pathlib import Path
 
 from paths import WIKISPEEDIA_DIR
 
-PREVIEW_LINES = 15        # her dosyadan gösterilecek satır sayısı
-SAMPLE_LINES = 5          # kalabalık klasörlerdeki örnek dosya için
-MAX_LINE_CHARS = 200      # mesafe matrisi gibi çok uzun satırları kırp
-BIG_DIR_THRESHOLD = 50    # bundan fazla dosyası olan klasör özetlenir
+PREVIEW_LINES = 15        # rows to show from each file
+SAMPLE_LINES = 5          # for the sample file in crowded folders
+MAX_LINE_CHARS = 200      # truncate very long lines such as the distance matrix
+BIG_DIR_THRESHOLD = 50    # folders with more files than this are summarized
 TEXT_SUFFIXES = {".tsv", ".txt"}
 
 
@@ -36,7 +36,7 @@ def main() -> None:
 
     files = sorted(
         p for p in WIKISPEEDIA_DIR.rglob("*")
-        if p.is_file() and not p.name.startswith(".")  # işaret dosyalarını atla
+        if p.is_file() and not p.name.startswith(".")  # skip marker files
     )
 
     by_dir: dict[Path, list[Path]] = defaultdict(list)
@@ -46,7 +46,7 @@ def main() -> None:
     for directory, dir_files in by_dir.items():
         rel_dir = directory.relative_to(WIKISPEEDIA_DIR)
 
-        # Binlerce madde dosyası olan klasörü tek tek listeleme, özetle
+        # Summarize the folder with thousands of article files instead of listing each one
         if len(dir_files) > BIG_DIR_THRESHOLD:
             total = sum(f.stat().st_size for f in dir_files)
             print(f"\n=== {rel_dir}/  ->  {len(dir_files)} dosya, toplam {human_size(total)} ===")

@@ -17,12 +17,12 @@ def test_tokenize_turkish_dotted_and_dotless_i():
 
 def test_tokenize_turkish_folds_circumflex():
     assert tokenize("Melâmîlik Kâğıt ÛMİT", turkish=True) == ["melamilik", "kağıt", "umit"]
-    assert tokenize("Kâğıt") == ["kâğıt"]  # yalnızca Türkçe kuralında
+    assert tokenize("Kâğıt") == ["kâğıt"]  # only with the Turkish rule
 
 
 def test_weights_match_hand_computation():
     _, m = TfidfModel.fit_transform(["a a b", "b c", "c"])
-    # idf: a = ln 3, b = c = ln 1.5; belge 0: a -> (1 + ln 2) ln 3, b -> ln 1.5
+    # idf: a = ln 3, b = c = ln 1.5; document 0: a -> (1 + ln 2) ln 3, b -> ln 1.5
     w_a, w_b = (1 + math.log(2)) * math.log(3), math.log(1.5)
     doc0_b = w_b / math.hypot(w_a, w_b)
     assert m.similarity(1, m, 2) == pytest.approx(1 / math.sqrt(2))
@@ -46,13 +46,13 @@ def test_terms_in_every_document_are_ignored():
 
 
 def test_titles_and_intros_share_one_space():
-    # Sözlük ve IDF girişlerden öğrenilir; başlıklar aynı modelle dönüştürülür
+    # Vocabulary and IDF are learned from the intros; titles are transformed with the same model
     intros = ["zebra is a striped horse of africa", "the lion hunts zebra", "tides follow the moon"]
     titles = ["Zebra", "Lion", "Tide"]
     model, intro_vectors = TfidfModel.fit_transform(intros)
     title_vectors = model.transform(titles)
     assert title_vectors.n_terms == intro_vectors.n_terms == len(model.vocabulary)
-    # "Zebra" başlığı her iki zebra girişine benzer, "Tide" sözlükte yok ("tides" var)
+    # The "Zebra" title is similar to both zebra intros; "Tide" is not in the vocabulary ("tides" is)
     assert title_vectors.similarity(0, intro_vectors, 1) > 0
     assert title_vectors.similarity(2, intro_vectors, 2) == pytest.approx(0.0)
 
@@ -74,7 +74,7 @@ def test_similarities_match_brute_force_cosine():
     for d in range(m.n_rows):
         dense[d, m.row(d)[0]] = m.row(d)[1]
     for target in (0, 3, 4):
-        expected = dense @ dense[target]  # sorgu belgeleri ilk 5 belgeyle aynı
+        expected = dense @ dense[target]  # the query documents are the same as the first 5 documents
         np.testing.assert_allclose(m.similarities_to(queries, target), expected, atol=1e-12)
 
 
@@ -94,6 +94,6 @@ def test_embedding_information_uses_cosine_to_target_intro():
     titles = np.array([[1.0, 0.0], [0.0, 1.0], [0.6, 0.8]])
     intros = np.array([[0.0, 1.0], [1.0, 0.0], [0.8, 0.6]])
     info = EmbeddingInformation(titles, intros)
-    # Hedef 1'in girişi (1, 0): başlık puanı = başlık · hedef girişi, giriş puanı = giriş · hedef girişi
+    # Target 1's intro is (1, 0): title score = title · target intro, intro score = intro · target intro
     np.testing.assert_allclose(info.title_scores(np.array([0, 2]), 1), [1.0, 0.6])
     np.testing.assert_allclose(info.intro_scores(np.array([0, 2]), 1), [0.0, 0.8])

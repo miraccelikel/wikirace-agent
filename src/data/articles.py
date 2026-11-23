@@ -1,8 +1,8 @@
-"""Vikipedi madde metni dökümünü (pages-articles.xml.bz2) akış halinde okur.
+"""Streams the Wikipedia article text dump (pages-articles.xml.bz2).
 
-Döküm yaklaşık 1 GB sıkıştırılmış XML'dir ve belleğe alınmaz: her <page> öğesi
-okunup verildikten sonra ağaçtan silinir. Giriş bölümünün vikimetinden
-çıkarılması 3. aşamanın işidir; burada yalnızca sayfalar ve ham metinleri okunur.
+The dump is about 1 GB of compressed XML and is never loaded into memory: each <page>
+element is removed from the tree after it has been read and yielded. Extracting the
+lead section from the wikitext is Phase 3's job; this module only reads pages and their raw text.
 """
 import bz2
 import xml.etree.ElementTree as ET
@@ -15,9 +15,9 @@ from pathlib import Path
 class Page:
     id: int
     namespace: int
-    title: str  # boşluklu ve ad alanı önekli: "Cengiz Han", "Vikipedi:Hakkında"
-    redirect: str | None  # yönlendirme sayfasıysa hedef başlık
-    text: str  # son sürümün vikimetni
+    title: str  # with spaces and namespace prefix: "Cengiz Han", "Vikipedi:Hakkında"
+    redirect: str | None  # target title if this is a redirect page
+    text: str  # wikitext of the latest revision
 
 
 def iter_pages(path: Path) -> Iterator[Page]:
@@ -36,4 +36,4 @@ def iter_pages(path: Path) -> Iterator[Page]:
                 redirect=redirect.get("title") if redirect is not None else None,
                 text=element.findtext(f"{ns}revision/{ns}text") or "",
             )
-            root.clear()  # okunan sayfaları bellekten at
+            root.clear()  # drop pages already read from memory

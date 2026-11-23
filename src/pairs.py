@@ -1,8 +1,8 @@
-"""Test çifti (başlangıç, hedef) üreteci.
+"""Test pair (start, target) generator.
 
-Çiftler varsayılan olarak grafın en büyük güçlü bağlı bileşeninden seçilir;
-böylece her oyunun bir çözümü vardır (West ve Leskovec 2012). Bir çiftin
-zorluk seviyesi, başlangıçtan hedefe en kısa yol uzunluğudur.
+By default pairs are drawn from the graph's largest strongly connected component, so
+every game has a solution (West and Leskovec 2012). A pair's difficulty level is the
+shortest path length from the start to the target.
 """
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -16,7 +16,7 @@ from graph import Graph
 class Pairs:
     starts: np.ndarray
     targets: np.ndarray
-    distances: np.ndarray  # en kısa yol uzunluğu (zorluk seviyesi)
+    distances: np.ndarray  # shortest path length (difficulty level)
 
     def __len__(self) -> int:
         return len(self.starts)
@@ -26,7 +26,7 @@ class Pairs:
 
 
 def shortest_distances(graph: Graph, starts: np.ndarray, targets: np.ndarray) -> np.ndarray:
-    """Her çiftin en kısa yol uzunluğu; aynı hedefli çiftler tek bir BFS'i paylaşır."""
+    """Shortest path length of each pair; pairs with the same target share one BFS."""
     distances = np.empty(len(starts), dtype=np.int32)
     order = np.argsort(targets, kind="stable")
     unique_targets, first = np.unique(targets[order], return_index=True)
@@ -42,16 +42,16 @@ def random_pairs(
     nodes: np.ndarray | None = None,
     target_nodes: np.ndarray | None = None,
 ) -> Pairs:
-    """Düğüm kümesinden düzgün dağılımlı rastgele çiftler (başlangıç hedeften farklı).
+    """Uniformly random pairs from a set of nodes (the start differs from the target).
 
-    target_nodes verilirse hedefler yalnızca oradan seçilir (ör. test hedefleri).
+    If target_nodes is given, targets are drawn only from it (e.g. test targets).
     """
     nodes = graph.largest_scc() if nodes is None else np.asarray(nodes)
     starts = rng.choice(nodes, n_pairs)
     targets = rng.choice(nodes if target_nodes is None else target_nodes, n_pairs)
     same = starts == targets
     while same.any():
-        # Hedef havuzu kısıtlıysa başlangıç, değilse (önceki sürümlerle aynı sonuç için) hedef yeniden çekilir
+        # With a restricted target pool redraw the start, otherwise the target (as in earlier versions)
         if target_nodes is None:
             targets[same] = rng.choice(nodes, int(same.sum()))
         else:
@@ -68,11 +68,11 @@ def stratified_pairs(
     nodes: np.ndarray | None = None,
     max_targets: int = 100_000,
 ) -> Pairs:
-    """Her zorluk seviyesinden eşit sayıda çift.
+    """An equal number of pairs from each difficulty level.
 
-    Rastgele seçilen her hedef için o hedefe her seviyede uzaklıktaki
-    düğümlerden biri başlangıç olarak alınır. Seyrek seviyeler (çok uzun
-    yollar) max_targets hedef denendikten sonra eksik kalabilir.
+    For each randomly drawn target, one of the nodes at each distance from it is
+    taken as the start. Rare levels (very long paths) may stay incomplete after
+    max_targets targets have been tried.
     """
     nodes = graph.largest_scc() if nodes is None else np.asarray(nodes)
     in_nodes = np.zeros(graph.n_nodes, dtype=bool)

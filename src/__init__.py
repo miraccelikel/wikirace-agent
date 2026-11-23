@@ -1,1 +1,1 @@
-"""Wikirace ajanı: Vikipedi'de yalnızca yerel bilgiyle gezinen ajanlar ve değerlendirme araçları."""
+"""Wikirace agent: agents that navigate Wikipedia with local information only, and evaluation tools."""

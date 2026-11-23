@@ -1,16 +1,16 @@
-"""West ve Leskovec (2012) Algoritma 1 ve ajanlarının harfiyen uygulaması.
+"""Literal implementation of West and Leskovec (2012), Algorithm 1, and their agents.
 
-Yalnızca yayımlanmış sonuçlarla karşılaştırma için kullanılır (2. aşama kapısı,
-AS4). Bu protokolde göz atma maliyeti ve aday sınırı yoktur: ajan bir sayfanın
-bütün komşularını puanlar. Bilgi maliyetli oyun game.py'dedir.
+Used only for comparison with the published results (Phase 2 gate, RQ4). This protocol
+has no peek cost and no candidate limit: the agent scores all neighbours of a page.
+The information-cost game is in game.py.
 
-- Algoritma 1 bir yığın kullanır: bir sayfa ilk kez ziyaret edildiğinde bütün
-  komşuları, daha önce ziyaret edilmiş olanlar dahil, değere göre artan sırayla
-  yığına konur. Yığından çıkan her sayfa, daha önce ziyaret edilmiş olsa bile,
-  ziyaret dizisine eklenir ve bir adım sayılır.
-- Çıkmazda geri tıklama ayrıca sayılmaz; yığından doğrudan bir sonraki aday
-  (çoğunlukla bir üst sayfanın bir sonraki en iyi komşusu) çıkar.
-- Ajan her adımda give_up_prob olasılıkla aramayı bırakabilir (makaledeki ρ).
+- Algorithm 1 uses a stack: when a page is visited for the first time all its
+  neighbours, including already visited ones, are pushed in increasing order of value.
+  Every page popped from the stack is appended to the visit sequence and counted as a
+  step, even if it was visited before.
+- A back click out of a dead end is not counted separately; the next candidate
+  (usually the next best neighbour of a parent page) is popped directly from the stack.
+- At every step the agent may give up with probability give_up_prob (ρ in the paper).
 """
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -21,7 +21,7 @@ from graph import Graph
 from pairs import Pairs
 from tfidf import TfidfMatrix
 
-# (adaylar, hedef, rastgele üreteç) -> her adayın değeri V(u'|u, t)
+# (candidates, target, random generator) -> value V(u'|u, t) of each candidate
 Scorer = Callable[[np.ndarray, int, np.random.Generator], np.ndarray]
 
 
@@ -29,10 +29,10 @@ Scorer = Callable[[np.ndarray, int, np.random.Generator], np.ndarray]
 class SearchResult:
     start: int
     target: int
-    path: list[int]  # Algoritma 1'in ziyaret dizisi
+    path: list[int]  # visit sequence of Algorithm 1
     reached: bool
     gave_up: bool = False
-    peeks: int = 0  # bu protokolde göz atma yok
+    peeks: int = 0  # no peeking in this protocol
 
     @property
     def clicks(self) -> int:
@@ -44,7 +44,7 @@ def random_scorer(candidates: np.ndarray, target: int, rng: np.random.Generator)
 
 
 def similarity_scorer(full_text: TfidfMatrix) -> Scorer:
-    """Benzerlik tabanlı gezinme (SBN): adayın ve hedefin tam metninin TF-IDF kosinüsü."""
+    """Similarity-based navigation (SBN): TF-IDF cosine of the full texts of the candidate and the target."""
     return lambda candidates, target, rng: full_text.similarities_to(full_text, target)[candidates]
 
 
@@ -85,12 +85,12 @@ def play_algorithm1(
         for neighbor in neighbors[np.argsort(values, kind="stable")].tolist():
             stack.append(neighbor)
             if neighbor == target:
-                break  # hedef bir sonraki adımda seçilsin
+                break  # so that the target is chosen at the next step
     return SearchResult(start, target, sequence, reached=False)
 
 
 def run(graph: Graph, score: Scorer, pairs: Pairs, seed: int, give_up_prob: float = 0.0) -> list[SearchResult]:
-    """Bütün çiftlerde Algoritma 1; her oyunun kendi rastgele üreteci vardır (bkz. evaluate.run_agent)."""
+    """Algorithm 1 on all pairs; each game has its own random generator (see evaluate.run_agent)."""
     results: list[SearchResult | None] = [None] * len(pairs)
     for i in np.argsort(pairs.targets, kind="stable").tolist():
         rng = np.random.default_rng([seed, i])

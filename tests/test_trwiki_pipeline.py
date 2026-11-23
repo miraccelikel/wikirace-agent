@@ -1,4 +1,4 @@
-"""3. aşama veri hattı: vikimetin temizleme, görüntülenme dosyasının ortasından okuma, alt graf seçimi."""
+"""Phase 3 data pipeline: wikitext cleaning, reading the pageview file from the middle, subgraph selection."""
 import bz2
 
 import numpy as np
@@ -54,7 +54,7 @@ def test_unclosed_link_is_kept():
 
 
 def bz2_file(n_lines_per_wiki: int) -> tuple[bytes, str]:
-    """Viki koduna göre sıralı, birden çok bloklu sahte görüntülenme dosyası."""
+    """Fake multi-block pageview file sorted by wiki code."""
     rng = np.random.default_rng(0)
     lines = []
     for wiki in ("aa.wikipedia", "tr.wikibooks", "tr.wikipedia", "tr.wiktionary", "zu.wikipedia"):
@@ -62,7 +62,7 @@ def bz2_file(n_lines_per_wiki: int) -> tuple[bytes, str]:
             page_id = "null" if i % 50 == 0 else str(i)
             lines.append(f"{wiki} Sayfa_{i:06d} {page_id} desktop {rng.integers(1, 1000)} A1B2")
     text = "\n".join(lines) + "\n"
-    return bz2.compress(text.encode(), compresslevel=1), text  # 100 kB bloklar: çok sayıda blok
+    return bz2.compress(text.encode(), compresslevel=1), text  # 100 kB blocks: many blocks
 
 
 def test_decode_from_the_middle_of_a_bz2_file():
@@ -71,13 +71,13 @@ def test_decode_from_the_middle_of_a_bz2_file():
         decoded, bit = pageviews.decode_from_middle(data[offset : offset + 200_000])
         assert bit >= 0 and len(decoded) > 10_000
         middle = decoded.split("\n")[1:-1]
-        assert "\n".join(middle) in text  # çözülen tam satırlar dosyadaki sırayla aynı
+        assert "\n".join(middle) in text  # decompressed complete lines are in the same order as in the file
 
 
 def test_block_offsets_find_every_block():
     data, _ = bz2_file(20_000)
     offsets = pageviews.block_offsets(data)
-    assert offsets[0] == 32  # "BZh1" başlığından hemen sonra
+    assert offsets[0] == 32  # right after the "BZh1" header
     assert len(offsets) > 5
 
 
@@ -89,7 +89,7 @@ def test_wiki_lines_keep_only_the_wiki():
 
 
 def small_full_graph() -> FullGraph:
-    # 10, 20, 30 birbirine bağlı; 40 yalnızca link veriyor; 50 Anasayfa
+    # 10, 20, 30 are connected; 40 only links out; 50 is the main page (Anasayfa)
     edges = [(10, 20), (20, 30), (30, 10), (40, 10), (50, 10), (10, 50)]
     return FullGraph(
         article_ids=np.array([10, 20, 30, 40, 50]),
@@ -108,7 +108,7 @@ def test_article_views_moves_redirects_and_drops_other_pages():
 def test_select_subgraph_takes_top_views_then_largest_scc():
     full = small_full_graph()
     sub = select_subgraph(full, {10: 50, 20: 40, 30: 30, 40: 1000, 50: 10_000}, n_top=4)
-    # Anasayfa hariç; en çok okunan 4: 40, 10, 20, 30; 40 bileşen dışında kalır
+    # main page excluded; the 4 most viewed: 40, 10, 20, 30; 40 stays outside the component
     assert sub.page_ids.tolist() == [10, 20, 30]
     assert sub.titles == ["A", "B", "C"] and sub.views.tolist() == [50, 40, 30]
     assert sub.graph.n_edges == 3 and sub.graph.has_edge(0, 1) and sub.graph.has_edge(2, 0)

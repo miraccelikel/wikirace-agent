@@ -1,8 +1,8 @@
-"""MediaWiki SQL dökümlerini (.sql.gz, mysqldump çıktısı) akış halinde okur.
+"""Streams MediaWiki SQL dumps (.sql.gz, mysqldump output).
 
-Bir döküm, tablo tanımı (CREATE TABLE) ve ardından her biri binlerce satır
-taşıyan uzun INSERT komutlarından oluşur. Dosya belleğe bütün olarak alınmaz;
-sütun sırası da sabit varsayılmaz, tablo tanımından okunur.
+A dump consists of a table definition (CREATE TABLE) followed by long INSERT statements,
+each carrying thousands of rows. The file is never loaded into memory as a whole, and the
+column order is not assumed either; it is read from the table definition.
 """
 import gzip
 import re
@@ -12,9 +12,9 @@ from pathlib import Path
 import numpy as np
 
 COLUMN_RE = re.compile(r"^\s+`(\w+)`")
-# Bir satır: (...). Tırnaklı metinler parantez, virgül ve kaçışlı tırnak içerebilir.
+# One row: (...). Quoted strings may contain parentheses, commas and escaped quotes.
 ROW_RE = re.compile(r"\(((?:'(?:[^'\\]|\\.)*'|[^'()])*)\)")
-# Satırdaki tek bir değer: tırnaklı metin ya da NULL/sayı
+# A single value in a row: a quoted string or NULL/a number
 VALUE_RE = re.compile(r"'((?:[^'\\]|\\.)*)'|([^,]+)")
 ESCAPE_RE = re.compile(r"\\(.)")
 ESCAPES = {"0": "\0", "b": "\b", "n": "\n", "r": "\r", "t": "\t", "Z": "\x1a"}
@@ -25,7 +25,7 @@ def _open(path: Path):
 
 
 def read_columns(path: Path) -> list[str]:
-    """CREATE TABLE tanımındaki sütun adlarını sırasıyla döndürür."""
+    """Returns the column names of the CREATE TABLE definition in order."""
     with _open(path) as f:
         for line in f:
             if line.startswith("CREATE TABLE"):
@@ -53,12 +53,12 @@ def _column_indices(path: Path, columns: list[str] | None) -> tuple[list[str], l
 
 
 def _insert_values(path: Path) -> Iterator[str]:
-    """Her INSERT komutunun VALUES sonrasındaki kısmını tek bir metin olarak verir.
+    """Yields the part of each INSERT statement after VALUES as a single string.
 
-    Eski dökümlerde bir komut tek satırdır. Güncel dökümlerde VALUES'tan sonra
-    her satır (tuple) ayrı bir satırdadır ve komut ';' ile biten satırda biter.
-    Metinlerdeki satır sonları kaçışlı (\\n) yazıldığı için iki biçim de
-    satır satır okunabilir.
+    In older dumps a statement is a single line. In current dumps every row (tuple)
+    after VALUES is on its own line and the statement ends on the line ending with ';'.
+    Line breaks inside strings are escaped (\\n), so both formats can be read line
+    by line.
     """
     with _open(path) as f:
         parts = None
@@ -76,7 +76,7 @@ def _insert_values(path: Path) -> Iterator[str]:
 
 
 def _convert(text: str, raw: str):
-    if not raw:  # tırnaklı metin (boş metin de olabilir)
+    if not raw:  # quoted string (may be empty)
         return ESCAPE_RE.sub(lambda m: ESCAPES.get(m.group(1), m.group(1)), text) if "\\" in text else text
     if raw == "NULL":
         return None
@@ -87,11 +87,11 @@ def _convert(text: str, raw: str):
 
 
 def iter_rows(path: Path, columns: list[str] | None = None) -> Iterator[tuple]:
-    """Her satırı, istenen sütunların değerlerinden oluşan bir demet olarak verir.
+    """Yields each row as a tuple of the requested columns' values.
 
-    Metin içeren tablolar (page, linktarget, redirect) için genel okuyucu.
-    Değer sayısı tablo tanımıyla uyuşmayan satırda hata verir; böylece
-    ayrıştırma hatası sessizce yanlış veri üretmez.
+    Generic reader for tables with text (page, linktarget, redirect). Raises on a row
+    whose number of values does not match the table definition, so a parsing error
+    never silently produces wrong data.
     """
     all_columns, indices = _column_indices(path, columns)
     n_columns = len(all_columns)
@@ -107,10 +107,10 @@ def iter_rows(path: Path, columns: list[str] | None = None) -> Iterator[tuple]:
 
 
 def iter_int_chunks(path: Path, columns: list[str]) -> Iterator[np.ndarray]:
-    """Yalnızca tamsayı sütunlu tablolar (pagelinks) için hızlı okuyucu.
+    """Fast reader for tables with integer columns only (pagelinks).
 
-    Her INSERT komutunu (satır sayısı x istenen sütun sayısı) boyutlu bir
-    diziye çevirir. Yüz milyona yakın satırı Python döngüsü olmadan okur.
+    Turns each INSERT statement into an array of shape (rows x requested columns).
+    Reads close to a hundred million rows without a Python loop.
     """
     all_columns, indices = _column_indices(path, columns)
     n_columns = len(all_columns)

@@ -17,7 +17,7 @@ def to_networkx(graph: Graph) -> nx.DiGraph:
 def test_from_edges_drops_duplicates_and_self_loops():
     graph = Graph.from_edges(3, [0, 0, 0, 1, 2], [2, 1, 2, 1, 0])
     assert graph.n_edges == 3
-    assert graph.neighbors(0).tolist() == [1, 2]  # sıralı
+    assert graph.neighbors(0).tolist() == [1, 2]  # sorted
     assert graph.neighbors(1).tolist() == []
     assert graph.has_edge(2, 0) and not graph.has_edge(0, 0)
 

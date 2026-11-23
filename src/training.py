@@ -1,5 +1,5 @@
-"""4. aşama süreci: hedefe göre bölme, örnek toplama, iki mesafe modelini eğitme,
-test hedeflerinde ölçme ve eşik kuralını her c için doğrulama setinde ayarlama.
+"""Phase 4 pipeline: split by target, collect samples, train the two distance models,
+measure them on the test targets and tune the threshold rule for each c on the validation set.
 """
 import math
 import time
@@ -15,29 +15,29 @@ from features import LEVELS, FeatureBuilder
 from pairs import Pairs, random_pairs
 from splits import FRACTIONS, split_targets
 
-SIZES = {"train": 4000, "validation": 1000, "test": 2000}  # çift sayısı
+SIZES = {"train": 4000, "validation": 1000, "test": 2000}  # number of pairs
 TAUS = (0.0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, math.inf)
-# Göz atma maliyetleri. Plan 0,05 / 0,2 / 0,5'i öngörüyordu; 4. aşamanın karar noktasında göz atma
-# yalnızca c ≲ 0,03'te kendini amorti ettiği için, takasın var olduğu aralığa çekildi (23 Ekim 2026 kararı,
-# docs/asama4-kapi.md). 0,03 eşik kuralının artık göz atmadığı sınırdır.
+# Peek costs. The plan specified 0.05 / 0.2 / 0.5; at the Phase 4 decision point peeking paid off
+# only for c ≲ 0.03, so the costs were moved into the range where the trade-off exists (decision of
+# 23 Oct 2026, docs/asama4-kapi.md). 0.03 is where the threshold rule stops peeking.
 COSTS = (0.005, 0.01, 0.02, 0.03)
 MAX_CLICKS = 100
 
 
 def split_pairs(graph, splits: dict[str, np.ndarray], sizes: dict[str, int], seed: int) -> dict[str, Pairs]:
-    """Her bölüm için hedefi o bölümden seçilen rastgele çiftler."""
+    """Random pairs for each split, with targets drawn from that split."""
     rng = np.random.default_rng(seed)
     nodes = graph.largest_scc()
     return {name: random_pairs(graph, n, rng, nodes, target_nodes=splits[name]) for name, n in sizes.items()}
 
 
 def tune_thresholds(graph, information, pairs: Pairs, seed: int, costs=COSTS, max_clicks=MAX_CLICKS, log=print):
-    """Her c için doğrulama çiftlerinde en düşük cezalı maliyeti veren τ.
+    """The τ with the lowest penalized cost on the validation pairs, for each c.
 
-    Cezalı maliyet = cezalı tıklama + c × göz atma; kazanılamayan oyun tıklama
-    sınırı kadar tıklama sayılır. Ajanın davranışı c'ye değil yalnızca τ'ya
-    bağlıdır: her τ bir kez oynanır ve c'den bağımsız iki büyüklük (oyun başına
-    cezalı tıklama ve göz atma) saklanır; her c için seçim bunlardan yapılır.
+    Penalized cost = penalized clicks + c × peeks; a lost game counts as many clicks
+    as the click limit. The agent's behaviour depends only on τ, not on c: each τ is
+    played once and two c-independent quantities (penalized clicks and peeks per game)
+    are stored; the choice for each c is made from them.
     """
     table = {}
     for tau in TAUS:
@@ -54,10 +54,10 @@ def tune_thresholds(graph, information, pairs: Pairs, seed: int, costs=COSTS, ma
 
 
 def upgrade_table(table: dict[str, dict]) -> dict[str, dict]:
-    """Eski biçimdeki tabloyu (c başına cezalı maliyet) c'den bağımsız büyüklüklere çevirir.
+    """Converts an old-format table (penalized cost per c) into c-independent quantities.
 
-    Maliyet c ile doğrusal olduğundan iki c'deki değer yeterlidir:
-    göz atma = eğim, cezalı tıklama = c = 0'daki değer.
+    The cost is linear in c, so its values at two c's are enough:
+    peeks = slope, penalized clicks = the value at c = 0.
     """
     upgraded = {}
     for tau, row in table.items():
@@ -71,7 +71,7 @@ def upgrade_table(table: dict[str, dict]) -> dict[str, dict]:
 
 
 def choose_thresholds(table: dict[str, dict], costs) -> dict[str, float]:
-    """Her c için cezalı maliyeti en düşük τ (eşitlikte daha az göz atan, küçük τ)."""
+    """The τ with the lowest penalized cost for each c (ties: fewer peeks, smaller τ)."""
 
     def cost(row: dict, c: float) -> float:
         return row["penalized_clicks"] + c * row["peeks"]
@@ -142,7 +142,7 @@ def train_and_evaluate(graph_name: str, seed: int, sizes: dict[str, int] = SIZES
 
 
 def load_trained(graph_name: str):
-    """(graf, düğüm adları, ModelInformation, meta, hedef bölümleri)."""
+    """(graph, node names, ModelInformation, meta, target splits)."""
     graph, articles = datasets.load_graph(graph_name)
     title_model, intro_model, meta = distance.load(datasets.model_dir(graph_name))
     meta["threshold_table"] = upgrade_table(meta["threshold_table"])

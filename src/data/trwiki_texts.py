@@ -1,9 +1,9 @@
-"""Türkçe alt grafın metin özellikleri (3. aşama, 3. ve 4. madde).
+"""Text features of the Turkish subgraph (Phase 3, items 3 and 4).
 
-Alt graftaki her madde için başlık ve giriş bölümü madde metni dökümünden
-çıkarılır; ardından başlık ve giriş için aynı uzayda TF-IDF vektörleri
-hesaplanıp saklanır. Gömmeler embeddings.py'dedir. Bütün diziler alt grafın
-düğüm sırasıyla hizalıdır.
+For every article in the subgraph the title and the lead section are extracted from
+the article text dump; TF-IDF vectors for titles and intros are then computed in the
+same space and stored. Embeddings live in embeddings.py. All arrays are aligned with
+the subgraph's node order.
 """
 import time
 
@@ -22,7 +22,7 @@ TFIDF_MODEL_PATH = TRWIKI_INTERIM / "tfidf_model.npz"
 
 
 def extract_intros(sub: Subgraph) -> list[str]:
-    """Alt graftaki maddelerin giriş bölümleri, düğüm sırasıyla."""
+    """Lead sections of the subgraph's articles, in node order."""
     wanted = {page_id: i for i, page_id in enumerate(sub.page_ids.tolist())}
     intros: list[str | None] = [None] * len(wanted)
     found = 0
@@ -52,7 +52,7 @@ def save_texts(sub: Subgraph, intros: list[str]) -> None:
 
 
 def load_texts() -> tuple[list[str], list[str]]:
-    """(başlıklar, girişler), alt grafın düğüm sırasıyla."""
+    """(titles, intros) in the subgraph's node order."""
     titles, intros = [], []
     with TEXTS_PATH.open(encoding="utf-8") as f:
         for line in f:
@@ -83,7 +83,7 @@ def main() -> None:
     for i in np.random.default_rng(0).choice(len(intros), 3, replace=False).tolist():
         print(f"  {titles[i]}: {intros[i][:200]}")
 
-    # Sözlük ve IDF girişlerden öğrenilir; başlıklar aynı uzaya taşınır (Türkçe küçük harf kuralıyla)
+    # Vocabulary and IDF come from the intros; titles are mapped into the same space (Turkish lowercasing)
     model, intro_vectors = TfidfModel.fit_transform(intros, turkish=True)
     title_vectors = model.transform(titles)
     model.save(TFIDF_MODEL_PATH)

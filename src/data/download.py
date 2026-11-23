@@ -1,6 +1,6 @@
-"""Wikispeedia ve Türkçe Vikipedi dökümlerini data/raw altına indirir.
+"""Downloads the Wikispeedia and Turkish Wikipedia dumps into data/raw.
 
-Kullanım (proje kökünden):
+Usage (from the project root):
     python src/data/download.py wikispeedia
     python src/data/download.py trwiki --date 20261001
 """
@@ -27,18 +27,18 @@ WIKISPEEDIA = [
     "https://snap.stanford.edu/data/wikispeedia/wikispeedia_articles_plaintext.tar.gz",
 ]
 
-TRWIKI_DATE = "20261001"  # tamamlanmış bir döküm tarihi; --date ile de verilebilir
+TRWIKI_DATE = "20261001"  # a completed dump date; can also be given with --date
 TRWIKI_FILES = [
     "page.sql.gz",
     "redirect.sql.gz",
     "linktarget.sql.gz",
     "pagelinks.sql.gz",
-    "pages-articles.xml.bz2",  # en büyük dosya en sona
+    "pages-articles.xml.bz2",  # largest file last
 ]
 
 
 def download(url: str, dest_dir: Path) -> Path:
-    """URL'deki dosyayı dest_dir altına indirir; yarıda kalırsa kaldığı yerden devam eder."""
+    """Downloads the file at the URL into dest_dir; resumes where it left off if interrupted."""
     filename = Path(unquote(urlparse(url).path)).name
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_path = dest_dir / filename
@@ -56,7 +56,7 @@ def download(url: str, dest_dir: Path) -> Path:
 
         try:
             with requests.get(url, headers=headers, stream=True, timeout=(10, 120)) as response:
-                # .part zaten tamamsa sunucu 416 döner: dosyayı tamamlanmış say
+                # if the .part is already complete the server returns 416: treat the file as done
                 if resume_from and response.status_code == 416:
                     temp_path.replace(dest_path)
                     print(f"Önceki indirme zaten tamamlanmış: {filename}")
@@ -66,10 +66,10 @@ def download(url: str, dest_dir: Path) -> Path:
                 length = int(response.headers.get("Content-Length", 0))
 
                 if resume_from and response.status_code == 206:
-                    mode, total_size = "ab", resume_from + length  # devam
+                    mode, total_size = "ab", resume_from + length  # resume
                     print(f"Devam ediliyor: {filename} ({resume_from / CHUNK:.1f} MB'tan)")
                 else:
-                    mode, resume_from, total_size = "wb", 0, length  # baştan
+                    mode, resume_from, total_size = "wb", 0, length  # from scratch
 
                 downloaded = resume_from
                 with temp_path.open(mode) as file:
@@ -79,7 +79,7 @@ def download(url: str, dest_dir: Path) -> Path:
                             downloaded += len(chunk)
 
             if total_size and downloaded != total_size:
-                temp_path.unlink(missing_ok=True)  # boyut tutmuyor: dosya güvenilmez
+                temp_path.unlink(missing_ok=True)  # size mismatch: the file cannot be trusted
                 raise IOError(f"Eksik indirme: {downloaded} / {total_size} bayt ({filename})")
 
             temp_path.replace(dest_path)
@@ -87,7 +87,7 @@ def download(url: str, dest_dir: Path) -> Path:
             return dest_path
 
         except requests.exceptions.RequestException as e:
-            # Ağ hatası: .part kalır, sonraki deneme oradan devam eder
+            # Network error: the .part stays and the next attempt resumes from it
             if attempt == MAX_RETRIES:
                 raise
             wait = 2 ** attempt
@@ -107,7 +107,7 @@ def sha1_of(path: Path) -> str:
 
 
 def load_checksums(path: Path) -> dict[str, str]:
-    """Wikimedia'nın sha1sums dosyası: her satırda 'hash  dosya_adı'."""
+    """Wikimedia's sha1sums file: each line is 'hash  file_name'."""
     checksums = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         parts = line.split()
@@ -118,10 +118,10 @@ def load_checksums(path: Path) -> dict[str, str]:
 
 
 def verify(path: Path, checksums: dict[str, str]) -> None:
-    """SHA-1'i yayımlanan değerle karşılaştırır; doğrulananlar için işaret dosyası bırakır."""
+    """Compares the SHA-1 with the published value; leaves a marker file for verified files."""
     marker = path.with_name(f".{path.name}.verified")
     if marker.exists():
-        return  # gigabaytlık dosyayı her çalıştırmada yeniden hash'leme
+        return  # do not rehash a multi-gigabyte file on every run
     if path.name not in checksums:
         raise KeyError(f"sha1sums dosyasında {path.name} yok; döküm tarihini kontrol et")
 

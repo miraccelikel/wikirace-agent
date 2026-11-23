@@ -1,9 +1,9 @@
-"""3. aşama kapısı için canlı sayfayla elle karşılaştırılacak 20 rastgele madde.
+"""20 random articles to compare manually with the live page for the Phase 3 gate.
 
-Alt graftan rastgele seçilen her madde için tam graftaki bütün linkleri
-(ana ad alanı, yönlendirmeler çözülmüş) bir dosyaya yazılır; alt grafta da
-bulunan linkler işaretlenir. Dosyalar compare_live.py ile otomatik olarak da
-karşılaştırılabilir: python -m data.compare_live <klasör>
+For each article drawn at random from the subgraph, all its links in the full graph
+(main namespace, redirects resolved) are written to a file; links that are also in
+the subgraph are marked. The files can also be compared automatically with
+compare_live.py: python -m data.compare_live <folder>
 """
 from urllib.parse import quote
 
@@ -23,7 +23,7 @@ def main() -> None:
     in_subgraph = set(sub.page_ids.tolist())
     SAMPLE_DIR.mkdir(parents=True, exist_ok=True)
 
-    sources = full.edges[:, 0]  # kenarlar kaynağa göre sıralı
+    sources = full.edges[:, 0]  # edges are sorted by source
     for node in np.random.default_rng(SEED).choice(sub.graph.n_nodes, N_SAMPLES, replace=False).tolist():
         page_id = int(sub.page_ids[node])
         targets = full.edges[np.searchsorted(sources, page_id, "left"):np.searchsorted(sources, page_id, "right"), 1]

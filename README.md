@@ -1,7 +1,7 @@
 # Wikirace Ajanı (Bilgi Maliyetli)
 
 Türkçe Vikipedi'de bir başlangıç maddesinden hedef maddeye en düşük toplam maliyetle ulaşmayı öğrenen
-ajan. Ajan sayfadaki linklerin yalnızca başlıklarını bedavaya görür; bir adayın giriş
+ajan (bitirme projesi). Ajan sayfadaki linklerin yalnızca başlıklarını bedavaya görür; bir adayın giriş
 metnini öğrenmek için ona göz atar ve bunun bedeli c'dir. Toplam maliyet = tıklama + c × göz atma.
 Sistem önce Wikispeedia veri setinde kurulup doğrulanır, ardından Türkçe Vikipedi'ye taşınır.
 
@@ -12,9 +12,9 @@ Proje üç ekranlı bir uygulamayla teslim edilir: Oyna (insan ajana karşı ayn
 (ajanın oyunları adım adım) ve Canlı (canlı Vikipedi'de okuma tasarrufu).
 
 Dayanak belgeler: *Wikirace Agent (Bilgi Maliyetli)* ve *Wikirace Ajanı — Geliştirme Planı (Bilgi
-Maliyetli)*, 21 Ekim 2026, 24 Ekim güncellemesi. Göz atma maliyetleri 4. aşamadaki danışman onaylı
-kararla c = 0,005 / 0,01 / 0,02 / 0,03'tür. Aşamaların durumu ve plan güncellemesinin projeye etkisi:
-[docs/plan-guncellemesi.md](docs/plan-guncellemesi.md).
+Maliyetli)*, 21 Ekim 2026; 24 Ekim güncellemesi ve 4 Kasım birleşik sürümü. Göz atma maliyetleri 4.
+aşamadaki danışman onaylı kararla c = 0,005 / 0,01 / 0,02 / 0,03'tür. Aşamaların durumu:
+[docs/README.md](docs/README.md).
 
 ## Kurulum
 
@@ -80,8 +80,9 @@ python -m data.compare_live data/interim/trwiki/20261001/samples
 wikirace eval --graph wikispeedia --agents random,title-greedy,intro-greedy,bfs --cost 0.005,0.01,0.02,0.03
 ```
 
-Ajanlar: `random`, `title-greedy` (hiç göz atmaz), `intro-greedy` (10 adayın hepsine göz atar), `bfs`
-(tıklama için alt sınır). Test setleri: `random` (en büyük güçlü bağlı bileşenden rastgele çiftler),
+Ajanlar: `random`, `title-greedy` (hiç göz atmaz), `intro-greedy` (10 adayın hepsine göz atar),
+`threshold` (eşik kuralı), `bfs` (tıklama için alt sınır) ve `oracle` (yalnızca analiz: hep göz atan ajanın
+tıklamalarını sayfa başına en fazla bir göz atmayla yapar; gerçekte oynanamaz). Test setleri: `random` (en büyük güçlü bağlı bileşenden rastgele çiftler),
 `stratified` (her en kısa yol uzunluğundan eşit sayıda çift), `human` (insanların en az 4 kez oynadığı
 görevler; insanlarla yalnızca tıklama karşılaştırılır). Aynı tohum (`--seed`) aynı sonucu verir.
 Bütün seçenekler: `wikirace eval --help`.

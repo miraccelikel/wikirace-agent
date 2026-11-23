@@ -1,6 +1,6 @@
-"""İndirilmiş Wikispeedia metinleri ve insan yollarıyla doğrulamalar; veri yoksa (ör. CI'de) atlanır.
+"""Checks on the downloaded Wikispeedia texts and human paths; skipped without the data (e.g. in CI).
 
-Graf ve BFS doğrulamaları test_graph_wikispeedia.py'dedir.
+Graph and BFS checks are in test_graph_wikispeedia.py.
 """
 import pytest
 
@@ -36,13 +36,13 @@ def test_every_article_has_an_intro(articles):
 @pytest.mark.parametrize(
     ("article", "starts_with", "excludes"),
     [
-        # Resim altları ("The Bay of Fundy at high tide") girişe girmez; ikinci paragraf girer
+        # Image captions ("The Bay of Fundy at high tide") do not enter the intro; the second paragraph does
         ("Tide", "The tide is the cyclic rising", "Bay of Fundy at high"),
-        # Bilgi kutusu satırları ("Kingdom: Animalia") girişe girmez
+        # Infobox lines ("Kingdom: Animalia") do not enter the intro
         ("Zebra", "The Zebra is a part of the horse family", "Kingdom"),
-        # Girintisiz bilgi kutusu satırları bölüm başlığı sanılmaz
+        # Unindented infobox lines are not mistaken for section headings
         ("David_Attenborough", "Sir David Frederick Attenborough", "Notable Prizes"),
-        # Paragrafa boş satırsız yapışık tablo girişe girmez
+        # A table stuck to a paragraph without a blank line does not enter the intro
         ("Carboniferous", "The Carboniferous is a major division", "Tournaisian"),
     ],
 )
@@ -55,4 +55,4 @@ def test_intro_extraction(article, starts_with, excludes):
 def test_intro_stops_at_first_section():
     intro = wikispeedia.extract_intro(wikispeedia.read_text("Tide"))
     assert "Tidal terminology" not in intro and "high high" not in intro
-    assert "the gradient of the Sun's field" in intro  # girişin ikinci paragrafı
+    assert "the gradient of the Sun's field" in intro  # second paragraph of the intro

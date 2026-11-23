@@ -1,11 +1,11 @@
-"""Fizibilite denemesi (Geliştirme Planı, 1. aşama, 4. madde).
+"""Feasibility check (development plan, Phase 1, item 4).
 
-Türkçe dökümden ana ad alanındaki maddelerin link grafını kurar, en çok link
-alan 1.000 maddeden küçük bir alt graf çıkarır ve birkaç örnek maddenin
-linklerini canlı sayfayla elle karşılaştırmak için dosyaya yazar.
+Builds the link graph of main-namespace articles from the Turkish dump, extracts a
+small subgraph of the 1,000 most linked articles and writes the links of a few sample
+articles to files for manual comparison with the live pages.
 
-Popülerliğe (pageview) göre seçim 3. aşamanın işidir; burada amaç yalnızca
-dökümden doğru bir graf çıkarılabildiğini göstermektir.
+Selection by popularity (pageviews) is Phase 3's job; the only goal here is to show
+that a correct graph can be built from the dump.
 """
 import random
 import time
@@ -19,7 +19,7 @@ from paths import DATA_DIR, INTERIM_DIR
 
 OUT_DIR = INTERIM_DIR / "trwiki_feasibility"
 SUBGRAPH_SIZE = 1000
-N_SAMPLES = 5            # canlı sayfayla elle karşılaştırılacak madde sayısı
+N_SAMPLES = 5            # number of articles to compare manually with the live page
 SEED = 42
 
 
@@ -34,7 +34,7 @@ def main() -> None:
     def step(message: str) -> None:
         print(f"[{time.perf_counter() - start:5.0f} sn] {message}", flush=True)
 
-    # 1. Tam graf: ana ad alanındaki maddeler ve aralarındaki linkler
+    # 1. Full graph: main-namespace articles and the links between them
     title_to_id, redirect_ids = load_pages(dump_path("page"))
     article_ids = np.array(sorted(set(title_to_id.values()) - redirect_ids))
     id_to_title = {page_id: title for title, page_id in title_to_id.items() if page_id not in redirect_ids}
@@ -51,7 +51,7 @@ def main() -> None:
     edges = load_edges(dump_path("pagelinks"), lt_to_article, is_article)
     step(f"Linkler: {len(edges)} (madde başına ortalama {len(edges) / len(article_ids):.1f})")
 
-    # 2. En çok link alan maddelerden alt graf; eşitlikte sayfa no küçük olan önce gelir
+    # 2. Subgraph of the most linked articles; ties go to the smaller page id
     in_degree = np.bincount(edges[:, 1], minlength=len(is_article))
     selected = np.argsort(-in_degree, kind="stable")[:SUBGRAPH_SIZE]
     in_subgraph = np.zeros(len(is_article), dtype=bool)
@@ -80,7 +80,7 @@ def main() -> None:
             f.write(f"{id_to_title[source]}\t{id_to_title[target]}\n")
     step(f"Alt graf yazıldı: {OUT_DIR.relative_to(DATA_DIR)}")
 
-    # 3. Canlı sayfayla elle karşılaştırma için örnek maddeler
+    # 3. Sample articles for manual comparison with the live page
     sample_dir = OUT_DIR / "samples"
     sample_dir.mkdir(exist_ok=True)
     samples = random.Random(SEED).sample(sorted(selected.tolist()), N_SAMPLES)

@@ -1,11 +1,11 @@
-"""Ajanın adaylar hakkında görebildiği bilgi.
+"""Information the agent can see about the candidates.
 
-Bilgi maliyetli oyunda bir adayın başlık temelli puanı bedavadır; giriş
-metni temelli puanı ancak adaya göz atınca açılır. Ajan bulunduğu sayfanın
-ve hedefin giriş metnini zaten bilir. Puanlar, adayın ilgili metninin hedefin
-giriş metniyle kosinüs benzerliğidir; metin temsili TF-IDF ya da hazır bir
-gömme modeli olabilir (AS3). 4. aşamada yerlerini başlık ve giriş mesafe
-modelleri alır.
+In the information-cost game a candidate's title-based score is free; its intro-based
+score is revealed only by peeking at the candidate. The agent already knows the intros
+of the current page and of the target. Scores are the cosine similarity of the
+candidate's text with the target's intro; the text representation can be TF-IDF or an
+off-the-shelf embedding model (RQ3). In Phase 4 they are replaced by the title and
+intro distance models.
 """
 from typing import Protocol
 
@@ -16,11 +16,11 @@ from tfidf import TfidfMatrix
 
 class Information(Protocol):
     def title_scores(self, candidates: np.ndarray, target: int, current: int = -1, step: int = 0) -> np.ndarray:
-        """Adayların başlık temelli puanı (bedava)."""
+        """Title-based scores of the candidates (free)."""
         ...
 
     def intro_scores(self, candidates: np.ndarray, target: int, current: int = -1, step: int = 0) -> np.ndarray:
-        """Adayların giriş metni temelli puanı (göz atınca)."""
+        """Intro-based scores of the candidates (after a peek)."""
         ...
 
 
@@ -37,7 +37,7 @@ class TfidfInformation:
 
 
 class EmbeddingInformation:
-    """Başlık ve giriş gömmeleri (satırlar birim uzunlukta); kosinüs = iç çarpım."""
+    """Title and intro embeddings (rows have unit length); cosine = dot product."""
 
     def __init__(self, titles: np.ndarray, intros: np.ndarray):
         self.titles = titles

@@ -1,18 +1,19 @@
-"""wikirace komut satırı.
+"""wikirace command line.
 
-    wikirace eval --graph wikispeedia --agents random,title-greedy,intro-greedy,bfs --cost 0.05,0.2,0.5
+    wikirace eval --graph wikispeedia --agents random,title-greedy,intro-greedy,bfs --cost 0.005,0.01,0.02,0.03
 
-Bir grafı, ajan listesini ve göz atma maliyeti c'yi alır; ajanları aynı test
-çiftlerinde bilgi maliyetli kurallarla oynatır ve sonuç tablosunu yazdırır.
-Aynı tohumla çalıştırıldığında aynı sonucu verir.
+Takes a graph, a list of agents and the peek cost c; plays the agents on the same test
+pairs under the information-cost rules and prints the results table. Runs with the
+same seed give the same result.
 
---rules west-leskovec, West ve Leskovec (2012) ile karşılaştırma içindir:
-makalenin Algoritma 1'i, göz atma maliyeti olmadan (ajanlar: random, sbn, bfs).
+--rules west-leskovec is for the comparison with West and Leskovec (2012): Algorithm 1
+of the paper, without peek costs (agents: random, sbn, bfs).
 """
 import argparse
 import csv
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -22,12 +23,20 @@ import training
 import westleskovec
 from agents import AGENT_NAMES, ThresholdAgent, make_agent
 from data import wikispeedia
-from evaluate import Summary, breakdown_by_distance, human_missions, paired, run_agent, summarize_games
+from evaluate import (
+    Summary,
+    breakdown_by_distance,
+    human_missions,
+    paired,
+    paired_penalized_cost,
+    run_agent,
+    summarize_games,
+)
 from game import N_CANDIDATES
 from pairs import random_pairs, stratified_pairs
 
 RULES = {"cost": AGENT_NAMES, "west-leskovec": ["random", "sbn", "bfs"]}
-DEFAULT_COSTS = ",".join(f"{c:g}" for c in training.COSTS)  # 4. aşama kararıyla seçilen c değerleri
+DEFAULT_COSTS = ",".join(f"{c:g}" for c in training.COSTS)  # c values chosen by the Phase 4 decision
 
 
 def format_summaries(summaries: list[Summary], costs: list[float], show_gave_up: bool) -> str:
@@ -55,6 +64,36 @@ def format_penalized(summaries: list[Summary], costs: list[float]) -> str:
     return "\n".join(lines)
 
 
+PENALIZED_COMPARISONS = [
+    ("eşik kuralı − hiç göz atmayan", "threshold", "title-greedy"),
+    ("hep göz atan − hiç göz atmayan", "intro-greedy", "title-greedy"),
+    ("kâhin − eşik kuralı", "oracle", "threshold"),
+    ("kâhin − hiç göz atmayan", "oracle", "title-greedy"),
+]
+
+
+def format_penalized_pairs(results: dict[str, list], costs: list[float], failure_clicks: float,
+                           threshold_name: Callable[[float], str]) -> str:
+    """Paired penalized cost differences for the comparisons whose agents were played."""
+
+    def name_at(agent: str, c: float) -> str:
+        return threshold_name(c) if agent == "threshold" else agent
+
+    lines = []
+    for label, a, b in PENALIZED_COMPARISONS:
+        if not all(name_at(agent, c) in results for agent in (a, b) for c in costs):
+            continue
+        cells = []
+        for c in costs:
+            mean, half = paired_penalized_cost(results[name_at(a, c)], results[name_at(b, c)], c, failure_clicks)
+            cells.append(f"{mean:+.2f} ±{half:.2f}")
+        lines.append(f"{label:<32}" + "".join(f"{cell:>16}" for cell in cells))
+    if not lines:
+        return ""
+    header = f"{'karşılaştırma':<32}" + "".join(f"{f'c={c:g}':>16}" for c in costs)
+    return "\n".join([header, "-" * len(header), *lines])
+
+
 def format_breakdown(breakdowns: dict[str, dict[int, Summary]]) -> str:
     levels = sorted({d for b in breakdowns.values() for d in b})
     header = f"{'ajan':<20}" + "".join(f"{f'ℓ*={d}':>16}" for d in levels)
@@ -69,7 +108,7 @@ def format_breakdown(breakdowns: dict[str, dict[int, Summary]]) -> str:
         for d in levels:
             s = by_level.get(d)
             if s is None or s.games == s.gave_up:
-                cells.append("—")  # bu seviyede oyun yok ya da hepsi bırakıldı
+                cells.append("—")  # no games at this level, or all of them were abandoned
             elif s.reached == 0:
                 cells.append(f"{0:>7.0%} /   —  ")
             else:
@@ -122,7 +161,7 @@ def run_eval(args: argparse.Namespace) -> None:
     meta = None
     if models:
         graph, articles, information, meta, splits = training.load_trained(args.graph)
-        target_nodes = splits["test"]  # eğitimde hiç görülmemiş hedefler
+        target_nodes = splits["test"]  # targets never seen in training
     else:
         graph, articles = datasets.load_graph(args.graph)
         target_nodes = None
@@ -138,8 +177,8 @@ def run_eval(args: argparse.Namespace) -> None:
         humans = human_missions(graph, node_ids, wikispeedia.load_human_paths(), args.min_plays)
         pairs = humans.pairs
 
-    # Eşik kuralı c'ye bağlıdır: mesafe modelleriyle her c için, doğrulama oyunlarından seçilen τ ile
-    # ayrı bir ajan oynar
+    # The threshold rule depends on c: with the distance models a separate agent plays each c, with the τ
+    # chosen from the validation games
     taus = training.choose_thresholds(meta["threshold_table"], costs) if models else {}
     if args.rules == "cost":
         if not models:
@@ -166,7 +205,7 @@ def run_eval(args: argparse.Namespace) -> None:
         elif name == "threshold":
             players.append((f"threshold τ={args.tau:g}", ThresholdAgent(args.tau)))
         else:
-            players.append((name, make_agent(name, graph) if args.rules == "cost" else None))
+            players.append((name, make_agent(name, graph, information=information) if args.rules == "cost" else None))
 
     summaries = [humans.summary()] if humans else []
     all_results = {}
@@ -192,6 +231,11 @@ def run_eval(args: argparse.Namespace) -> None:
         print(f"\nCezalı maliyet: bütün oyunlar, kazanılamayan oyun {args.max_clicks} tıklama sayılır "
               "(başarısı farklı ajanları karşılaştırmak için)")
         print(format_penalized(summaries, costs))
+        threshold_name = (lambda c: f"threshold c={c:g}") if models else (lambda c: f"threshold τ={args.tau:g}")
+        pairs_table = format_penalized_pairs(all_results, costs, args.max_clicks, threshold_name)
+        if pairs_table:
+            print("\nCezalı maliyet farkı, eşleştirilmiş (aynı çiftler; ortalama ± %95 güven aralığı yarı genişliği):")
+            print(pairs_table)
     print("\nEn kısa yol uzunluğuna göre (başarı / ortalama ek yük):")
     print(format_breakdown(breakdowns))
     if {"title-greedy", "intro-greedy"} <= all_results.keys():
@@ -222,7 +266,23 @@ def run_train(args: argparse.Namespace) -> None:
     print("Eşik kuralı: " + ", ".join(f"c={c}: τ={tau:g}" for c, tau in meta["thresholds"].items()))
 
 
+def use_utf8_output() -> None:
+    """Switches stdout and stderr to UTF-8 when their encoding cannot write the output's symbols.
+
+    Help texts and tables use characters such as τ, ρ, × and ℓ. A Windows console writes them fine, but
+    when the output is redirected to a file or a pipe Python falls back to the legacy code page (cp1254),
+    which has no τ and fails with UnicodeEncodeError.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            "τρ×ℓ".encode(stream.encoding or "ascii")
+        except (UnicodeEncodeError, LookupError):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> None:
+    use_utf8_output()
     parser = argparse.ArgumentParser(prog="wikirace", description="Wikirace ajanı araçları")
     commands = parser.add_subparsers(dest="command", required=True)
 

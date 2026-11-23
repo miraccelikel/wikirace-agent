@@ -1,19 +1,18 @@
-"""Türkçe Vikipedi'nin aylık görüntülenme sayıları (3. aşama, 2. madde).
+"""Monthly pageview counts of the Turkish Wikipedia (Phase 3, item 2).
 
-Kaynak, Wikimedia'nın "pageview complete" aylık dosyasıdır (bütün vikiler, ~6 GB).
-Dosya satırları viki koduna göre alfabetik sıralı olduğu için tr.wikipedia
-satırları bitişik ~35 MB'lık bir aralıktadır; dosyanın tamamı yerine yalnızca bu
-aralık indirilir:
+The source is Wikimedia's monthly "pageview complete" file (all wikis, ~6 GB). Its lines
+are sorted alphabetically by wiki code, so the tr.wikipedia lines sit in one contiguous
+range of ~35 MB; only that range is downloaded instead of the whole file:
 
-1. bzip2 her bloğu 48 bitlik sabit bir işaretle (0x314159265359) başlatır.
-   Dosyanın herhangi bir yerinden alınan bir parçada bu işaret bit düzeyinde
-   aranır, parça işarete hizalanıp başına "BZh9" eklenerek bağımsız bir akış
-   gibi çözülür ve ilk tam satırın viki kodu okunur.
-2. Bu okuma ile tr.wikipedia aralığının başı ve sonu ikili aramayla bulunur.
-3. Yalnızca o aralık indirilir, çözülür ve sayfa başına görüntülenmeler toplanır.
+1. bzip2 starts every block with a fixed 48-bit magic number (0x314159265359).
+   In a chunk taken from anywhere in the file this magic is searched for at bit level;
+   the chunk is aligned to it and prefixed with "BZh9" so that it decompresses as an
+   independent stream, and the wiki code of the first complete line is read.
+2. With this read, the start and the end of the tr.wikipedia range are found by binary search.
+3. Only that range is downloaded and decompressed, and views are summed per page.
 
-Dönem, sonuçların tekrarlanabilir olması için dökümden önceki aya sabitlenir.
-Sonuç Wikimedia'nın en çok okunan 1000 madde listesiyle (REST API) doğrulanır.
+The period is fixed to the month before the dump so that results are reproducible.
+The result is validated against Wikimedia's list of the 1000 most read articles (REST API).
 """
 import bz2
 import gzip
@@ -29,15 +28,15 @@ import requests
 from data.download import USER_AGENT
 from paths import RAW_DIR
 
-MONTH = "2026-09"  # döküm (2026-10-01) öncesindeki tam ay
+MONTH = "2026-09"  # the full month before the dump (2026-10-01)
 WIKI = "tr.wikipedia"
-# Ana sunucu yavaşsa resmî aynalardan biri verilebilir,
-# ör. WIKIRACE_OTHER_MIRROR=https://ftp.acc.umu.se/mirror/wikimedia.org/other
+# If the main server is slow, one of the official mirrors can be given,
+# e.g. WIKIRACE_OTHER_MIRROR=https://ftp.acc.umu.se/mirror/wikimedia.org/other
 OTHER_BASE_URL = os.environ.get("WIKIRACE_OTHER_MIRROR", "https://dumps.wikimedia.org/other").rstrip("/")
 OUT_PATH = RAW_DIR / "pageviews" / f"pageviews-{MONTH.replace('-', '')}-user-{WIKI}.tsv.gz"
 
 BLOCK_MAGIC = 0x314159265359
-PROBE_BYTES = 1_000_000  # bir bzip2 bloğu sıkıştırılmış hâlde bundan küçüktür
+PROBE_BYTES = 1_000_000  # a compressed bzip2 block is smaller than this
 CHUNK_BYTES = 4_000_000
 TOP_API = "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/{wiki}/all-access/{year}/{month}/all-days"
 
@@ -48,10 +47,11 @@ def monthly_url(month: str = MONTH) -> str:
 
 
 def block_offsets(data: bytes) -> list[int]:
-    """data içinde bzip2 blok işaretinin bütün bit konumları (sıralı).
+    """All bit positions of the bzip2 block magic in data (sorted).
 
-    İşaret bayt sınırına denk gelmeyebilir; 8 olası kaydırmanın her biri için
-    işaretin tam belirli orta 5 baytı aranır, kenar baytları maskeyle doğrulanır.
+    The magic may not fall on a byte boundary; for each of the 8 possible shifts the
+    fully determined middle 5 bytes of the magic are searched for and the edge bytes
+    are checked with a mask.
     """
     found = []
     for shift in range(8):
@@ -68,7 +68,7 @@ def block_offsets(data: bytes) -> list[int]:
 
 
 def align(data: bytes, bit: int) -> bytes:
-    """data'yı bit. konumdan başlayacak şekilde bayt sınırına kaydırır."""
+    """Shifts data onto a byte boundary so that it starts at bit position `bit`."""
     start, shift = divmod(bit, 8)
     if shift == 0:
         return data[start:]
@@ -77,10 +77,10 @@ def align(data: bytes, bit: int) -> bytes:
 
 
 def decode_from_middle(data: bytes) -> tuple[str, int]:
-    """Dosyanın ortasından alınmış bir parçadaki tam blokları çözer.
+    """Decompresses the complete blocks in a chunk taken from the middle of the file.
 
-    (metin, kullanılan blok işaretinin bit konumu) döndürür. Sıkıştırılmış
-    veride işaret rastlantısal olarak da geçebilir; çözülemeyen aday atlanır.
+    Returns (text, bit position of the block magic used). The magic can also occur by
+    chance in compressed data; candidates that fail to decompress are skipped.
     """
     for bit in block_offsets(data):
         try:
@@ -99,7 +99,7 @@ class RangeReader:
         self.size = int(self.session.head(url, timeout=(10, 60), allow_redirects=True).headers["Content-Length"])
 
     def read(self, start: int, end: int, retries: int = 10) -> bytes:
-        """[start, end) bayt aralığı; bağlantı koparsa kaldığı yerden sürdürür."""
+        """Byte range [start, end); resumes where it left off if the connection drops."""
         parts, position = [], start
         for attempt in range(retries):
             try:
@@ -118,14 +118,14 @@ class RangeReader:
         raise IOError(f"Aralık indirilemedi: {start}-{end}")
 
     def first_wiki(self, offset: int) -> str:
-        """offset'ten sonraki ilk tam satırın viki kodu."""
+        """Wiki code of the first complete line after offset."""
         text, _ = decode_from_middle(self.read(offset, min(offset + PROBE_BYTES, self.size)))
         lines = text.split("\n")
         return lines[1].split(" ", 1)[0] if len(lines) > 2 else ""
 
 
 def find_region(reader: RangeReader, wiki: str = WIKI) -> tuple[int, int]:
-    """wiki satırlarını kapsayan bayt aralığı [başlangıç, bitiş)."""
+    """Byte range [start, end) that covers the lines of wiki."""
 
     def last_offset_where(condition) -> int:
         lo, hi = 0, reader.size - PROBE_BYTES
@@ -143,13 +143,13 @@ def find_region(reader: RangeReader, wiki: str = WIKI) -> tuple[int, int]:
 
 
 def wiki_lines(lines, wiki: str = WIKI) -> tuple[list[tuple[str, str, str, int]], int, int]:
-    """wiki satırları (başlık, sayfa_no, erişim_türü, aylık_toplam).
+    """Lines of wiki as (title, page_id, access_type, monthly_total).
 
-    Satır biçimi: viki_kodu başlık sayfa_no erişim_türü aylık_toplam günlük_sayılar.
-    Sayfa numarası, istenen başlığın değil sunulan sayfanındır: bir yönlendirmenin
-    görüntülenmeleri hedef maddenin numarasıyla yazılır; var olmayan sayfalarda "null"dır.
-    Aralığın wiki'nin öncesinden başlayıp sonrasında bittiğini göstermek için wiki
-    dışı satır sayıları da döner.
+    Line format: wiki_code title page_id access_type monthly_total daily_counts.
+    The page id belongs to the served page, not to the requested title: views of a
+    redirect are recorded under the target article's id; for non-existent pages it is "null".
+    Counts of lines outside wiki are returned too, to show that the range starts before
+    and ends after the wiki.
     """
     rows, before, after = [], 0, 0
     for line in lines:
@@ -180,7 +180,7 @@ def extract(month: str = MONTH, wiki: str = WIKI) -> list[tuple[str, str, str, i
 
     first_block = block_offsets(bytes(data[:PROBE_BYTES]))[0]
     text = bz2.BZ2Decompressor().decompress(b"BZh9" + align(bytes(data), first_block))
-    lines = text.decode("utf-8", errors="replace").split("\n")[1:-1]  # uçlar blok sınırında yarım kalabilir
+    lines = text.decode("utf-8", errors="replace").split("\n")[1:-1]  # the ends may be cut mid-line at block boundaries
     rows, before, after = wiki_lines(lines, wiki)
     if not before or not after:
         raise RuntimeError("Aralık wiki satırlarının tamamını kapsamıyor; PROBE_BYTES büyütülmeli")
@@ -189,7 +189,7 @@ def extract(month: str = MONTH, wiki: str = WIKI) -> list[tuple[str, str, str, i
 
 
 def top_from_api(month: str = MONTH, wiki: str = WIKI) -> list[tuple[str, int]]:
-    """Wikimedia'nın o ay için yayımladığı en çok okunan 1000 sayfa (insan kullanıcılar)."""
+    """The 1000 most read pages Wikimedia published for that month (human users)."""
     year, mm = month.split("-")
     url = TOP_API.format(wiki=wiki, year=year, month=mm)
     response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=(10, 60))
@@ -215,7 +215,7 @@ def read_rows(path: Path = OUT_PATH) -> Iterator[tuple[str, str, str, int]]:
 
 
 def views_by_page(path: Path = OUT_PATH) -> dict[int, int]:
-    """Sunulan sayfa no -> aylık görüntülenme; yönlendirmeler üzerinden gelenler dahil."""
+    """Served page id -> monthly views, including views through redirects."""
     views: dict[int, int] = defaultdict(int)
     for _, page_id, _, count in read_rows(path):
         if page_id != "null":
@@ -224,7 +224,7 @@ def views_by_page(path: Path = OUT_PATH) -> dict[int, int]:
 
 
 def views_by_title(path: Path = OUT_PATH) -> dict[str, int]:
-    """İstenen başlık -> aylık görüntülenme (Wikimedia'nın yayımladığı listelerle aynı tanım)."""
+    """Requested title -> monthly views (the same definition as Wikimedia's published lists)."""
     views: dict[str, int] = defaultdict(int)
     for title, _, _, count in read_rows(path):
         views[title] += count
@@ -238,7 +238,7 @@ def main() -> None:
         save(extract())
         print(f"Yazıldı: {OUT_PATH}")
 
-    # Doğrulama: başlık başına sayılar Wikimedia'nın en çok okunan 1000 sayfa listesiyle aynı olmalı
+    # Validation: per-title counts must match Wikimedia's list of the 1000 most read pages
     by_title = views_by_title()
     top = top_from_api()
     exact = sum(by_title.get(title) == count for title, count in top)

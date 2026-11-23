@@ -3,7 +3,7 @@ from pathlib import Path
 
 from paths import WIKISPEEDIA_DIR
 
-# download.py arşivleri açılacakları klasöre indirir
+# download.py downloads the archives into the folders they are extracted to
 ARCHIVES = [
     WIKISPEEDIA_DIR / "wikispeedia_paths-and-graph.tar.gz",
     WIKISPEEDIA_DIR / "wikispeedia_articles_plaintext.tar.gz",
@@ -13,11 +13,11 @@ ARCHIVES = [
 def extract(archive: Path, dest_dir: Path) -> None:
     if not archive.exists():
         raise FileNotFoundError(
-            f"Arşiv bulunamadı: {archive}\nÖnce: python -m data.download wikispeedia"
+            f"Arşiv bulunamadı: {archive}\nÖnce: python src/data/download.py wikispeedia"
         )
 
-    # İki arşiv aynı klasöre açıldığı için "klasör dolu mu?" kontrolü yetmez;
-    # her arşiv için ayrı bir işaret dosyası tutuyoruz.
+    # Both archives extract into the same folder, so checking "is the folder empty?" is not enough;
+    # we keep a separate marker file for each archive.
     marker = dest_dir / f".{archive.name}.extracted"
     if marker.exists():
         print(f"Zaten açılmış, atlanıyor: {archive.name}")
@@ -26,7 +26,7 @@ def extract(archive: Path, dest_dir: Path) -> None:
     dest_dir.mkdir(parents=True, exist_ok=True)
     with tarfile.open(archive, "r:gz") as tar:
         members = tar.getmembers()
-        # filter="data": hedef klasörün dışına yazmaya çalışan yolları engeller
+        # filter="data": blocks paths that try to write outside the target folder
         tar.extractall(dest_dir, members=members, filter="data")
 
     marker.touch()

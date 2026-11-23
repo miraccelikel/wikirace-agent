@@ -15,11 +15,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "networkx>=3.0",  # yalnızca testlerde sonuçları doğrulamak için
+    "networkx>=3.0",  # only to cross-check results in tests
     "pytest>=8.0",
     "ruff>=0.6",
 ]
-# Başlık ve giriş gömmeleri (3. aşama): python -m data.embeddings
+# Title and intro embeddings (Phase 3): python -m data.embeddings
 embeddings = [
     "sentence-transformers>=3.0",
     "torch>=2.5",
@@ -28,7 +28,7 @@ embeddings = [
 [project.scripts]
 wikirace = "cli:main"
 
-# src kaynak kökü: modüller doğrudan içe aktarılır (from graph import Graph, from data import wikispeedia)
+# src is the source root: modules are imported directly (from graph import Graph, from data import wikispeedia)
 [tool.setuptools]
 package-dir = {"" = "src"}
 packages = ["data"]

@@ -1,14 +1,16 @@
-"""Bilgi maliyetli oyunun sabit kurallı karşılaştırma ajanları.
+"""Fixed-rule baseline agents for the information-cost game.
 
-- random: adaylardan birine rastgele tıklar, hiç göz atmaz (alt sınır).
-- title-greedy (hiç göz atmayan): başlık puanı en yüksek adaya tıklar.
-- intro-greedy (hep göz atan): 10 adayın hepsine göz atar; giriş puanı en yüksek adaya tıklar.
-- threshold (eşik kuralı): en iyi adaylar arasındaki fark küçükse onlara göz atar (4. aşama).
-- bfs: grafın tamamını bilir, aday sınırı olmadan en kısa yolu izler; tıklama
-  sayısı için alt sınırdır, oyun kuralına tabi bir rakip değildir.
+- random: clicks a random candidate and never peeks (lower bound).
+- title-greedy (never peeks): clicks the candidate with the highest title score.
+- intro-greedy (always peeks): peeks at all 10 candidates and clicks the one with the highest intro score.
+- threshold (threshold rule): peeks at the top candidates when the gap between them is small (Phase 4).
+- bfs: knows the whole graph and follows a shortest path with no candidate limit; it is a
+  lower bound on clicks, not an opponent bound by the game rules.
+- oracle (analysis only): clicks like intro-greedy but pays for at most one peek per page; a lower
+  bound for strategies that make intro-greedy's clicks (see OracleAgent).
 
-Puanlar 2. ve 3. aşamada TF-IDF ya da gömme benzerliği, 4. aşamada mesafe
-modellerinin tahminidir (distance.ModelInformation).
+Scores are TF-IDF or embedding similarities in Phases 2 and 3 and the distance
+models' predictions in Phase 4 (distance.ModelInformation).
 """
 from collections.abc import Callable
 
@@ -16,6 +18,7 @@ import numpy as np
 
 from game import Agent, GameState
 from graph import Graph
+from information import Information
 
 
 class RandomAgent:
@@ -31,7 +34,7 @@ class TitleGreedyAgent:
     sees_all_links = False
 
     def act(self, state: GameState, peek: Callable[[int], float]) -> int:
-        return 0  # adaylar başlık puanına göre sıralı gelir
+        return 0  # candidates come sorted by title score
 
 
 class IntroGreedyAgent:
@@ -40,18 +43,18 @@ class IntroGreedyAgent:
 
     def act(self, state: GameState, peek: Callable[[int], float]) -> int:
         intro_scores = [peek(i) for i in range(len(state.candidates))]
-        return int(np.argmax(intro_scores))  # eşitlikte başlık sırası önce gelir
+        return int(np.argmax(intro_scores))  # ties go to the earlier title rank
 
 
 class ThresholdAgent:
-    """Eşik kuralı: başlık puanı en iyi adaya τ'dan yakın olan adaylara göz atar.
+    """Threshold rule: peeks at the candidates whose title score is within τ of the best one.
 
-    Öneri belgesindeki "ilk iki adayın puan farkı küçükse göz atan" kuralı: en iyi
-    iki aday arasındaki fark τ'dan küçükse, en iyiye τ'dan yakın bütün adaylara göz
-    atılır ve göz atılanlar arasında giriş puanı, diğerlerinde başlık puanı kullanılır.
-    Mesafe modelleriyle iki puan da aynı birimdedir (tahmini kalan tıklama).
-    τ = 0 hiç göz atmayan, τ = ∞ hep göz atan ajana denktir; τ her c için doğrulama
-    setinde ayarlanır.
+    The proposal's "peek when the score gap between the top two candidates is small" rule:
+    if the gap between the top two candidates is below τ, every candidate within τ of the
+    best one is peeked at; the intro score is used for the peeked candidates and the title
+    score for the rest. With the distance models both scores share a unit (predicted
+    remaining clicks). τ = 0 is the never-peek agent and τ = ∞ the always-peek agent; τ is
+    tuned on the validation set for each c.
     """
 
     sees_all_links = False
@@ -62,7 +65,7 @@ class ThresholdAgent:
 
     def act(self, state: GameState, peek: Callable[[int], float]) -> int:
         scores = state.title_scores.astype(np.float64)
-        close = np.flatnonzero(scores[0] - scores < self.tau)  # adaylar başlık puanına göre sıralı
+        close = np.flatnonzero(scores[0] - scores < self.tau)  # candidates are sorted by title score
         if len(close) < 2:
             return 0
         values = scores.copy()
@@ -83,21 +86,53 @@ class BfsAgent:
         if self._cache is None or self._cache[0] != state.target:
             self._cache = (state.target, self.graph.distances_to(state.target))
         distances = self._cache[1][state.candidates].astype(np.float64)
-        distances[distances < 0] = np.inf  # hedefe ulaşamayan aday
+        distances[distances < 0] = np.inf  # candidate cannot reach the target
         return int(np.argmin(distances))
 
 
-AGENT_NAMES = ["random", "title-greedy", "intro-greedy", "threshold", "bfs"]
+class OracleAgent:
+    """Analysis only, not a playable agent: clicks what the always-peek agent would click, paying for
+    at most one peek per page.
+
+    It reads the intro scores of all candidates for free to find the always-peek agent's choice. If that
+    choice is the title ranking's first candidate it clicks without peeking; otherwise it peeks only at
+    the chosen candidate. Its cost is therefore a lower bound for every strategy that makes the same
+    clicks as the always-peek agent. It does not bound an agent that learns different clicks.
+    """
+
+    name = "oracle"
+    sees_all_links = False
+
+    def __init__(self, information: Information):
+        self.information = information
+
+    def act(self, state: GameState, peek: Callable[[int], float]) -> int:
+        # Same per-candidate scores the always-peek agent gets through peek(i), read without paying
+        score = self.information.intro_scores
+        intro_scores = [
+            float(score(state.candidates[i : i + 1], state.target, state.current, state.clicks)[0])
+            for i in range(len(state.candidates))
+        ]
+        best = int(np.argmax(intro_scores))  # ties go to the earlier title rank, as in IntroGreedyAgent
+        if best != 0:
+            peek(best)
+        return best
 
 
-def make_agent(name: str, graph: Graph, tau: float | None = None) -> Agent:
+AGENT_NAMES = ["random", "title-greedy", "intro-greedy", "threshold", "bfs", "oracle"]
+
+
+def make_agent(name: str, graph: Graph, tau: float | None = None, information: Information | None = None) -> Agent:
     agents = {
         "random": RandomAgent,
         "title-greedy": TitleGreedyAgent,
         "intro-greedy": IntroGreedyAgent,
         "threshold": lambda: ThresholdAgent(tau if tau is not None else 0.0),
         "bfs": lambda: BfsAgent(graph),
+        "oracle": lambda: OracleAgent(information),
     }
     if name not in agents:
         raise ValueError(f"Bilinmeyen ajan: {name} (seçenekler: {', '.join(AGENT_NAMES)})")
+    if name == "oracle" and information is None:
+        raise ValueError("Kâhin ajan, giriş puanlarını okuyabilmek için bilgi kaynağına ihtiyaç duyar")
     return agents[name]()

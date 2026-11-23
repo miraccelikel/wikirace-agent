@@ -1,4 +1,4 @@
-"""SQL döküm ayrıştırıcısı ve fizibilite hattı, gerçek dökümün biçimini taklit eden küçük dökümlerle."""
+"""SQL dump parser and feasibility pipeline, tested with small dumps that mimic the real dump format."""
 import bz2
 import gzip
 
@@ -52,7 +52,7 @@ TABLES = {
     ),
 }
 
-# Güncel dökümlerde her satır ayrı satırda; eski dökümlerde komut tek satır
+# In current dumps each row is on its own line; in older dumps a statement is a single line
 ONE_ROW_PER_LINE = {"page", "pagelinks"}
 
 
@@ -117,9 +117,9 @@ def test_feasibility_builds_the_expected_graph(dump_dir, tmp_path, monkeypatch):
 
     lines = (tmp_path / "out" / "links.tsv").read_text(encoding="utf-8").splitlines()
     edges = {tuple(line.split("\t")) for line in lines if not line.startswith("#")}
-    # Tam graf: A->B, A->C (iki ayrı yönlendirmeden, tek link), B->Rock, B->Ankara, C->A, Rock->A,
-    # Ankara->D, D->A, Ters->A. Kırmızı link, başka ad alanı, yönlendirme sayfasından çıkan link ve
-    # kendine link (C->Bağlantı_R->C) atılır. En çok link alan 5: A(4), eşitlikte sayfa no ile B, C, D, Rock.
+    # Full graph: A->B, A->C (one link from two separate redirects), B->Rock, B->Ankara, C->A, Rock->A,
+    # Ankara->D, D->A, Ters->A. The red link, the other namespace, the link from a redirect page and the
+    # self-link (C->Bağlantı_R->C) are dropped. Top 5 by in-links: A(4), then by page id B, C, D, Rock.
     assert edges == {("A", "B"), ("A", "C"), ("B", "Rock_'n'_roll"), ("C", "A"), ("Rock_'n'_roll", "A"), ("D", "A")}
 
 

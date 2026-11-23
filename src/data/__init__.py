@@ -1,1 +1,1 @@
-"""Veri hattı: dökümleri indirme, açma, ayrıştırma ve inceleme betikleri."""
+"""Data pipeline: scripts that download, extract, parse and inspect the dumps."""

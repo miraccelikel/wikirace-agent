@@ -1,10 +1,9 @@
-"""Türkçe Vikipedi link grafı (3. aşama, 1. ve 2. madde).
+"""Turkish Wikipedia link graph (Phase 3, items 1 and 2).
 
-Döküm tablolarından ana ad alanındaki maddelerin tam link grafını kurar
-(yönlendirmeler hedeflerine çözülür, kırmızı linkler ve başka ad alanları atılır).
-Ardından görüntülenme sayısına göre en çok okunan maddeleri seçer ve aralarındaki
-linklerin en büyük güçlü bağlı bileşenini, her oyunun bir çözümü olsun diye,
-çalışılacak alt graf olarak saklar.
+Builds the full link graph of main-namespace articles from the dump tables (redirects
+are resolved to their targets; red links and other namespaces are dropped). It then
+selects the most viewed articles and stores the largest strongly connected component
+of the links between them as the working subgraph, so that every game has a solution.
 """
 import time
 from dataclasses import dataclass
@@ -19,14 +18,14 @@ from paths import INTERIM_DIR
 
 TRWIKI_INTERIM = INTERIM_DIR / "trwiki" / DUMP_DATE
 SUBGRAPH_PATH = TRWIKI_INTERIM / "subgraph.npz"
-MAX_REDIRECT_HOPS = 5  # çift yönlendirmeler (A -> B -> C) için üst sınır
-N_TOP = 30_000  # plan: en çok okunan 20–30 bin madde; en büyük güçlü bağlı bileşen bundan küçük olur
-# Ana sayfa ana ad alanında durur ama bir içerik maddesi değildir; oyunda yapay bir kestirme olur
+MAX_REDIRECT_HOPS = 5  # upper bound for double redirects (A -> B -> C)
+N_TOP = 30_000  # plan: the 20–30k most read articles; their largest strongly connected component is smaller
+# The main page is in the main namespace but is not a content article; it would be an artificial shortcut
 EXCLUDED_TITLES = {"Anasayfa"}
 
 
 def load_pages(path: Path) -> tuple[dict[str, int], set[int]]:
-    """Ana ad alanı için başlık -> sayfa no eşlemesi ve yönlendirme sayfaları."""
+    """Title -> page id mapping for the main namespace, and the redirect pages."""
     title_to_id = {}
     redirect_ids = set()
     for page_id, namespace, title, is_redirect in iter_rows(path, REQUIRED_COLUMNS["page"]):
@@ -39,10 +38,10 @@ def load_pages(path: Path) -> tuple[dict[str, int], set[int]]:
 
 
 def load_redirects(path: Path, title_to_id: dict[str, int], redirect_ids: set[int]) -> dict[int, int]:
-    """Yönlendirme sayfası no -> sonunda varılan madde no.
+    """Redirect page id -> id of the article it finally reaches.
 
-    Başka ad alanına, başka bir vikiye ya da var olmayan sayfaya giden ve
-    döngüye giren yönlendirmeler çözülemez sayılır.
+    Redirects to another namespace, another wiki or a non-existent page, and redirect
+    loops, count as unresolvable.
     """
     targets = {}
     for rd_from, namespace, title, interwiki in iter_rows(path, REQUIRED_COLUMNS["redirect"]):
@@ -66,10 +65,10 @@ def load_redirects(path: Path, title_to_id: dict[str, int], redirect_ids: set[in
 def load_linktargets(
     path: Path, title_to_id: dict[str, int], redirect_ids: set[int], redirects: dict[int, int]
 ) -> np.ndarray:
-    """Link hedefi no -> madde no dizisi.
+    """Link target id -> article id array.
 
-    -1: ana ad alanı dışı, kırmızı link (sayfa yok) ya da çözülemeyen yönlendirme.
-    Yönlendirmeye giden link, yönlendirmenin vardığı maddeye bağlanır.
+    -1: outside the main namespace, red link (no page) or unresolvable redirect.
+    A link to a redirect is attached to the article the redirect reaches.
     """
     lt_ids, article_ids = [], []
     for lt_id, namespace, title in iter_rows(path, REQUIRED_COLUMNS["linktarget"]):
@@ -88,10 +87,10 @@ def load_linktargets(
 
 
 def load_edges(path: Path, lt_to_article: np.ndarray, is_article: np.ndarray) -> np.ndarray:
-    """Maddeden maddeye linkler, her satır (kaynak, hedef).
+    """Article-to-article links, one (source, target) per row.
 
-    Tekrarlar (aynı maddeye farklı yönlendirmelerle verilen linkler) ve
-    kendine linkler atılır.
+    Duplicates (links to the same article through different redirects) and
+    self-links are dropped.
     """
     chunks = []
     for rows in iter_int_chunks(path, REQUIRED_COLUMNS["pagelinks"]):
@@ -99,7 +98,7 @@ def load_edges(path: Path, lt_to_article: np.ndarray, is_article: np.ndarray) ->
         keep = (source_ns == MAIN_NAMESPACE) & (source < len(is_article)) & (target < len(lt_to_article))
         source, target = source[keep], lt_to_article[target[keep]]
         keep = is_article[source] & (target >= 0) & (source != target)
-        # (kaynak, hedef) çifti tek bir sayıya paketlenir; tekrarları np.unique atar
+        # each (source, target) pair is packed into one number; np.unique drops duplicates
         chunks.append((source[keep] << 32) | target[keep])
 
     keys = np.unique(np.concatenate(chunks))
@@ -108,13 +107,13 @@ def load_edges(path: Path, lt_to_article: np.ndarray, is_article: np.ndarray) ->
 
 @dataclass
 class FullGraph:
-    """Ana ad alanındaki bütün maddeler; düğümler sayfa numaralarıyla anılır."""
+    """All articles in the main namespace; nodes are referred to by page id."""
 
-    article_ids: np.ndarray  # sıralı madde sayfa numaraları
-    titles: list[str]  # article_ids sırasıyla, alt çizgili
-    edges: np.ndarray  # (kaynak sayfa no, hedef sayfa no)
-    redirect_from: np.ndarray  # yönlendirme sayfa no
-    redirect_to: np.ndarray  # vardığı madde sayfa no
+    article_ids: np.ndarray  # sorted article page ids
+    titles: list[str]  # in article_ids order, with underscores
+    edges: np.ndarray  # (source page id, target page id)
+    redirect_from: np.ndarray  # redirect page id
+    redirect_to: np.ndarray  # page id of the article it reaches
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -130,7 +129,7 @@ class FullGraph:
 
 
 def build_full_graph(table_path=dump_path, cache: Path | None = TRWIKI_INTERIM / "full_graph.npz") -> FullGraph:
-    """Döküm tablolarından tam graf; ilk kurulumdan (birkaç dakika) sonra diskten okunur."""
+    """Full graph from the dump tables; read from disk after the first build (a few minutes)."""
     if cache is not None and cache.exists():
         return FullGraph.load(cache)
 
@@ -157,12 +156,12 @@ def build_full_graph(table_path=dump_path, cache: Path | None = TRWIKI_INTERIM /
 
 @dataclass
 class Subgraph:
-    """Çalışılacak alt graf: düğüm i, page_ids[i] sayfa numaralı madde."""
+    """Working subgraph: node i is the article with page id page_ids[i]."""
 
     graph: Graph
     page_ids: np.ndarray
     titles: list[str]
-    views: np.ndarray  # seçimde kullanılan görüntülenme sayısı
+    views: np.ndarray  # view counts used for the selection
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -178,11 +177,11 @@ class Subgraph:
 
 
 def article_views(full: FullGraph, page_views: dict[int, int]) -> dict[int, int]:
-    """Sunulan sayfa no -> görüntülenme sayılarını madde sayfa no -> görüntülenmeye çevirir.
+    """Converts served page id -> views into article page id -> views.
 
-    Görüntülenme verisinde yönlendirmeler zaten hedef maddenin numarasıyla yazılır;
-    doğrudan açılmış yönlendirme sayfaları da hedeflerine eklenir. Madde olmayan
-    sayfalar (başka ad alanları, silinmiş sayfalar) atılır.
+    In the pageview data redirects are already recorded under the target article's id;
+    redirect pages opened directly are added to their targets too. Pages that are not
+    articles (other namespaces, deleted pages) are dropped.
     """
     is_article = set(full.article_ids.tolist())
     redirect_to = dict(zip(full.redirect_from.tolist(), full.redirect_to.tolist(), strict=True))
@@ -195,15 +194,15 @@ def article_views(full: FullGraph, page_views: dict[int, int]) -> dict[int, int]
 
 
 def select_subgraph(full: FullGraph, views: dict[int, int], n_top: int = N_TOP) -> Subgraph:
-    """En çok okunan n_top madde ve aralarındaki linklerin en büyük güçlü bağlı bileşeni.
+    """The n_top most viewed articles and the largest strongly connected component of their links.
 
-    views: madde sayfa no -> görüntülenme (yönlendirmelerin görüntülenmeleri dahil).
-    Eşit görüntülenmede sayfa numarası küçük olan önce gelir; seçim her çalıştırmada aynıdır.
+    views: article page id -> views (including views of redirects).
+    Ties go to the smaller page id; the selection is the same on every run.
     """
     counts = np.array([views.get(i, 0) for i in full.article_ids.tolist()], dtype=np.int64)
     counts[[t in EXCLUDED_TITLES for t in full.titles]] = -1
     order = np.lexsort((full.article_ids, -counts))[:n_top]
-    chosen = np.sort(order)  # article_ids içindeki sıra; sayfa numarasına göre sıralı kalır
+    chosen = np.sort(order)  # positions in article_ids; stays sorted by page id
 
     position = np.full(int(full.article_ids.max()) + 1, -1, dtype=np.int64)
     position[full.article_ids[chosen]] = np.arange(len(chosen))

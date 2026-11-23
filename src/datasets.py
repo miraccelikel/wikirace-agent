@@ -1,4 +1,4 @@
-"""Grafları ve metin temsillerini adıyla yükler: wikispeedia ve trwiki."""
+"""Loads graphs and text representations by name: wikispeedia and trwiki."""
 from pathlib import Path
 
 from graph import Graph
@@ -10,7 +10,7 @@ TEXTS = {"wikispeedia": ["tfidf"], "trwiki": ["tfidf", "multilingual", "berturk"
 
 
 def load_graph(name: str) -> tuple[Graph, list[str]]:
-    """(graf, düğüm adları)."""
+    """(graph, node names)."""
     if name == "wikispeedia":
         from data import wikispeedia
 
@@ -22,7 +22,7 @@ def load_graph(name: str) -> tuple[Graph, list[str]]:
 
 
 def load_information(name: str, text: str, articles: list[str]) -> Information:
-    """Başlık ve giriş puanlarını veren metin temsili."""
+    """Text representation that provides the title and intro scores."""
     if text not in TEXTS[name]:
         raise ValueError(f"{name} için metin temsili yok: {text} (seçenekler: {', '.join(TEXTS[name])})")
     if name == "wikispeedia":

@@ -1,11 +1,11 @@
-"""Sıfırdan TF-IDF ve kosinüs benzerliği (Manning, Raghavan, Schütze 2008, bölüm 6).
+"""TF-IDF and cosine similarity from scratch (Manning, Raghavan, Schütze 2008, chapter 6).
 
-Terim ağırlığı (1 + log tf) * log(N / df) ile hesaplanır ve her vektör birim
-uzunluğa getirilir; böylece iki metnin kosinüs benzerliği vektörlerinin iç
-çarpımıdır. Sözlük ve IDF (TfidfModel) bir kez bir derlemden öğrenilir; aynı
-model farklı metin türlerini (ör. başlıklar ve giriş metinleri) aynı uzaya
-taşır, böylece bir başlık vektörü bir giriş vektörüyle karşılaştırılabilir.
-Vektörler NumPy dizileriyle seyrek (CSR) tutulur.
+The term weight is (1 + log tf) * log(N / df) and every vector is normalized to unit
+length, so the cosine similarity of two texts is the dot product of their vectors.
+Vocabulary and IDF (TfidfModel) are learned once from a corpus; the same model maps
+different kinds of text (e.g. titles and intros) into the same space, so a title
+vector can be compared with an intro vector. Vectors are kept sparse (CSR) in NumPy
+arrays.
 """
 import math
 import re
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-# Harf ve rakamlardan oluşan sözcükler (Unicode); alt çizgi ve noktalama ayırıcıdır
+# Words made of letters and digits (Unicode); underscores and punctuation are separators
 TOKEN_RE = re.compile(r"[^\W_]+")
 
 
@@ -23,11 +23,11 @@ CIRCUMFLEX = str.maketrans("âÂîÎûÛ", "aAiIuU")
 
 
 def tokenize(text: str, turkish: bool = False) -> list[str]:
-    """Metni küçük harfli sözcüklere ayırır.
+    """Splits a text into lowercase words.
 
-    turkish=True iki Türkçe kuralı uygular: I/İ harflerinin küçüğü ı/i'dir
-    (str.lower() tek başına "I" -> "i" yapar) ve şapkalı harfler düzleştirilir,
-    çünkü metinlerde tutarsız kullanılırlar ("Melâmîlik" / "Melamilik").
+    turkish=True applies two Turkish rules: the lowercase of I/İ is ı/i
+    (str.lower() alone maps "I" -> "i"), and circumflexed letters are flattened
+    because texts use them inconsistently ("Melâmîlik" / "Melamilik").
     """
     if turkish:
         text = text.replace("I", "ı").replace("İ", "i").translate(CIRCUMFLEX)
@@ -35,7 +35,7 @@ def tokenize(text: str, turkish: bool = False) -> list[str]:
 
 
 class TfidfMatrix:
-    """Satırları birim uzunluklu TF-IDF vektörleri olan seyrek matris."""
+    """Sparse matrix whose rows are unit-length TF-IDF vectors."""
 
     def __init__(self, indptr: np.ndarray, indices: np.ndarray, data: np.ndarray, n_terms: int):
         self.indptr = indptr
@@ -54,7 +54,7 @@ class TfidfMatrix:
         return self.indices[start:end], self.data[start:end]
 
     def _inverted_index(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Terim -> (satır, ağırlık) listeleri; ilk kullanımda bir kez kurulur."""
+        """Term -> (row, weight) lists; built once on first use."""
         if self._postings is None:
             rows = np.repeat(np.arange(self.n_rows, dtype=np.int32), np.diff(self.indptr))
             order = np.argsort(self.indices, kind="stable")
@@ -64,10 +64,10 @@ class TfidfMatrix:
         return self._postings
 
     def similarities_to(self, query: "TfidfMatrix", row: int) -> np.ndarray:
-        """Bu matrisin bütün satırlarının, query matrisinin row. satırıyla kosinüs benzerliği.
+        """Cosine similarity of every row of this matrix with row `row` of the query matrix.
 
-        Yalnızca sorgu vektörünün terimlerinin geçtiği satırlar taranır (ters
-        indeks). Bir oyunun bütün adımları aynı hedefe sorulduğu için son sonuç saklanır.
+        Only rows that contain a term of the query vector are scanned (inverted index).
+        All steps of a game query the same target, so the last result is cached.
         """
         if self._cache is None or self._cache[:2] != (id(query), row):
             pointers, posting_rows, posting_weights = self._inverted_index()
@@ -93,7 +93,7 @@ class TfidfMatrix:
 
 
 class TfidfModel:
-    """Bir derlemden öğrenilen sözlük ve IDF ağırlıkları."""
+    """Vocabulary and IDF weights learned from a corpus."""
 
     def __init__(self, vocabulary: list[str], idf: np.ndarray, turkish: bool = False):
         self.vocabulary = vocabulary
@@ -107,7 +107,7 @@ class TfidfModel:
 
     @classmethod
     def fit_transform(cls, documents: Iterable[str], turkish: bool = False) -> tuple["TfidfModel", TfidfMatrix]:
-        """Modeli öğrenip aynı belgeleri dönüştürür; metinler yalnızca bir kez sözcüklere ayrılır."""
+        """Fits the model and transforms the same documents; texts are tokenized only once."""
         counts = [Counter(tokenize(doc, turkish)) for doc in documents]
         model = cls._fit_counts(counts, turkish)
         return model, model._vectorize(counts)
@@ -121,7 +121,7 @@ class TfidfModel:
         return cls(vocabulary, idf, turkish)
 
     def transform(self, documents: Iterable[str]) -> TfidfMatrix:
-        """Metinleri bu modelin uzayında vektörlere çevirir; sözlükte olmayan terimler atlanır."""
+        """Maps texts to vectors in this model's space; out-of-vocabulary terms are skipped."""
         return self._vectorize([Counter(tokenize(doc, self.turkish)) for doc in documents])
 
     def _vectorize(self, counts: list[Counter]) -> TfidfMatrix:
@@ -133,7 +133,7 @@ class TfidfModel:
             tf = np.array([n for _, n in known], dtype=np.float64)
             order = np.argsort(ids)
             ids, weights = ids[order], (1 + np.log(tf[order])) * self.idf[ids[order]]
-            # Bütün belgelerde geçen terimlerin ağırlığı sıfırdır; saklamaya gerek yok
+            # Terms that occur in every document have zero weight; no need to store them
             ids, weights = ids[weights > 0], weights[weights > 0]
             norm = np.linalg.norm(weights)
             if norm > 0:

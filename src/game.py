@@ -1,18 +1,18 @@
-"""Bilgi maliyetli Wikirace oyununun kuralları (öneri belgesi, "Oyun tanımı").
+"""Rules of the information-cost Wikirace game (proposal, "Game definition").
 
-- Ajan hedefi ve bulunduğu sayfanın giriş metnini bilir. Sayfadaki linklerin
-  yalnızca başlık temelli bilgisini bedavaya görür.
-- Her adımda aday seçici, ziyaret edilmemiş linklerden başlık puanı en
-  yüksek n_candidates (10) tanesini aday yapar.
-- Ajan adaylardan birine göz atabilir (maliyet c: adayın giriş metni temelli
-  bilgisi açılır) ya da birine tıklayabilir (maliyet 1: aday sayfaya geçilir).
-  Aynı sayfada aynı adaya ikinci kez göz atmak ek bilgi vermez ve sayılmaz.
-- Geri dönüş eylemi yoktur; döngüler, ziyaret edilmiş sayfaların aday
-  listesinden çıkarılmasıyla önlenir. Ziyaret edilmemiş link kalmazsa ya da
-  tıklama sınırına ulaşılırsa oyun başarısız biter.
-- Hedefin linki sayfadaysa ona tıklanır: hedefin başlığı bedava bilgidir.
-- Toplam maliyet = tıklama sayısı + c × göz atma sayısı. c oyunun akışını
-  değil yalnızca maliyeti etkiler; sabit kurallı ajanlar c'den bağımsız oynar.
+- The agent knows the target and the intro of the current page. It sees only the
+  title-based information of the page's links, for free.
+- At each step the candidate selector makes the n_candidates (10) unvisited links
+  with the highest title scores the candidates.
+- The agent may peek at a candidate (cost c: the candidate's intro-based information
+  is revealed) or click one (cost 1: it moves to the candidate page). Peeking at the
+  same candidate twice on the same page gives no extra information and is not counted.
+- There is no back action; loops are prevented by removing visited pages from the
+  candidate list. The game fails when no unvisited link is left or the click limit
+  is reached.
+- If the target's link is on the page it is clicked: the target's title is free information.
+- Total cost = clicks + c × peeks. c affects only the cost, not the course of the
+  game; fixed-rule agents play independently of c.
 """
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -30,18 +30,18 @@ N_CANDIDATES = 10
 class GameState:
     current: int
     target: int
-    candidates: np.ndarray  # başlık puanına göre sıralı adaylar
-    title_scores: np.ndarray  # bedava bilgi
-    clicks: int  # şimdiye kadarki tıklama sayısı
+    candidates: np.ndarray  # candidates sorted by title score
+    title_scores: np.ndarray  # free information
+    clicks: int  # clicks so far
     rng: np.random.Generator
 
 
 class Agent(Protocol):
     name: str
-    sees_all_links: bool  # yalnızca BFS üst sınırı: aday sınırı olmadan bütün linkleri görür
+    sees_all_links: bool  # BFS bound only: sees all links with no candidate limit
 
     def act(self, state: GameState, peek: Callable[[int], float]) -> int:
-        """Tıklanacak adayın sırasını döndürür; gerekirse önce peek(i) ile göz atar."""
+        """Returns the index of the candidate to click; peeks with peek(i) first if needed."""
         ...
 
 
@@ -49,7 +49,7 @@ class Agent(Protocol):
 class GameResult:
     start: int
     target: int
-    path: list[int]  # tıklanan sayfalar, başlangıç dahil
+    path: list[int]  # clicked pages, including the start
     peeks: int
     reached: bool
 
@@ -62,7 +62,7 @@ class GameResult:
 
 
 class _Peek:
-    """Bir sayfadaki göz atmalar: i. adayın giriş puanını açar, açılanları sayar."""
+    """Peeks on one page: reveals candidate i's intro score and counts the revealed ones."""
 
     def __init__(self, information: Information, candidates: np.ndarray, target: int, current: int, step: int):
         self.information = information
@@ -100,7 +100,7 @@ def play(
             return GameResult(start, target, path, peeks, reached=False)
         links = graph.neighbors(path[-1])
         links = links[~visited[links]]
-        if links.size == 0:  # çıkmaz: geri dönüş eylemi yok
+        if links.size == 0:  # dead end: there is no back action
             return GameResult(start, target, path, peeks, reached=False)
 
         if np.any(links == target):

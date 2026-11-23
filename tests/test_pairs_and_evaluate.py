@@ -17,7 +17,7 @@ def graph():
 
 @pytest.fixture
 def information(graph):
-    """Her düğümün girişi kendi ve komşularının sözcüklerini taşır (homofili); başlık tek sözcük."""
+    """Each node's intro carries its own and its neighbours' words (homophily); the title is one word."""
     intros = [" ".join([f"w{u}"] + [f"w{v}" for v in graph.neighbors(u)]) for u in range(graph.n_nodes)]
     model, intro_vectors = TfidfModel.fit_transform(intros)
     return TfidfInformation(model.transform([f"w{u}" for u in range(graph.n_nodes)]), intro_vectors)
@@ -45,14 +45,14 @@ def test_summarize_definitions():
     reached = np.array([True, True, True, False, False])
     gave_up = np.array([False, False, False, False, True])
     s = summarize("x", clicks, peeks, distances, reached, gave_up, costs=[0.5])
-    # Başarılı oyunlar: tıklama 3, 4, 9; ek yük 1, 2, 3; bırakılan oyun paydadan çıkar
+    # Successful games: clicks 3, 4, 9; overhead 1, 2, 3; the abandoned game leaves the denominator
     assert s.success_rate == pytest.approx(3 / 4)
     assert s.mean_clicks == pytest.approx(16 / 3)
     assert s.mean_peeks == pytest.approx(10.0)
     assert s.mean_costs[0.5] == pytest.approx((3 + 4 + 9 + 0.5 * 30) / 3)
     assert s.mean_overhead == pytest.approx(2.0)
     assert s.median_overhead == pytest.approx(2.0)
-    assert s.long_rate == pytest.approx(1 / 3)  # yalnızca 3 > 2
+    assert s.long_rate == pytest.approx(1 / 3)  # only 3 > 2
 
 
 def test_bfs_agent_is_optimal(graph, information):
@@ -72,7 +72,7 @@ def test_evaluation_is_reproducible_with_same_seed(graph, information):
 
 
 def test_peeking_helps_on_homophilous_graph(graph, information):
-    # Girişler komşuluk bilgisi taşıdığı için hep göz atan ajan daha çok oyunu kazanmalı
+    # Intros carry neighbourhood information, so the always-peek agent should win more games
     pairs = random_pairs(graph, 300, np.random.default_rng(8))
     title = summarize_games("t", run_agent(graph, information, TitleGreedyAgent(), pairs, 50, 0), pairs.distances)
     intro = summarize_games("i", run_agent(graph, information, IntroGreedyAgent(), pairs, 50, 0), pairs.distances)
@@ -84,14 +84,14 @@ def test_human_missions_count_back_clicks_and_filter_rare_missions():
     graph = Graph.from_edges(4, [0, 1, 2, 0], [1, 2, 3, 2])
     ids = {"A": 0, "B": 1, "C": 2, "D": 3}
     paths = [
-        ["A", "C", "D"],              # 2 tıklama
-        ["A", "B", "<", "C", "D"],    # geri tıklama dahil 4
+        ["A", "C", "D"],              # 2 clicks
+        ["A", "B", "<", "C", "D"],    # 4 including the back click
         ["A", "B", "C", "D"],         # 3
-        ["B", "C", "D"],              # yalnızca bir kez oynanmış görev
+        ["B", "C", "D"],              # mission played only once
     ]
     missions = human_missions(graph, ids, paths, min_plays=3)
     assert len(missions.clicks) == 1
-    assert missions.clicks[0] == 3  # medyan(2, 4, 3)
+    assert missions.clicks[0] == 3  # median(2, 4, 3)
     assert missions.pairs.distances.tolist() == [2]
     assert missions.plays.tolist() == [3]
     assert missions.summary().mean_peeks == 0
@@ -112,3 +112,28 @@ def test_paired_comparison_and_break_even_cost():
     assert p.peeks_b == pytest.approx(20)
     # 5.5 + c·0 = 3.5 + c·20  =>  c* = 0.1
     assert p.break_even_cost == pytest.approx(0.1)
+
+
+def test_oracle_follows_intro_greedy_with_fewer_peeks(graph, information):
+    from agents import OracleAgent
+
+    pairs = random_pairs(graph, 150, np.random.default_rng(9))
+    intro = run_agent(graph, information, IntroGreedyAgent(), pairs, 50, 0)
+    oracle = run_agent(graph, information, OracleAgent(information), pairs, 50, 0)
+    assert [r.path for r in oracle] == [r.path for r in intro]
+    assert all(o.peeks <= i.peeks for o, i in zip(oracle, intro, strict=True))
+    assert sum(o.peeks for o in oracle) < sum(i.peeks for i in intro)
+
+
+def test_paired_penalized_cost_counts_lost_games_and_their_peeks():
+    from evaluate import paired_penalized_cost
+    from game import GameResult
+
+    def result(clicks, peeks, reached):
+        return GameResult(0, 1, list(range(clicks + 1)), peeks, reached)
+
+    a = [result(3, 10, True), result(7, 20, False)]  # penalized at c = 0.1: 4 and 100 + 2
+    b = [result(5, 0, True), result(4, 0, True)]  # 5 and 4
+    mean, half = paired_penalized_cost(a, b, c=0.1, failure_clicks=100)
+    assert mean == pytest.approx((-1 + 98) / 2)
+    assert half == pytest.approx(1.96 * (99 / np.sqrt(2)) / np.sqrt(2))

@@ -11,10 +11,10 @@ from tfidf import TfidfMatrix, TfidfModel
 GRAPH_DIR = WIKISPEEDIA_DIR / "wikispeedia_paths-and-graph"
 TEXT_DIR = WIKISPEEDIA_DIR / "plaintext_articles"
 
-PROSE_LINE = re.compile(r"^   \S")  # düzyazı satırları 3 boşlukla girintilidir
+PROSE_LINE = re.compile(r"^   \S")  # prose lines are indented with 3 spaces
 MIN_PROSE_LINE = 57
 
-# Öneri belgesinde ve SNAP sayfasında verilen boyutlar
+# Sizes given in the proposal and on the SNAP page
 EXPECTED = {
     "madde": 4604,
     "link": 119_882,
@@ -24,7 +24,7 @@ EXPECTED = {
 
 
 def read_tsv(path: Path) -> Iterator[list[str]]:
-    """Açıklama (#) ve boş satırları atlayarak her satırın sütunlarını verir."""
+    """Yields the columns of each line, skipping comments (#) and blank lines."""
     with path.open(encoding="utf-8") as f:
         for line in f:
             if line.startswith("#") or not line.strip():
@@ -33,10 +33,10 @@ def read_tsv(path: Path) -> Iterator[list[str]]:
 
 
 def load_graph() -> tuple[list[str], list[tuple[str, str]]]:
-    """Madde adlarını ve (kaynak, hedef) linklerini döndürür.
+    """Returns the article names and the (source, target) links.
 
-    Adlar URL kodlu bırakılır: insan yolları ve düz metin dosyalarının adları
-    da aynı biçimde olduğu için ortak kimlik olarak bu biçim kullanılır.
+    Names are left URL-encoded: human paths and plain-text file names use the same
+    form, so it serves as the common identifier.
     """
     articles = [row[0] for row in read_tsv(GRAPH_DIR / "articles.tsv")]
     links = [(src, dst) for src, dst in read_tsv(GRAPH_DIR / "links.tsv")]
@@ -44,10 +44,10 @@ def load_graph() -> tuple[list[str], list[tuple[str, str]]]:
 
 
 def build_graph() -> tuple[Graph, list[str]]:
-    """CSR graf ve düğüm no -> madde adı listesi (articles.tsv sırasıyla).
+    """CSR graph and node id -> article name list (in articles.tsv order).
 
-    Kendine linkler (110 tane) grafa alınmaz; bir sayfadan kendisine gitmek
-    oyunda anlamsızdır.
+    Self-links (110 of them) are left out of the graph; going from a page to itself
+    is meaningless in the game.
     """
     articles, links = load_graph()
     node_ids = {title: i for i, title in enumerate(articles)}
@@ -57,7 +57,7 @@ def build_graph() -> tuple[Graph, list[str]]:
 
 
 def display_title(article: str) -> str:
-    """URL kodlu madde adının okunur başlığı: '%C3%85land' -> 'Åland', 'Tide_pool' -> 'Tide pool'."""
+    """Readable title of a URL-encoded article name: '%C3%85land' -> 'Åland', 'Tide_pool' -> 'Tide pool'."""
     return unquote(article).replace("_", " ")
 
 
@@ -66,24 +66,24 @@ def read_text(article: str) -> str:
 
 
 def _prose(block: str) -> str:
-    """Bloğun başındaki düzyazı satırları (3 boşlukla girintili); bilgi kutusu ve tablolar atlanır."""
+    """Prose lines at the start of a block (indented with 3 spaces); infoboxes and tables are skipped."""
     lines = []
     for line in block.split("\n"):
         if PROSE_LINE.match(line):
             lines.append(line.strip())
         elif lines:
             break
-    # Bilgi kutusu satırları kısadır; sarılmış düzyazıda en az bir uzun satır bulunur
+    # Infobox lines are short; wrapped prose has at least one long line
     return " ".join(lines) if lines and max(len(line) for line in lines) >= MIN_PROSE_LINE else ""
 
 
 def extract_intro(text: str) -> str:
-    """Düz metin maddenin giriş bölümü: ilk bölüm başlığından önceki düzyazı paragrafları.
+    """Lead section of a plain-text article: the prose paragraphs before the first section heading.
 
-    Dosya yapısı: '#copyright', başlık, '2007 Schools Wikipedia Selection...'
-    satırı, girintili bilgi kutusu ve resim altları, 3 boşlukla girintili
-    paragraflar; bölüm başlıkları girintisiz tek satırdır. Giriş bölümünde
-    düzyazı yoksa (ör. yalnızca liste) maddenin ilk düzyazı paragrafı alınır.
+    File layout: '#copyright', the title, a '2007 Schools Wikipedia Selection...' line,
+    the indented infobox and image captions, then paragraphs indented with 3 spaces;
+    section headings are single unindented lines. If the lead has no prose (e.g. only
+    a list), the article's first prose paragraph is used.
     """
     blocks = [b for b in re.split(r"\n\s*\n", text) if b.strip()]
     header_end = next(
@@ -91,7 +91,7 @@ def extract_intro(text: str) -> str:
     )
     lead, first_paragraph, in_lead = [], "", True
     for block in blocks[header_end:]:
-        if "\n" not in block.strip("\n") and not block[0].isspace():  # bölüm başlığı
+        if "\n" not in block.strip("\n") and not block[0].isspace():  # section heading
             in_lead = False
             continue
         paragraph = _prose(block)
@@ -103,10 +103,10 @@ def extract_intro(text: str) -> str:
 
 
 def load_title_intro_tfidf(articles: list[str]) -> tuple[TfidfMatrix, TfidfMatrix]:
-    """Başlık ve giriş metni için ayrı TF-IDF vektörleri, aynı uzayda.
+    """Separate TF-IDF vectors for titles and intro texts, in the same space.
 
-    Sözlük ve IDF giriş metinlerinden öğrenilir; başlıklar aynı modelle
-    dönüştürülür, böylece bir adayın başlığı hedefin girişiyle karşılaştırılabilir.
+    Vocabulary and IDF are learned from the intro texts; titles are transformed with the
+    same model, so a candidate's title can be compared with the target's intro.
     """
     model, intros = TfidfModel.fit_transform(extract_intro(read_text(a)) for a in articles)
     titles = model.transform(display_title(a) for a in articles)
@@ -114,9 +114,9 @@ def load_title_intro_tfidf(articles: list[str]) -> tuple[TfidfMatrix, TfidfMatri
 
 
 def load_full_text_tfidf(articles: list[str]) -> TfidfMatrix:
-    """Madde metninin tamamından TF-IDF (West ve Leskovec'in benzerlik ajanıyla karşılaştırma için).
+    """TF-IDF of the full article text (for comparison with West and Leskovec's similarity agent).
 
-    İlk hesaplamadan sonra diskten okunur.
+    Read from disk after the first computation.
     """
     cache = INTERIM_DIR / "wikispeedia_fulltext_tfidf.npz"
     if cache.exists():
@@ -130,12 +130,12 @@ def load_full_text_tfidf(articles: list[str]) -> TfidfMatrix:
 
 
 def load_human_paths() -> list[list[str]]:
-    """Tamamlanmış insan yolları; geri tıklamalar '<' olarak yoldadır."""
+    """Finished human paths; back clicks appear in the path as '<'."""
     return [row[3].split(";") for row in read_tsv(GRAPH_DIR / "paths_finished.tsv")]
 
 
 def read_distance_matrix() -> Iterator[str]:
-    """Veri setindeki en kısa yol matrisi; i. satırın j. karakteri i'den j'ye uzaklık ('_': yol yok)."""
+    """The dataset's shortest path matrix; character j of row i is the distance from i to j ('_': no path)."""
     with (GRAPH_DIR / "shortest-path-distance-matrix.txt").open(encoding="utf-8") as f:
         for line in f:
             if not line.startswith("#") and line.strip():
@@ -161,7 +161,7 @@ def main() -> None:
         ok &= match
         print(f"{name:<24} {found[name]:>7}  (beklenen {expected}) {'tamam' if match else 'FARKLI'}")
 
-    # Yapısal kontroller: her link bilinen iki maddeyi bağlamalı, tekrar olmamalı
+    # Structural checks: every link must connect two known articles, with no duplicates
     unknown = sum(1 for s, d in links if s not in article_set or d not in article_set)
     duplicates = len(links) - len(set(links))
     self_loops = sum(1 for s, d in links if s == d)

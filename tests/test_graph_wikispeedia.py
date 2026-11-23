@@ -5,7 +5,7 @@ from data.wikispeedia import GRAPH_DIR, build_graph, read_distance_matrix
 
 UNREACHABLE = -1
 
-# Veri seti CI'de indirilmez; yoksa bu dosyadaki testler atlanır
+# The dataset is not downloaded in CI; without it the tests in this file are skipped
 pytestmark = [
     pytest.mark.data,
     pytest.mark.skipif(not GRAPH_DIR.exists(), reason="Wikispeedia verisi indirilmemiş"),
@@ -20,10 +20,10 @@ def graph():
 
 @pytest.fixture(scope="module")
 def distance_matrix(graph):
-    """Matris dosyası -> (n, n) dizi; '_' (yol yok) -1 olur."""
+    """Matrix file -> (n, n) array; '_' (no path) becomes -1."""
     rows = [np.frombuffer(line.encode("ascii"), dtype=np.uint8)
             for line in read_distance_matrix()]
-    # uint8'te çıkarma taşar; önce int16'ya çeviriyoruz
+    # subtraction overflows in uint8, so convert to int16 first
     m = np.stack(rows).astype(np.int16) - ord("0")
     m[m == ord("_") - ord("0")] = UNREACHABLE
     assert m.shape == (graph.n_nodes, graph.n_nodes)
@@ -31,12 +31,12 @@ def distance_matrix(graph):
 
 
 def test_edge_count(graph):
-    # SNAP'in 119.882 linkinden 110 kendine link atılmış olmalı
+    # 110 of SNAP's 119,882 links must have been dropped as self-links
     assert graph.n_edges == 119_882 - 110
 
 
 def test_distances_to_matches_matrix_sample(graph, distance_matrix):
-    # Hedefe uzaklık = matrisin SÜTUNU (satırlar kaynak)
+    # Distance to the target = a COLUMN of the matrix (rows are sources)
     rng = np.random.default_rng(0)
     for target in rng.choice(graph.n_nodes, size=50, replace=False):
         np.testing.assert_array_equal(
@@ -47,7 +47,7 @@ def test_distances_to_matches_matrix_sample(graph, distance_matrix):
 
 @pytest.mark.slow
 def test_bfs_matches_matrix_all_sources(graph, distance_matrix):
-    # Bütün 4.604 kaynak: BFS'in tam doğrulaması
+    # All 4,604 sources: full verification of BFS
     for source in range(graph.n_nodes):
         np.testing.assert_array_equal(
             graph.bfs(source), distance_matrix[source],
@@ -67,5 +67,5 @@ def test_shortest_path_is_valid(graph, distance_matrix):
 
 
 def test_largest_scc_size(graph):
-    # West ve Leskovec (2012): güçlü bağlı çekirdek 4.051 madde
+    # West and Leskovec (2012): the strongly connected core has 4,051 articles
     assert len(graph.largest_scc()) == 4_051

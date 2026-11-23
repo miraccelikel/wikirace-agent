@@ -208,7 +208,58 @@ atma toplam maliyeti düşürüyor, c = 0,02–0,03'te sabit kural kârlı bir s
 RL ajanının eşik kuralını geçip geçemeyeceği (kapı: en az bir c'de daha düşük toplam maliyet) en çok
 bu aralıkta anlam taşır. Referans değerler yukarıdaki cezalı maliyet tablosundadır.
 
-## 7. Testler
+## 7. RL öncesi pay ölçümü: kâhin ajan (23 Kasım 2026)
+
+Plana sonradan eklenen bir analiz; yeni eğitim gerektirmez. Soru şu: RL ajanının eşik kuralını geçmesi
+için ne kadar pay var? Bunu ölçmek için **kâhin** ajan kullanıldı (`OracleAgent`, `src/agents.py`):
+
+- Her durumda, hep göz atan ajanın tıklayacağı adaya tıklar. Bunun için giriş modelinin puanlarını
+  bedavaya okur.
+- Bu aday başlık sıralamasının ilk adayıysa göz atma ödemez. Değilse yalnızca o aday için tek bir göz
+  atma öder.
+
+Kâhin gerçekte oynanamaz, çünkü hangi sayfada göz atmanın kararı değiştireceğini göz atmadan biliyor.
+Sonucu, hep göz atan ajanın tıklamalarını yapan her stratejinin ulaşabileceği **en düşük maliyettir**.
+Farklı tıklamalar öğrenen bir RL ajanını sınırlamaz.
+
+Test hedefli 2.000 çift, 6. bölümle aynı çiftler. Kâhin, hep göz atan ajanla 2.000 oyunun hepsinde aynı
+tıklamaları yaptı ve aynı sonucu aldı; 6. bölümün sayıları da birebir yeniden çıktı.
+
+| Ajan | c = 0,005 | c = 0,01 | c = 0,02 | c = 0,03 | Başarı | Göz atma / oyun |
+|---|---|---|---|---|---|---|
+| Hiç göz atmayan | 35,16 | 35,16 | 35,16 | 35,16 | %75,6 | 0 |
+| Hep göz atan | 31,81 | 33,28 | 36,23 | 39,18 | %80,2 | 295,0 |
+| Eşik kuralı (o c için ayarlanmış) | 31,73 | 33,17 | 35,50 | 35,16 | %80,0 / %79,9 / %75,6 | 288,4 / 238,8 / 0 |
+| **Kâhin** | **30,45** | **30,57** | **30,81** | **31,04** | %80,2 | 23,7 |
+
+Değerler cezalı maliyettir. Göz atma sayıları bütün oyunların ortalamasıdır (kaybedilen oyunlar dahil).
+Eşik kuralının başarı ve göz atması sırasıyla c = 0,005 ve 0,01 (aynı τ), 0,02 ve 0,03 içindir.
+
+Aynı çiftlerde kâhin ile eşik kuralı arasındaki cezalı maliyet farkı (%95 güven aralığı):
+
+| c | Kâhin − eşik kuralı | Farkın kaynağı |
+|---|---|---|
+| 0,005 | −1,28 ± 0,19 | Neredeyse tamamı gereksiz göz atmaların bedeli (−1,32); tıklamalar zaten aynı |
+| 0,01 | −2,61 ± 0,23 | Neredeyse tamamı gereksiz göz atmaların bedeli (−2,65) |
+| 0,02 | −4,69 ± 0,71 | Göz atma bedeli (−4,30) ve daha az tıklama (−0,41) |
+| 0,03 | −4,12 ± 0,99 | Eşik kuralı göz atmıyor; fark daha az tıklama (−2,07), daha yüksek başarı (−2,76) ve göz atma bedelinden (+0,71) |
+
+**Bulgular.**
+
+- **Göz atmanın değeri birkaç karara sıkışmış.** Hep göz atan ajanın hiç göz atmayana göre kazancı
+  yaklaşık 4,8 cezalı tıklama: 2,07'si ortak kazanılan oyunlarda daha az tıklamadan, 2,76'sı daha fazla
+  oyun kazanmaktan. Kâhin bu kazancın neredeyse tamamını, hep göz atan ajanın göz atmalarının %8'iyle
+  alıyor. Geri kalan göz atmalar kararı değiştirmiyor.
+- **RL için pay var.** Pay c = 0,005'te küçük ama anlamlı (1,28), c = 0,02 ve 0,03'te büyük (4–4,7).
+  Eşik kuralı bu aralıkta ya fazla göz atıyor ya da hiç göz atmayıp kazancın tamamını kaçırıyor.
+- **Asıl soru öğrenilebilirlik.** Gerçek bir ajan, göz atmanın kararı değiştireceği sayfaları bedava
+  bilgiden (başlık puanları, adaylar arası farklar, adım sayısı) tahmin etmek zorunda. Eşik kuralı
+  yalnızca en iyi iki aday arasındaki farka bakıyor; kâhine ne kadar yaklaşılabileceği bu tahminin
+  kalitesine bağlı.
+- **Sınırlar.** Ölçüm rastgele çiftlerde yapıldı; 5. aşama kapısı kısa yollu oyunları ister. Kâhin
+  yalnızca göz atma zamanlamasının değerini ölçer, tıklama seçiminden gelebilecek kazancı ölçmez.
+
+## 8. Testler
 
 ```bash
 pytest tests/test_distance_models.py
@@ -236,17 +287,29 @@ satırından uçtan uca çalıştırır: küçük sentetik bir grafta `wikirace 
 ardından `wikirace eval --text models` bu modelleri yükleyip eşik kuralını her c için ayarlanmış τ ile
 oynatıyor.
 
+**Kâhin ajan ve eşleştirilmiş cezalı maliyet farkı** (7. bölüm) için testler:
+
+| Test | Doğruladığı |
+|---|---|
+| `test_game.py::test_oracle_clicks_like_intro_greedy_and_pays_only_when_it_disagrees` | Kâhin hep göz atan ajanla aynı yolu izliyor ve yalnızca seçimi başlık sıralamasından farklı olduğunda bir göz atma ödüyor. |
+| `test_game.py::test_oracle_never_peeks_when_titles_and_intros_agree` | Başlık ve giriş aynı adayı seçtiğinde kâhin hiç göz atmıyor. |
+| `test_game.py::test_oracle_needs_an_information_source` | Kâhin, giriş puanlarını okuyacağı bilgi kaynağı olmadan oluşturulamıyor. |
+| `test_pairs_and_evaluate.py::test_oracle_follows_intro_greedy_with_fewer_peeks` | Rastgele grafta 150 oyunda kâhinin yolları hep göz atan ajanınkiyle aynı, göz atması her oyunda daha az ya da eşit. |
+| `test_pairs_and_evaluate.py::test_paired_penalized_cost_counts_lost_games_and_their_peeks` | Eşleştirilmiş cezalı maliyet farkı ve güven aralığı elle hesaplanan örnekle aynı; kaybedilen oyunun cezası ve göz atmaları sayılıyor. |
+
 **Testlerin kapsamadıkları:** gerçek Türkçe veriyle eğitim ve değerlendirme. Bunlar bu belgedeki sayıları
 üreten çalıştırmalardır; aynı kod yolu testte sentetik veriyle çalışır.
 
-## 8. Yeniden üretmek için
+## 9. Yeniden üretmek için
 
 ```bash
 wikirace train --graph trwiki
 wikirace eval --graph trwiki --text models --pairs 2000 --agents random,title-greedy,intro-greedy,threshold,bfs
 wikirace eval --graph trwiki --text models --pairs 2000 --agents random,title-greedy,intro-greedy,threshold,bfs --cost 0.05,0.2,0.5
+wikirace eval --graph trwiki --text models --pairs 2000 --agents title-greedy,intro-greedy,threshold,oracle
 ```
 
-İlk değerlendirme komutu varsayılan (onaylı) c değerleriyle 6. bölümü, sonuncusu planın ilk c
-değerleriyle 3. bölümü üretir. Eşikler her c için doğrulama oyunlarının tablosundan seçilir; yeniden
+İlk değerlendirme komutu varsayılan (onaylı) c değerleriyle 6. bölümü, ikincisi planın ilk c
+değerleriyle 3. bölümü, üçüncüsü 7. bölümü üretir (yaklaşık 22 dakika). Değerlendirme çıktısındaki
+"Cezalı maliyet farkı, eşleştirilmiş" tablosu 6. ve 7. bölümdeki güven aralıklarını verir. Eşikler her c için doğrulama oyunlarının tablosundan seçilir; yeniden
 eğitim gerekmez.

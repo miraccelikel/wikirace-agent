@@ -30,7 +30,7 @@ gerekirse c taraması tek değere 0,2 yerine 0,01 ile iner.
 
 ## Testler
 
-Projede 93 test var. CI iş akışı (`.github/workflows/ci.yml`) bunları ruff denetimiyle birlikte
+Projede 98 test var. CI iş akışı (`.github/workflows/ci.yml`) bunları ruff denetimiyle birlikte
 GitHub'a her gönderimde çalıştırır. Testlerin çoğu küçük, elle kurulmuş ya
 da rastgele üretilmiş graflar ve gerçek döküm biçimini taklit eden sahte dosyalarla çalışır; veri
 gerektirmez. Gerçek Wikispeedia verisini kullanan 13 test `data` işaretlidir ve veri indirilmemişse
@@ -43,19 +43,19 @@ atlanır. BFS'i bütün kaynaklarda doğrulayan test ve komut satırından eğit
 | `test_graph.py` | 2 | 19 | Hayır | Graf, BFS, en kısa yol, güçlü bağlı bileşen (networkx ile karşılaştırma) |
 | `test_graph_wikispeedia.py` | 2 | 5 | Evet | BFS'in veri setinin mesafe matrisiyle karşılaştırılması, 4.051'lik bileşen |
 | `test_tfidf.py` | 2 ve 3 | 11 | Hayır | TF-IDF ağırlıkları ve benzerlik, Türkçe harf kuralları, gömme puanları |
-| `test_game.py` | 2 | 11 | Hayır | Bilgi maliyetli oyunun kuralları, West–Leskovec Algoritma 1 sayımı |
-| `test_pairs_and_evaluate.py` | 2 | 8 | Hayır | Test çiftleri, ölçütler, tekrarlanabilirlik, eşleştirilmiş karşılaştırma ve c\* |
+| `test_game.py` | 2 ve 4 | 14 | Hayır | Bilgi maliyetli oyunun kuralları, West–Leskovec Algoritma 1 sayımı, kâhin ajan |
+| `test_pairs_and_evaluate.py` | 2 ve 4 | 10 | Hayır | Test çiftleri, ölçütler, tekrarlanabilirlik, eşleştirilmiş karşılaştırma ve c\*, eşleştirilmiş cezalı maliyet farkı |
 | `test_trwiki_pipeline.py` | 3 | 10 | Hayır | Vikimetin temizleme, bzip2 dosyasının ortasından okuma, alt graf seçimi |
 | `test_distance_models.py` | 4 | 11 | Hayır | Hedefe göre bölme, özellikler, mesafe modelleri, recall@10, eşik kuralı ve eşik seçimi |
 | `test_cli.py` | 2 ve 4 | 3 | Hayır | Çıktı kodlaması; `wikirace eval` ve `wikirace train` sentetik grafta uçtan uca |
 
-Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 14, 4. aşama 12 test. Her testin ne doğruladığı ilgili
+Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 14, 4. aşama 17 test (5'i kâhin ajan ölçümü için). Her testin ne doğruladığı ilgili
 aşama belgesinin "Testler" bölümündedir.
 
 ```bash
-pytest                    # hepsi (93)
-pytest -m "not slow"      # yavaş testler hariç (91)
-pytest -m "not data"      # veri gerektirmeyenler; CI'de çalışan küme (80)
+pytest                    # hepsi (98)
+pytest -m "not slow"      # yavaş testler hariç (96)
+pytest -m "not data"      # veri gerektirmeyenler; CI'de çalışan küme (85)
 ruff check src tests
 ```
 

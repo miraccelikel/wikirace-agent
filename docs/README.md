@@ -11,6 +11,7 @@ içerir.
 | [asama2-kapi.md](asama2-kapi.md) | Wikispeedia prototipi: graf, TF-IDF, oyun, değerlendirme aracı, ilk göz atma değeri sinyali, West–Leskovec karşılaştırması |
 | [asama3-kapi.md](asama3-kapi.md) | Türkçe veri hattı: görüntülenme verisi, 29.178 maddelik alt graf, giriş metinleri, gömmeler, Türkçe grafta açgözlü ajanlar |
 | [asama4-kapi.md](asama4-kapi.md) | Mesafe modelleri, sabit kurallı ajanlar ve göz atma değeri karar noktası |
+| [ogrenme-basamaklari.md](ogrenme-basamaklari.md) | RL öğrenme basamakları: CartPole, küçük grafta Q-learning, West–Leskovec SARSA, Wikispeedia'da maskeli PPO |
 
 ## Aşamaların durumu
 
@@ -30,7 +31,7 @@ gerekirse c taraması tek değere 0,2 yerine 0,01 ile iner.
 
 ## Testler
 
-Projede 98 test var. CI iş akışı (`.github/workflows/ci.yml`) bunları ruff denetimiyle birlikte
+Projede 120 test var. CI iş akışı (`.github/workflows/ci.yml`) bunları ruff denetimiyle birlikte
 GitHub'a her gönderimde çalıştırır. Testlerin çoğu küçük, elle kurulmuş ya
 da rastgele üretilmiş graflar ve gerçek döküm biçimini taklit eden sahte dosyalarla çalışır; veri
 gerektirmez. Gerçek Wikispeedia verisini kullanan 13 test `data` işaretlidir ve veri indirilmemişse
@@ -44,18 +45,20 @@ atlanır. BFS'i bütün kaynaklarda doğrulayan test ve komut satırından eğit
 | `test_graph_wikispeedia.py` | 2 | 5 | Evet | BFS'in veri setinin mesafe matrisiyle karşılaştırılması, 4.051'lik bileşen |
 | `test_tfidf.py` | 2 ve 3 | 11 | Hayır | TF-IDF ağırlıkları ve benzerlik, Türkçe harf kuralları, gömme puanları |
 | `test_game.py` | 2 ve 4 | 14 | Hayır | Bilgi maliyetli oyunun kuralları, West–Leskovec Algoritma 1 sayımı, kâhin ajan |
-| `test_pairs_and_evaluate.py` | 2 ve 4 | 10 | Hayır | Test çiftleri, ölçütler, tekrarlanabilirlik, eşleştirilmiş karşılaştırma ve c\*, eşleştirilmiş cezalı maliyet farkı |
+| `test_pairs_and_evaluate.py` | 2, 4 ve 5 | 11 | Hayır | Test çiftleri (en kısa yol sınırlı çiftler dahil), ölçütler, tekrarlanabilirlik, eşleştirilmiş karşılaştırma ve c\*, eşleştirilmiş cezalı maliyet farkı |
 | `test_trwiki_pipeline.py` | 3 | 10 | Hayır | Vikimetin temizleme, bzip2 dosyasının ortasından okuma, alt graf seçimi |
 | `test_distance_models.py` | 4 | 11 | Hayır | Hedefe göre bölme, özellikler, mesafe modelleri, recall@10, eşik kuralı ve eşik seçimi |
 | `test_cli.py` | 2 ve 4 | 3 | Hayır | Çıktı kodlaması; `wikirace eval` ve `wikirace train` sentetik grafta uçtan uca |
+| `test_learning_steps.py` | RL öğrenme basamakları | 16 | Hayır (`rl` paketleri yoksa atlanır) | CartPole'un tekrarlanabilirliği; küçük ortamın `game.py` kurallarına uyması, eylem maskesi, Q güncellemesi ve c arttıkça göz atmanın azalması; SARSA'nın Algoritma 1'e uyması, TD güncellemesi ve özellikler; PPO değerlendirmesinin değerlendirme aracıyla aynı maliyeti vermesi, aday ağının boş yuvaları yok sayması ve girdileri ölçeklemesi, eğitimin tekrarlanabilirliği |
+| `test_peek_env.py` | RL öğrenme basamağı 4 ve 5 | 5 | Hayır (`rl` paketleri yoksa atlanır) | Gymnasium ortamının `game.play` oyunlarını birebir oynaması ve getirinin eksi cezalı maliyet olması, potansiyel tabanlı ödül şekillendirme, eylem maskesi ve gözlem, eğitim çiftlerinin örnekleyiciden gelmesi, özellik ölçekleme |
 
-Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 14, 4. aşama 17 test (5'i kâhin ajan ölçümü için). Her testin ne doğruladığı ilgili
-aşama belgesinin "Testler" bölümündedir.
+Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 14, 4. aşama 17 test (5'i kâhin ajan ölçümü için), RL öğrenme basamakları ve ortam 21 test, 5. aşama 1 test (kısa yol çiftleri). Her testin ne doğruladığı ilgili
+aşama belgesinin (öğrenme basamakları için ogrenme-basamaklari.md) "Testler" bölümündedir.
 
 ```bash
-pytest                    # hepsi (98)
-pytest -m "not slow"      # yavaş testler hariç (96)
-pytest -m "not data"      # veri gerektirmeyenler; CI'de çalışan küme (85)
+pytest                    # hepsi (120)
+pytest -m "not slow"      # yavaş testler hariç (118)
+pytest -m "not data"      # veri gerektirmeyenler (107); CI'de rl paketleri kurulmadığı için 86
 ruff check src tests
 ```
 

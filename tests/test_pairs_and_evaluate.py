@@ -32,6 +32,18 @@ def test_random_pairs_are_solvable_and_reproducible(graph):
     assert np.array_equal(pairs.starts, again.starts) and np.array_equal(pairs.targets, again.targets)
 
 
+def test_random_pairs_with_a_distance_limit_keep_only_short_paths(graph):
+    targets = graph.largest_scc()[:40]
+    pairs = random_pairs(graph, 200, np.random.default_rng(2), target_nodes=targets, max_distance=2)
+    assert len(pairs) == 200
+    assert pairs.distances.max() <= 2 and set(pairs.targets.tolist()) <= set(targets.tolist())
+    assert all(d == graph.distances_to(t)[s] for s, t, d in pairs)
+    # Short pairs are those of unrestricted random pairs that are short, in the order they are drawn
+    unrestricted = random_pairs(graph, 200, np.random.default_rng(2), target_nodes=targets)
+    short = unrestricted.distances <= 2
+    assert np.array_equal(pairs.starts[: short.sum()], unrestricted.starts[short])
+
+
 def test_stratified_pairs_fill_each_level(graph):
     pairs = stratified_pairs(graph, per_level=20, rng=np.random.default_rng(2), levels=range(1, 5))
     assert np.bincount(pairs.distances, minlength=5)[1:].tolist() == [20, 20, 20, 20]

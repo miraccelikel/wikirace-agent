@@ -41,11 +41,22 @@ def random_pairs(
     rng: np.random.Generator,
     nodes: np.ndarray | None = None,
     target_nodes: np.ndarray | None = None,
+    max_distance: int | None = None,
 ) -> Pairs:
     """Uniformly random pairs from a set of nodes (the start differs from the target).
 
-    If target_nodes is given, targets are drawn only from it (e.g. test targets).
+    If target_nodes is given, targets are drawn only from it (e.g. test targets). If max_distance is given,
+    only pairs whose shortest path has at most max_distance clicks are kept: batches of random pairs are drawn
+    until n_pairs such pairs are found, so the result is uniform over those pairs (Phase 5's short-path games).
     """
+    if max_distance is not None:
+        found: list[Pairs] = []
+        while sum(len(p) for p in found) < n_pairs:
+            batch = random_pairs(graph, n_pairs, rng, nodes, target_nodes)
+            keep = batch.distances <= max_distance
+            found.append(Pairs(batch.starts[keep], batch.targets[keep], batch.distances[keep]))
+        return Pairs(*(np.concatenate([getattr(p, field) for p in found])[:n_pairs]
+                       for field in ("starts", "targets", "distances")))
     nodes = graph.largest_scc() if nodes is None else np.asarray(nodes)
     starts = rng.choice(nodes, n_pairs)
     targets = rng.choice(nodes if target_nodes is None else target_nodes, n_pairs)

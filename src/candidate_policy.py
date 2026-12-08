@@ -1,0 +1,109 @@
+"""A masked PPO policy that scores every candidate with the same small network (learning step 4, Phase 5).
+
+With the default policy a plain MLP reads the flat observation of peek_env.PeekEnv and must learn for each of
+the 10 candidate slots separately that, for example, the slot with the highest revealed intro score deserves
+the click. In learning step 4 it never did: it learned to click the best title, as the title-greedy agent
+does, and paid for peeks it did not use.
+
+This policy builds the slot structure in (Deep Sets, Zaheer et al. 2017):
+
+- each candidate's own features, its title rank and the page features go through one shared network φ;
+- the element-wise maximum of the embeddings of the existing candidates tells each candidate what the best
+  of the others looks like;
+- a shared head turns (own embedding, pooled embedding) into that candidate's click and peek logits.
+
+The same weights serve every slot, so what is learned about one slot holds for all of them. The critic,
+which only has to estimate the remaining cost, is an MLP over the whole (scaled) observation.
+
+Inputs are standardised with one loc and scale per feature (peek_env.feature_scaling). Without this the
+step-4 trials could not tell candidates apart by intro score: on Wikispeedia TF-IDF intro scores are about
+0.02 and the best candidate leads the second by a median of 0.006, while log degrees are about 3.7.
+Empty slots and intro scores not yet revealed stay 0 after scaling.
+"""
+import numpy as np
+import torch as th
+from sb3_contrib.common.maskable.policies import MaskableActorCriticPolicy
+from torch import nn
+
+from peek_env import EXTRA_FEATURES, FEATURES_PER_CANDIDATE
+
+HIDDEN = 64
+
+
+class CandidateNetwork(nn.Module):
+    """Takes the place of Stable-Baselines3's MlpExtractor: the actor's output is already the 2k action logits."""
+
+    def __init__(self, n_candidates: int, loc: np.ndarray | None = None, scale: np.ndarray | None = None,
+                 hidden: int = HIDDEN):
+        super().__init__()
+        self.k = n_candidates
+        n_features = FEATURES_PER_CANDIDATE + EXTRA_FEATURES
+        self.register_buffer("loc", th.zeros(n_features) if loc is None else th.as_tensor(loc, dtype=th.float32))
+        self.register_buffer("scale", th.ones(n_features) if scale is None else th.as_tensor(scale, dtype=th.float32))
+        inputs = FEATURES_PER_CANDIDATE + 1 + EXTRA_FEATURES  # own features, title rank, page features
+        self.embed = nn.Sequential(nn.Linear(inputs, hidden), nn.Tanh(), nn.Linear(hidden, hidden), nn.Tanh())
+        self.head = nn.Sequential(nn.Linear(2 * hidden, hidden), nn.Tanh(), nn.Linear(hidden, 2))
+        n_obs = FEATURES_PER_CANDIDATE * n_candidates + EXTRA_FEATURES
+        self.critic = nn.Sequential(nn.Linear(n_obs, hidden), nn.Tanh(), nn.Linear(hidden, hidden), nn.Tanh())
+        self.latent_dim_pi = 2 * n_candidates
+        self.latent_dim_vf = hidden
+        self.register_buffer("rank", th.linspace(0.0, 1.0, n_candidates))
+
+    def scaled(self, obs: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+        """Standardised (batch, k, own features) and (batch, page features); zeros stay zeros where nothing is known."""
+        batch, k, f = obs.shape[0], self.k, FEATURES_PER_CANDIDATE
+        # The observation stores each feature for all slots in turn: [titles, log degrees, exists, ...]
+        own = obs[:, : f * k].reshape(batch, f, k).transpose(1, 2)
+        exists, peeked = own[:, :, 2:3], own[:, :, 3:4]
+        known = th.cat([exists, exists, th.ones_like(exists), th.ones_like(exists), peeked], dim=-1)
+        own = (own - self.loc[:f]) / self.scale[:f] * known
+        page = (obs[:, f * k :] - self.loc[f:]) / self.scale[f:]
+        return own, page
+
+    def candidates(self, obs: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+        """(batch, k, features) inputs of the shared network and the (batch, k) mask of existing candidates."""
+        own, page = self.scaled(obs)
+        batch, k = obs.shape[0], self.k
+        rank = self.rank.expand(batch, k).unsqueeze(-1)
+        return th.cat([own, rank, page.unsqueeze(1).expand(batch, k, EXTRA_FEATURES)], dim=-1), own[:, :, 2] > 0
+
+    def forward_actor(self, obs: th.Tensor) -> th.Tensor:
+        x, exists = self.candidates(obs)
+        h = self.embed(x)
+        # tanh outputs lie in [-1, 1], so -1 for an empty slot never wins the maximum over existing ones
+        pooled = h.masked_fill(~exists.unsqueeze(-1), -1.0).amax(dim=1, keepdim=True)
+        logits = self.head(th.cat([h, pooled.expand_as(h)], dim=-1))
+        return th.cat([logits[..., 0], logits[..., 1]], dim=1)  # clicks 0..k-1, then peeks k..2k-1
+
+    def forward_critic(self, obs: th.Tensor) -> th.Tensor:
+        own, page = self.scaled(obs)
+        return self.critic(th.cat([own.transpose(1, 2).flatten(1), page], dim=1))
+
+    def forward(self, obs: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+        return self.forward_actor(obs), self.forward_critic(obs)
+
+
+class CandidatePolicy(MaskableActorCriticPolicy):
+    """policy_kwargs: feature_loc and feature_scale from peek_env.feature_scaling (no scaling if left out)."""
+
+    def __init__(self, *args, feature_loc: np.ndarray | None = None, feature_scale: np.ndarray | None = None,
+                 **kwargs):
+        self.feature_loc, self.feature_scale = feature_loc, feature_scale
+        super().__init__(*args, **kwargs)
+
+    def _get_constructor_parameters(self) -> dict:
+        return {**super()._get_constructor_parameters(), "feature_loc": self.feature_loc,
+                "feature_scale": self.feature_scale}
+
+    def _build_mlp_extractor(self) -> None:
+        self.mlp_extractor = CandidateNetwork(int(self.action_space.n) // 2, self.feature_loc, self.feature_scale)
+
+    def _build(self, lr_schedule) -> None:
+        super()._build(lr_schedule)
+        self.action_net = nn.Identity()  # the network already gives one logit per action
+        if self.ortho_init:
+            # Small output weights as for SB3's action_net: every allowed action starts almost equally likely
+            last = self.mlp_extractor.head[-1]
+            nn.init.orthogonal_(last.weight, gain=0.01)
+            nn.init.zeros_(last.bias)
+        self.optimizer = self.optimizer_class(self.parameters(), lr=lr_schedule(1), **self.optimizer_kwargs)

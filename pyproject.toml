@@ -24,6 +24,14 @@ embeddings = [
     "sentence-transformers>=3.0",
     "torch>=2.5",
 ]
+# Reinforcement learning (RL learning steps and Phase 5)
+rl = [
+    "gymnasium>=1.0",
+    "sb3-contrib>=2.3",
+    "stable-baselines3>=2.3",
+    "tensorboard>=2.15",
+    "torch>=2.5",
+]
 
 [project.scripts]
 wikirace = "cli:main"
@@ -31,10 +39,10 @@ wikirace = "cli:main"
 # src is the source root: modules are imported directly (from graph import Graph, from data import wikispeedia)
 [tool.setuptools]
 package-dir = {"" = "src"}
-packages = ["data"]
+packages = ["data", "learning_steps"]
 py-modules = [
-    "agents", "cli", "datasets", "distance", "evaluate", "features", "game", "graph", "information", "pairs",
-    "paths", "splits", "tfidf", "training", "westleskovec",
+    "agents", "candidate_policy", "cli", "datasets", "distance", "evaluate", "features", "game", "graph", "information", "pairs",
+    "paths", "peek_env", "splits", "tfidf", "training", "westleskovec",
 ]
 
 [tool.pytest.ini_options]

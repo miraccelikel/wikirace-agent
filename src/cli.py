@@ -169,8 +169,10 @@ def run_eval(args: argparse.Namespace) -> None:
 
     rng = np.random.default_rng(args.seed)
     humans = None
+    if args.max_distance is not None and args.test_set != "random":
+        raise SystemExit("--max-distance yalnızca random test setiyle kullanılır")
     if args.test_set == "random":
-        pairs = random_pairs(graph, args.pairs, rng, target_nodes=target_nodes)
+        pairs = random_pairs(graph, args.pairs, rng, target_nodes=target_nodes, max_distance=args.max_distance)
     elif args.test_set == "stratified":
         pairs = stratified_pairs(graph, args.per_level, rng)
     else:
@@ -180,6 +182,18 @@ def run_eval(args: argparse.Namespace) -> None:
     # The threshold rule depends on c: with the distance models a separate agent plays each c, with the τ
     # chosen from the validation games
     taus = training.choose_thresholds(meta["threshold_table"], costs) if models else {}
+    trained_taus = {}
+    if models and args.max_distance is not None and "threshold" in agent_names:
+        # The τ stored by wikirace train was chosen on validation games of every length. On a restricted test
+        # set the rule is tuned again on validation games restricted the same way, so that it is compared at
+        # its best; the stored τ is also played if it differs.
+        validation = random_pairs(graph, training.SIZES["validation"], np.random.default_rng([args.seed, 1]),
+                                  target_nodes=splits["validation"], max_distance=args.max_distance)
+        print(f"Eşik kuralı en kısa yolu ≤ {args.max_distance} olan {len(validation)} doğrulama oyununda "
+              "yeniden ayarlanıyor:", file=sys.stderr)
+        trained_taus = taus
+        taus, _ = training.tune_thresholds(graph, information, validation, args.seed, costs, args.max_clicks,
+                                           log=lambda message: print(message, file=sys.stderr))
     if args.rules == "cost":
         if not models:
             information = datasets.load_information(args.graph, args.text, articles)
@@ -187,6 +201,11 @@ def run_eval(args: argparse.Namespace) -> None:
         details = f"metin {args.text}{split} · tıklama sınırı {args.max_clicks} · {args.candidates} aday"
         if models and "threshold" in agent_names:
             details += " · eşikler " + ", ".join(f"c={c}: τ={tau:g}" for c, tau in taus.items())
+            if trained_taus:
+                details += (f" (en kısa yolu ≤ {args.max_distance} doğrulama oyunlarında; tüm doğrulama oyunlarında "
+                            + ", ".join(f"τ={tau:g}" for tau in trained_taus.values()) + ")")
+        if args.max_distance is not None:
+            details += f" · en kısa yol ≤ {args.max_distance}"
     else:
         full_text = wikispeedia.load_full_text_tfidf(articles) if "sbn" in agent_names else None
         scorers = {
@@ -202,6 +221,8 @@ def run_eval(args: argparse.Namespace) -> None:
     for name in agent_names:
         if name == "threshold" and models:
             players += [(f"threshold c={c:g}", ThresholdAgent(taus[f"{c:g}"])) for c in costs]
+            players += [(f"threshold-tüm c={c:g}", ThresholdAgent(trained_taus[f"{c:g}"])) for c in costs
+                        if trained_taus and trained_taus[f"{c:g}"] != taus[f"{c:g}"]]
         elif name == "threshold":
             players.append((f"threshold τ={args.tau:g}", ThresholdAgent(args.tau)))
         else:
@@ -301,6 +322,10 @@ def main(argv: list[str] | None = None) -> None:
                     help="random: en büyük güçlü bağlı bileşenden rastgele çiftler; stratified: her en kısa "
                          "yol uzunluğundan eşit sayıda çift; human: insanların en az --min-plays kez oynadığı görevler")
     ev.add_argument("--pairs", type=int, default=1000, help="random test seti için çift sayısı")
+    ev.add_argument("--max-distance", type=int,
+                    help="random test setinde yalnızca en kısa yolu en çok bu kadar tıklama olan çiftler (5. aşamanın "
+                         "kısa yol oyunları: 3); mesafe modelleriyle eşik kuralı da aynı sınırlı doğrulama "
+                         "oyunlarında yeniden ayarlanır")
     ev.add_argument("--per-level", type=int, default=200, help="stratified test seti için seviye başına çift")
     ev.add_argument("--min-plays", type=int, default=4, help="human test seti için en az oynanma sayısı")
     ev.add_argument("--seed", type=int, default=0)

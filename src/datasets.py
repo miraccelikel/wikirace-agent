@@ -6,7 +6,11 @@ from information import EmbeddingInformation, Information, TfidfInformation
 from paths import INTERIM_DIR
 
 GRAPHS = ("wikispeedia", "trwiki")
+# Representations the distance models are trained on (training.py loads all of them)
 TEXTS = {"wikispeedia": ["tfidf"], "trwiki": ["tfidf", "multilingual", "berturk"]}
+# Representations that can also be evaluated; the extras stay out of training so the stored models keep their
+# features (bilge needs a separate model download)
+EVAL_TEXTS = {"wikispeedia": TEXTS["wikispeedia"], "trwiki": [*TEXTS["trwiki"], "bilge"]}
 
 
 def load_graph(name: str) -> tuple[Graph, list[str]]:
@@ -23,8 +27,8 @@ def load_graph(name: str) -> tuple[Graph, list[str]]:
 
 def load_information(name: str, text: str, articles: list[str]) -> Information:
     """Text representation that provides the title and intro scores."""
-    if text not in TEXTS[name]:
-        raise ValueError(f"{name} için metin temsili yok: {text} (seçenekler: {', '.join(TEXTS[name])})")
+    if text not in EVAL_TEXTS[name]:
+        raise ValueError(f"{name} için metin temsili yok: {text} (seçenekler: {', '.join(EVAL_TEXTS[name])})")
     if name == "wikispeedia":
         from data import wikispeedia
 

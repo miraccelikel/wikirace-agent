@@ -20,9 +20,11 @@ dev = [
     "ruff>=0.6",
 ]
 # Title and intro embeddings (Phase 3): python -m data.embeddings
+# Bilge-embedding-1B needs the newer versions; a CUDA build of torch makes it ~15 min instead of hours
 embeddings = [
-    "sentence-transformers>=3.0",
+    "sentence-transformers>=5.0",
     "torch>=2.5",
+    "transformers>=4.57.1",
 ]
 # Reinforcement learning (RL learning steps and Phase 5)
 rl = [
@@ -41,7 +43,7 @@ wikirace = "cli:main"
 package-dir = {"" = "src"}
 packages = ["data", "learning_steps"]
 py-modules = [
-    "agents", "candidate_policy", "cli", "datasets", "distance", "evaluate", "features", "game", "graph", "information", "pairs",
+    "agents", "candidate_analysis", "candidate_policy", "cli", "datasets", "distance", "evaluate", "features", "game", "graph", "information", "pairs",
     "paths", "peek_env", "splits", "tfidf", "training", "westleskovec",
 ]
 

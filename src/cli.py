@@ -151,7 +151,7 @@ def run_eval(args: argparse.Namespace) -> None:
     costs = [float(c) for c in args.cost.split(",")] if args.rules == "cost" else []
     if args.graph == "trwiki" and (args.rules == "west-leskovec" or args.test_set == "human"):
         raise SystemExit("West ve Leskovec protokolü ve insan görevleri yalnızca Wikispeedia'da vardır")
-    if args.text not in [*datasets.TEXTS[args.graph], "models"]:
+    if args.text not in [*datasets.EVAL_TEXTS[args.graph], "models"]:
         raise SystemExit(f"{args.graph} için metin temsili yok: {args.text}")
     models = args.text == "models"
     if models and (args.rules != "cost" or args.test_set != "random"):
@@ -310,7 +310,7 @@ def main(argv: list[str] | None = None) -> None:
     ev = commands.add_parser("eval", help="ajanları test çiftlerinde oynatıp sonuç tablosu üretir")
     ev.add_argument("--graph", choices=["wikispeedia", "trwiki"], default="wikispeedia",
                     help="trwiki: Türkçe Vikipedi alt grafı (python -m data.trwiki_graph ile kurulur)")
-    ev.add_argument("--text", choices=["tfidf", "multilingual", "berturk", "models"], default="tfidf",
+    ev.add_argument("--text", choices=["tfidf", "multilingual", "berturk", "bilge", "models"], default="tfidf",
                     help="başlık ve giriş puanları: metin benzerliği (gömmeler yalnızca trwiki için) ya da "
                          "models: wikirace train ile eğitilmiş mesafe modelleri (test hedeflerinde)")
     ev.add_argument("--rules", choices=list(RULES), default="cost",

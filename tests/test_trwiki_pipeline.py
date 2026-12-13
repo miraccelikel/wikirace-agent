@@ -112,3 +112,63 @@ def test_select_subgraph_takes_top_views_then_largest_scc():
     assert sub.page_ids.tolist() == [10, 20, 30]
     assert sub.titles == ["A", "B", "C"] and sub.views.tolist() == [50, 40, 30]
     assert sub.graph.n_edges == 3 and sub.graph.has_edge(0, 1) and sub.graph.has_edge(2, 0)
+
+
+class _FakeEncoder:
+    """Stands in for SentenceTransformer: records how it was built and called."""
+
+    built: dict = {}
+
+    def __init__(self, source, device, trust_remote_code, model_kwargs):
+        _FakeEncoder.built = {"source": source, "device": device, "trust_remote_code": trust_remote_code,
+                              "model_kwargs": model_kwargs}
+        self.max_seq_length = 8192
+
+    def encode(self, texts, batch_size, prompt_name, normalize_embeddings, convert_to_numpy, show_progress_bar):
+        _FakeEncoder.built.update(batch_size=batch_size, prompt_name=prompt_name, max_seq_length=self.max_seq_length,
+                                  normalize=normalize_embeddings)
+        return np.ones((len(texts), 3), dtype=np.float64)
+
+
+def test_embedding_compute_passes_the_model_options(monkeypatch, tmp_path):
+    import sys
+    import types
+
+    from data import embeddings
+
+    monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=_FakeEncoder))
+    model = embeddings.EmbeddingModel(str(tmp_path), prompt_name="sts", trust_remote_code=True, max_seq_length=512,
+                                      batch_size=16, gpu_dtype="bfloat16")
+    vectors = embeddings.compute(["Ankara", "İzmir"], model, device="cuda")
+    assert vectors.shape == (2, 3) and vectors.dtype == np.float32
+    np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), 1, rtol=1e-6)
+    assert _FakeEncoder.built == {"source": str(tmp_path), "device": "cuda", "trust_remote_code": True,
+                                  "model_kwargs": {"dtype": "bfloat16"}, "batch_size": 16, "prompt_name": "sts",
+                                  "max_seq_length": 512, "normalize": True}
+
+    # On the CPU the weights stay float32
+    embeddings.compute(["Ankara"], model)
+    assert _FakeEncoder.built["device"] == "cpu" and _FakeEncoder.built["model_kwargs"] == {}
+
+    # Without options the model keeps its own token limit and gets no instruction
+    embeddings.compute(["Ankara"], embeddings.EmbeddingModel("some/model"))
+    assert _FakeEncoder.built["prompt_name"] is None and _FakeEncoder.built["max_seq_length"] == 8192
+    assert _FakeEncoder.built["trust_remote_code"] is False
+
+
+def test_model_with_its_own_code_must_be_downloaded_first(tmp_path):
+    import pytest
+
+    from data import embeddings
+
+    with pytest.raises(SystemExit, match="download_bilge"):
+        embeddings.compute(["Ankara"], embeddings.EmbeddingModel(str(tmp_path / "yok"), trust_remote_code=True))
+
+
+def test_bilge_can_be_evaluated_but_stays_out_of_training():
+    import datasets
+    from data import embeddings
+
+    assert embeddings.MODELS["bilge"].prompt_name == "sts" and embeddings.MODELS["bilge"].trust_remote_code
+    assert "bilge" in datasets.EVAL_TEXTS["trwiki"] and "bilge" not in datasets.TEXTS["trwiki"]
+    assert set(datasets.TEXTS["trwiki"]) <= set(datasets.EVAL_TEXTS["trwiki"])

@@ -66,11 +66,12 @@ class LinearSarsa:
 
 def play(graph: Graph, features: FeatureFn, agent: LinearSarsa, start: int, target: int,
          rng: np.random.Generator, give_up_prob: float = 0.0, learn: bool = False,
-         max_steps: int | None = None) -> tuple[list[int], bool, bool]:
+         max_steps: int | None = None, *, skip_revisits: bool = False) -> tuple[list[int], bool, bool]:
     """Algorithm 1 with the learned values; with learn=True the weights are updated after every step.
 
     Returns (visit sequence, target reached, given up). The search loop is the one of
-    westleskovec.play_algorithm1, so both count steps the same way.
+    westleskovec.play_algorithm1 by default. With skip_revisits, stale stack entries are
+    discarded before bootstrapping, counting a step or drawing a dropout event.
     """
     stack = [start]
     visited = np.zeros(graph.n_nodes, dtype=bool)
@@ -82,7 +83,7 @@ def play(graph: Graph, features: FeatureFn, agent: LinearSarsa, start: int, targ
         if max_steps is not None and len(sequence) >= max_steps:
             return sequence, False, True
         node = stack.pop()
-        if sequence:
+        if learn and sequence:
             current_features = features(np.array([node]), sequence[-1], target)[0]
         sequence.append(node)
         step = len(sequence) - 1  # path position of this page: the start is 0, the first click 1
@@ -93,12 +94,18 @@ def play(graph: Graph, features: FeatureFn, agent: LinearSarsa, start: int, targ
         if not visited[node]:
             visited[node] = True
             neighbors = graph.neighbors(node)
+            if skip_revisits:
+                neighbors = neighbors[~visited[neighbors]]
             if neighbors.size:
                 values = agent.values(features(neighbors, node, target), step + 1)
                 for neighbor in neighbors[np.argsort(values, kind="stable")].tolist():
                     stack.append(neighbor)
                     if neighbor == target:
                         break  # so that the target is chosen at the next step
+        if skip_revisits:
+            # A pending page can be reached through a newer, higher-priority branch.
+            while stack and visited[stack[-1]]:
+                stack.pop()
         if learn and current_features is not None:
             next_value = 0.0
             if stack:

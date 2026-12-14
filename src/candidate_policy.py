@@ -19,6 +19,17 @@ Inputs are standardised with one loc and scale per feature (peek_env.feature_sca
 step-4 trials could not tell candidates apart by intro score: on Wikispeedia TF-IDF intro scores are about
 0.02 and the best candidate leads the second by a median of 0.006, while log degrees are about 3.7.
 Empty slots and intro scores not yet revealed stay 0 after scaling.
+
+With relative_title (Phase 5) each candidate gets two more inputs, in units of the title scale:
+
+- its title score minus the best candidate's: the learnability test found these gaps among the most useful
+  signals for when to peek;
+- its value minus the best value on the page, where a candidate's value is its intro score if peeked at and
+  its title score otherwise. With the distance models both scores are predicted remaining clicks, so this is
+  exactly what the threshold rule clicks on (the candidate at 0).
+
+The shared network would otherwise have to reconstruct both through the pooled embedding. It is off by
+default so that learning step 4 keeps its network.
 """
 import numpy as np
 import torch as th
@@ -34,13 +45,15 @@ class CandidateNetwork(nn.Module):
     """Takes the place of Stable-Baselines3's MlpExtractor: the actor's output is already the 2k action logits."""
 
     def __init__(self, n_candidates: int, loc: np.ndarray | None = None, scale: np.ndarray | None = None,
-                 hidden: int = HIDDEN):
+                 hidden: int = HIDDEN, relative_title: bool = False):
         super().__init__()
         self.k = n_candidates
+        self.relative_title = relative_title
         n_features = FEATURES_PER_CANDIDATE + EXTRA_FEATURES
         self.register_buffer("loc", th.zeros(n_features) if loc is None else th.as_tensor(loc, dtype=th.float32))
         self.register_buffer("scale", th.ones(n_features) if scale is None else th.as_tensor(scale, dtype=th.float32))
-        inputs = FEATURES_PER_CANDIDATE + 1 + EXTRA_FEATURES  # own features, title rank, page features
+        # own features, title rank, page features (and the gaps to the best title and the best value)
+        inputs = FEATURES_PER_CANDIDATE + 1 + EXTRA_FEATURES + 2 * int(relative_title)
         self.embed = nn.Sequential(nn.Linear(inputs, hidden), nn.Tanh(), nn.Linear(hidden, hidden), nn.Tanh())
         self.head = nn.Sequential(nn.Linear(2 * hidden, hidden), nn.Tanh(), nn.Linear(hidden, 2))
         n_obs = FEATURES_PER_CANDIDATE * n_candidates + EXTRA_FEATURES
@@ -64,8 +77,19 @@ class CandidateNetwork(nn.Module):
         """(batch, k, features) inputs of the shared network and the (batch, k) mask of existing candidates."""
         own, page = self.scaled(obs)
         batch, k = obs.shape[0], self.k
+        exists = own[:, :, 2] > 0
         rank = self.rank.expand(batch, k).unsqueeze(-1)
-        return th.cat([own, rank, page.unsqueeze(1).expand(batch, k, EXTRA_FEATURES)], dim=-1), own[:, :, 2] > 0
+        parts = [own, rank, page.unsqueeze(1).expand(batch, k, EXTRA_FEATURES)]
+        if self.relative_title:
+            k_ = self.k
+            title, peeked, intro = obs[:, :k_], obs[:, 3 * k_ : 4 * k_] > 0, obs[:, 4 * k_ : 5 * k_]
+            # Slot 0 holds the best title (candidates come in title order); empty slots get 0
+            title_gap = (title - title[:, :1]) / self.scale[0] * exists
+            value = th.where(peeked, intro, title)
+            best = value.masked_fill(~exists, -th.inf).amax(dim=1, keepdim=True)
+            value_gap = th.where(exists, (value - best) / self.scale[0], th.zeros_like(value))
+            parts += [title_gap.unsqueeze(-1), value_gap.unsqueeze(-1)]
+        return th.cat(parts, dim=-1), exists
 
     def forward_actor(self, obs: th.Tensor) -> th.Tensor:
         x, exists = self.candidates(obs)
@@ -84,19 +108,22 @@ class CandidateNetwork(nn.Module):
 
 
 class CandidatePolicy(MaskableActorCriticPolicy):
-    """policy_kwargs: feature_loc and feature_scale from peek_env.feature_scaling (no scaling if left out)."""
+    """policy_kwargs: feature_loc and feature_scale from peek_env.feature_scaling (no scaling if left out) and
+    relative_title (see the module docstring)."""
 
     def __init__(self, *args, feature_loc: np.ndarray | None = None, feature_scale: np.ndarray | None = None,
-                 **kwargs):
+                 relative_title: bool = False, **kwargs):
         self.feature_loc, self.feature_scale = feature_loc, feature_scale
+        self.relative_title = relative_title
         super().__init__(*args, **kwargs)
 
     def _get_constructor_parameters(self) -> dict:
         return {**super()._get_constructor_parameters(), "feature_loc": self.feature_loc,
-                "feature_scale": self.feature_scale}
+                "feature_scale": self.feature_scale, "relative_title": self.relative_title}
 
     def _build_mlp_extractor(self) -> None:
-        self.mlp_extractor = CandidateNetwork(int(self.action_space.n) // 2, self.feature_loc, self.feature_scale)
+        self.mlp_extractor = CandidateNetwork(int(self.action_space.n) // 2, self.feature_loc, self.feature_scale,
+                                              relative_title=self.relative_title)
 
     def _build(self, lr_schedule) -> None:
         super()._build(lr_schedule)

@@ -33,6 +33,12 @@ on it.
 the first round's validation pairs. Every training also keeps the cloned policy it started from as
 ppo_c{c}_seed{seed}_bc.zip, so that what PPO added to it can be measured.
 
+--privileged is a diagnostic only (the positive control of docs/asama5-kapi.md, section 9): the observation gets
+the BFS label "peeking at every candidate helps on this page". If PPO learns to peek where the label is set and
+not elsewhere, the training setup can learn selective peeking and the bottleneck is the observation's signal; if
+not, the setup itself is the problem. After training it reports the cost of the fixed rule that peeks exactly on
+labelled pages and how often the chosen model and its cloned policy peek on pages with and without the label.
+
 Demonstrations and evaluation games run in a pool of worker processes (Workers), in chunks of games. Results do
 not depend on the number of workers: evaluation games are independent and the policies deterministic, and each
 demonstration chunk has its own seed.
@@ -97,6 +103,59 @@ def threshold_expert(tau: float, k: int = N_CANDIDATES) -> Policy:
     return act
 
 
+def page_expert(tau: float, k: int = N_CANDIDATES) -> Policy:
+    """The threshold rule in PeekEnv's "page" mode: where at least two candidates are within τ of the best title
+    score, peek at every candidate (action k) and click the best intro score; elsewhere click the first one.
+    τ = 0 is the never-peek agent and τ = ∞ the always-peek agent, with the same games as in "single" mode."""
+
+    def act(obs: np.ndarray, mask: np.ndarray) -> int:
+        title = obs[:k].astype(np.float64)
+        exists, peeked, intro = obs[2 * k : 3 * k] > 0, obs[3 * k : 4 * k] > 0, obs[4 * k : 5 * k]
+        if np.count_nonzero(exists & (title[0] - title < tau)) < 2:
+            return 0
+        if not peeked.any():
+            return k
+        return int(np.argmax(np.where(exists, intro, -np.inf)))
+
+    return act
+
+
+def expert_for(tau: float, page_mode: bool, k: int = N_CANDIDATES) -> Policy:
+    return page_expert(tau, k) if page_mode else threshold_expert(tau, k)
+
+
+def labelled_expert(k: int = N_CANDIDATES, page_mode: bool = False) -> Policy:
+    """The positive control's fixed rule, for PeekEnv(privileged=True) only: where the privileged label says that
+    peeking helps, peek at every candidate and click the best intro score (the always-peek step); elsewhere click
+    the first candidate without peeking."""
+    always, never = expert_for(np.inf, page_mode, k), expert_for(0.0, page_mode, k)
+
+    def act(obs: np.ndarray, mask: np.ndarray) -> int:
+        return always(obs, mask) if obs[5 * k + 3] > 0 else never(obs, mask)
+
+    return act
+
+
+def label_use(env: PeekEnv, policy: Policy, pairs) -> dict[str, float]:
+    """Positive control: the share of decision pages on which the policy peeks at least once, separately for pages
+    with and without the privileged label (env must be privileged)."""
+    counts = {True: [0, 0], False: [0, 0]}  # label -> [pages, pages with a peek]
+    for start, target in zip(pairs.starts.tolist(), pairs.targets.tolist(), strict=True):
+        obs, info = env.reset(options={"start": start, "target": target})
+        done, page = info["done"], None
+        while not done:
+            if env.page_peeks == 0:  # first decision on a new page
+                page = counts[bool(obs[5 * env.k + 3] > 0)]
+                page[0] += 1
+            action = policy(obs, env.action_masks())
+            if action >= env.k and env.page_peeks == 0:
+                page[1] += 1
+            obs, _, done, _, _ = env.step(action)
+    return {"pages_label": counts[True][0], "pages_no_label": counts[False][0],
+            "peek_share_label": counts[True][1] / max(counts[True][0], 1),
+            "peek_share_no_label": counts[False][1] / max(counts[False][0], 1)}
+
+
 # --- Environments ---------------------------------------------------------------------------------------------
 def pool_sampler(starts: np.ndarray, targets: np.ndarray) -> Callable[[np.random.Generator], tuple[int, int]]:
     """Draws training pairs uniformly from a fixed pool (short pairs are found once, by rejection sampling)."""
@@ -118,18 +177,21 @@ def page_potential(information) -> Callable[[int, int], float]:
 
 
 def _training_env(c: float, starts: np.ndarray, targets: np.ndarray, seed: int, shaping: bool,
-                  reward_scale: float) -> gym.Env:
+                  reward_scale: float, privileged: bool = False, peek_mode: str = "single") -> gym.Env:
     """One training environment; built inside each worker process, which loads the data itself."""
     import training
 
     graph, _articles, information, _meta, _splits = training.load_trained("trwiki")
     env = PeekEnv(graph, information, c, pool_sampler(starts, targets), max_clicks=MAX_CLICKS,
-                  potential=page_potential(information) if shaping else None, seed=seed)
+                  potential=page_potential(information) if shaping else None, seed=seed, privileged=privileged,
+                  peek_mode=peek_mode)
     return gym.wrappers.TransformReward(env, lambda r: r / reward_scale)
 
 
-def training_vec_env(c: float, pool: Pairs, seed: int, n_envs: int, shaping: bool, reward_scale: float):
-    fns = [functools.partial(_training_env, c, pool.starts, pool.targets, seed * 1000 + i, shaping, reward_scale)
+def training_vec_env(c: float, pool: Pairs, seed: int, n_envs: int, shaping: bool, reward_scale: float,
+                     privileged: bool = False, peek_mode: str = "single"):
+    fns = [functools.partial(_training_env, c, pool.starts, pool.targets, seed * 1000 + i, shaping, reward_scale,
+                             privileged, peek_mode)
            for i in range(n_envs)]
     return SubprocVecEnv(fns, start_method="spawn") if n_envs > 1 else DummyVecEnv(fns)
 
@@ -245,10 +307,12 @@ _worker: dict = {}
 
 
 def _init_worker(world, starts: np.ndarray, targets: np.ndarray, shaping: bool,
-                 classifier_path: str | None = None) -> None:
+                 classifier_path: str | None = None, privileged: bool = False, peek_mode: str = "single") -> None:
     """Loads the data once per worker: world is "trwiki" (the Phase 4 models) or a (graph, information) pair.
 
     classifier_path: the learnability classifier, needed only for the classifier-gated agent ("gate" specs).
+    privileged: every game is played in PeekEnv(privileged=True) (the positive control).
+    peek_mode: PeekEnv's peek actions ("single" or "page"); experts follow it, other game.py agents need "single".
     """
     th.set_num_threads(1)
     if world == "trwiki":
@@ -263,19 +327,41 @@ def _init_worker(world, starts: np.ndarray, targets: np.ndarray, shaping: bool,
 
         classifier = lgb.Booster(model_file=classifier_path)
     _worker.update(graph=graph, information=information, sample=pool_sampler(starts, targets), shaping=shaping,
-                   models={}, classifier=classifier)
+                   models={}, classifier=classifier, privileged=privileged, peek_mode=peek_mode)
 
 
-def _worker_env(c: float, seed=0, shaping: bool = False) -> PeekEnv:
+def _worker_env(c: float, seed=0, shaping: bool = False, peek_mode: str | None = None) -> PeekEnv:
     information = _worker["information"]
     return PeekEnv(_worker["graph"], information, c, _worker["sample"], max_clicks=MAX_CLICKS,
-                   potential=page_potential(information) if shaping else None, seed=seed)
+                   potential=page_potential(information) if shaping else None, seed=seed,
+                   privileged=_worker["privileged"], peek_mode=peek_mode or _worker["peek_mode"])
+
+
+def _worker_model(path: str) -> MaskablePPO:
+    if path not in _worker["models"]:
+        _worker["models"] = {path: MaskablePPO.load(path, device="cpu")}  # keep only the latest checkpoint
+    return _worker["models"][path]
+
+
+def model_peek_mode(model: MaskablePPO, k: int = N_CANDIDATES) -> str:
+    """The PeekEnv peek mode a trained model acts in, read from its action count (k + 1 in "page" mode)."""
+    return "page" if int(model.action_space.n) == k + 1 else "single"
+
+
+def _spec_env(spec: tuple, c: float) -> PeekEnv:
+    """The environment a spec is played in: a model in the mode it was trained in, the rest in the workers' mode.
+    So the round-3 page-level models and the per-candidate references are measured side by side on the same
+    pairs; the game and its penalized cost are the same in both modes."""
+    mode = model_peek_mode(_worker_model(spec[1])) if spec[0] == "model" else None
+    return _worker_env(c, peek_mode=mode)
 
 
 def _worker_policy(spec: tuple, env: PeekEnv) -> Policy:
     kind = spec[0]
     if kind == "expert":
-        return threshold_expert(spec[1])
+        return expert_for(spec[1], env.page_mode)
+    if kind == "labelled":
+        return labelled_expert(env.k, env.page_mode)
     if kind == "oracle":
         from agents import OracleAgent
 
@@ -286,28 +372,25 @@ def _worker_policy(spec: tuple, env: PeekEnv) -> Policy:
         log_degree = np.log1p(_worker["graph"].out_degree()).astype(np.float32)
         return agent_policy(env, GatedPeekAgent(_worker["classifier"], _worker["information"], log_degree,
                                                 spec[1], spec[2]))
-    arg = spec[1]
-    if arg not in _worker["models"]:
-        _worker["models"] = {arg: MaskablePPO.load(arg, device="cpu")}  # keep only the latest checkpoint
-    return model_policy(_worker["models"][arg])
+    return model_policy(_worker_model(spec[1]))
 
 
 def _play_task(task: tuple) -> tuple[np.ndarray, np.ndarray]:
     spec, c, starts, targets = task
-    env = _worker_env(c)
+    env = _spec_env(spec, c)
     return play(env, _worker_policy(spec, env), SimpleNamespace(starts=starts, targets=targets))
 
 
 def _measure_task(task: tuple) -> GameMetrics:
     spec, c, starts, targets = task
-    env = _worker_env(c)
+    env = _spec_env(spec, c)
     return play_measured(env, _worker_policy(spec, env), starts, targets)
 
 
 def _demo_task(task: tuple) -> dict[str, np.ndarray]:
     tau, c, seed, n_games, reward_scale, gamma = task
-    return demonstrations(_worker_env(c, seed, _worker["shaping"]), threshold_expert(tau), n_games, reward_scale,
-                          gamma)
+    env = _worker_env(c, seed, _worker["shaping"])
+    return demonstrations(env, expert_for(tau, env.page_mode), n_games, reward_scale, gamma)
 
 
 class Workers:
@@ -382,6 +465,27 @@ class CheckpointEvaluation(BaseCallback):
         return True
 
 
+def positive_control_report(workers: Workers, c: float, pairs: Pairs, final: Path, graph, information,
+                            sample, peek_mode: str = "single") -> dict:
+    """Positive control: the labelled fixed rule's cost on pairs, and how often the chosen model and the cloned
+    policy it started from peek on pages with and without the privileged label."""
+    clicks, peeks = workers.play(("labelled",), c, pairs)
+    out = {"labelled_rule_cost": float((clicks + c * peeks).mean()), "labelled_rule_peeks": float(peeks.mean())}
+    print(f"    etiketli sabit kural: maliyet {out['labelled_rule_cost']:.2f} (tıklama {clicks.mean():.2f}, "
+          f"göz atma {peeks.mean():.1f})", flush=True)
+    env = PeekEnv(graph, information, c, sample, max_clicks=MAX_CLICKS, privileged=True, peek_mode=peek_mode)
+    clone = final.with_name(f"{final.stem}_bc.zip")
+    for name, path in (("seçilen model", final), ("taklit modeli", clone)):
+        if not path.exists():
+            continue
+        use = label_use(env, model_policy(MaskablePPO.load(path, device="cpu")), pairs)
+        out[name] = use
+        print(f"    {name}: etiketli sayfalarda göz atma %{100 * use['peek_share_label']:.1f} "
+              f"({use['pages_label']} sayfa), etiketsiz sayfalarda %{100 * use['peek_share_no_label']:.1f} "
+              f"({use['pages_no_label']} sayfa)", flush=True)
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     import training
 
@@ -397,7 +501,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--train-pool", type=int, default=20000, help="eğitim çifti havuzu (eğitim hedefleri)")
     parser.add_argument("--validation-pairs", type=int, default=2000)
     parser.add_argument("--max-distance", type=int, default=3)
-    parser.add_argument("--bc-games", type=int, default=3000, help="taklit için uzman oyunu sayısı")
+    parser.add_argument("--bc-games", type=int, default=3000, help="taklit için uzman oyunu sayısı (0: taklit yok)")
     parser.add_argument("--bc-epochs", type=int, default=10)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--clip-range", type=float, default=0.1)
@@ -419,6 +523,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--pair-set", choices=["phase5", "round2"], default="phase5",
                         help="ara kayıtların seçildiği çiftler: ilk turun doğrulama çiftleri ya da ikinci turun "
                              "seçim kümesi")
+    parser.add_argument("--privileged", action="store_true",
+                        help="yalnızca tanı (pozitif kontrol): gözleme BFS'ten gelen 'göz atmak yarar' etiketi "
+                             "eklenir; bu ajan oynanabilir değildir")
+    parser.add_argument("--peek-actions", choices=["single", "page"], default="single",
+                        help="single: her adaya ayrı göz atma eylemi; page: sayfada tek 'hepsine göz at' eylemi")
     args = parser.parse_args(argv)
     th.set_num_threads(args.threads)
     th.manual_seed(args.seed)
@@ -450,10 +559,15 @@ def main(argv: list[str] | None = None) -> None:
           f"{args.n_envs} ortam · lr {args.learning_rate:g} · kırpma {args.clip_range:g} · "
           f"hedef KL {args.target_kl:g} · "
           f"entropi {args.ent_coef:g} · şekillendirme {'açık' if args.shaping else 'kapalı'} · "
-          f"{args.threads} iş parçacığı · {args.workers} oyun süreci", flush=True)
+          f"{args.threads} iş parçacığı · {args.workers} oyun süreci · göz atma eylemi {args.peek_actions}",
+          flush=True)
+    if args.privileged:
+        print("POZİTİF KONTROL: gözlemde ayrıcalıklı etiket var; bu ajan oynanabilir değildir ve kapıda kullanılmaz",
+              flush=True)
 
     executor = ProcessPoolExecutor(args.workers, initializer=_init_worker,
-                                   initargs=("trwiki", pool.starts, pool.targets, args.shaping))
+                                   initargs=("trwiki", pool.starts, pool.targets, args.shaping, None, args.privileged,
+                                             args.peek_actions))
     workers = Workers(executor)
     summary = []
     for c in costs:
@@ -468,21 +582,28 @@ def main(argv: list[str] | None = None) -> None:
         started = time.perf_counter()
         print(f"\nc = {c:g} · taklit edilen eşik kuralı τ = {tau:g} ({args.tau_source})", flush=True)
         sample = pool_sampler(pool.starts, pool.targets)
-        scaling_env = PeekEnv(graph, information, c, sample, max_clicks=MAX_CLICKS, seed=args.seed + 7)
+        scaling_env = PeekEnv(graph, information, c, sample, max_clicks=MAX_CLICKS, seed=args.seed + 7,
+                              privileged=args.privileged, peek_mode=args.peek_actions)
         loc, scale = feature_scaling(scaling_env, seed=args.seed)
 
-        vec_env = training_vec_env(c, pool, args.seed, args.n_envs, args.shaping, REWARD_SCALE)
+        vec_env = training_vec_env(c, pool, args.seed, args.n_envs, args.shaping, REWARD_SCALE, args.privileged,
+                                   args.peek_actions)
         model = MaskablePPO(
             CandidatePolicy, vec_env, learning_rate=args.learning_rate, n_steps=2048 // args.n_envs,
             batch_size=256, n_epochs=5, gamma=args.gamma, clip_range=args.clip_range, ent_coef=args.ent_coef,
             target_kl=args.target_kl or None, seed=args.seed, verbose=0, device="cpu",
             tensorboard_log=str(args.tensorboard) if args.tensorboard else None,
-            policy_kwargs={"feature_loc": loc, "feature_scale": scale, "relative_title": True},
+            policy_kwargs={"feature_loc": loc, "feature_scale": scale, "relative_title": True,
+                           "page_peek": args.peek_actions == "page"},
         )
-        data = workers.demonstrations(tau, c, args.seed, args.bc_games, gamma=args.gamma)
-        agreement = behaviour_cloning(model, data, epochs=args.bc_epochs, seed=args.seed)
-        print(f"  taklit: {args.bc_games} uzman oyunu, {len(data['actions'])} adım, uzmanla aynı eylem "
-              f"%{100 * agreement:.1f} ({time.perf_counter() - started:.0f} sn)", flush=True)
+        agreement = None
+        if args.bc_games > 0:
+            data = workers.demonstrations(tau, c, args.seed, args.bc_games, gamma=args.gamma)
+            agreement = behaviour_cloning(model, data, epochs=args.bc_epochs, seed=args.seed)
+            print(f"  taklit: {args.bc_games} uzman oyunu, {len(data['actions'])} adım, uzmanla aynı eylem "
+                  f"%{100 * agreement:.1f} ({time.perf_counter() - started:.0f} sn)", flush=True)
+        else:  # PPO from the randomly initialised policy; "step 0" below is that policy
+            print("  taklit yok: PPO rastgele başlatılmış politikadan başlıyor", flush=True)
 
         path = save_dir / f"ppo_c{c:g}_seed{args.seed}"
         best = {"cost": np.inf, "steps": -1}
@@ -490,9 +611,10 @@ def main(argv: list[str] | None = None) -> None:
                                         log=lambda m: print(m, flush=True))
         callback.init_callback(model)
         expert_clicks, expert_peeks = workers.play(("expert", tau), c, validation)
-        print(f"    uzman (eşik kuralı τ={tau:g}): doğrulama maliyeti {(expert_clicks + c * expert_peeks).mean():.2f} "
+        rule = "sayfa düzeyinde eşik kuralı" if args.peek_actions == "page" else "eşik kuralı"
+        print(f"    uzman ({rule} τ={tau:g}): doğrulama maliyeti {(expert_clicks + c * expert_peeks).mean():.2f} "
               f"(tıklama {expert_clicks.mean():.2f}, göz atma {expert_peeks.mean():.1f})", flush=True)
-        callback.evaluate(0)  # the cloned policy
+        callback.evaluate(0)  # the cloned policy (the initial one with --bc-games 0)
         if args.timesteps > 0:
             model.learn(total_timesteps=args.timesteps, callback=callback, reset_num_timesteps=True,
                         tb_log_name=f"c{c:g}_seed{args.seed}")
@@ -501,9 +623,15 @@ def main(argv: list[str] | None = None) -> None:
         print(f"  eğitim ve doğrulama {time.perf_counter() - started:.0f} sn; seçilen: {best['steps']} adım "
               f"({final.name})", flush=True)
 
+        control = {}
+        if args.privileged:
+            control = positive_control_report(workers, c, validation, final, graph, information, sample,
+                                              args.peek_actions)
         expert_cost = float((expert_clicks + c * expert_peeks).mean())
         record = {"c": c, "seed": args.seed, "tau": tau, "tau_source": args.tau_source, "gamma": args.gamma,
-                  "pair_set": args.pair_set, "chosen_steps": best["steps"],
+                  "pair_set": args.pair_set, "privileged": args.privileged, "peek_actions": args.peek_actions,
+                  "positive_control": control,
+                  "chosen_steps": best["steps"],
                   "validation_cost": best["cost"], "expert_validation_cost": expert_cost,
                   "bc_agreement": agreement, "seconds": round(time.perf_counter() - started),
                   "settings": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}}

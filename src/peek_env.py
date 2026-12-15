@@ -40,7 +40,20 @@ Potential = Callable[[int, int], float]
 class PeekEnv(gym.Env):
     def __init__(self, graph: Graph, information: Information, c: float, sample_pair: PairSampler,
                  max_clicks: int = 100, n_candidates: int = N_CANDIDATES, potential: Potential | None = None,
-                 seed: int = 0):
+                 seed: int = 0, privileged: bool = False, peek_mode: str = "single"):
+        """privileged: a diagnostic only (docs/asama5-kapi.md, section 9, positive control). The observation gets
+        one more page feature, 1 where peeking at every candidate would lead to a click strictly closer to the
+        target than the title ranking's first candidate (the learnability test's "helps" label, from BFS
+        distances), else 0. An agent with it is not playable and is never compared at the gate.
+
+        peek_mode "page": instead of one peek action per candidate there is a single action k, "peek at every
+        candidate on this page" (cost c per candidate), allowed once per page and only with at least two
+        candidates. A page then takes at most two decisions (peek or not, then the click), so a game is a few
+        dozen steps instead of over a hundred, and the decision whose value is to be learned is a single action.
+        The game's rules and its penalized cost are those of game.py; only the agent's choices are coarser."""
+        if peek_mode not in ("single", "page"):
+            raise ValueError(f"Bilinmeyen göz atma kipi: {peek_mode}")
+        self.page_mode = peek_mode == "page"
         self.graph = graph
         self.info = information
         self.c = c
@@ -48,11 +61,13 @@ class PeekEnv(gym.Env):
         self.max_clicks = max_clicks
         self.k = n_candidates
         self.potential = potential
+        self.privileged = privileged
+        self.n_extra = EXTRA_FEATURES + int(privileged)
         self.rng = np.random.default_rng(seed)
         self.log_degree = np.log1p(np.diff(graph.indptr)).astype(np.float32)
-        self.observation_space = gym.spaces.Box(-np.inf, np.inf, (FEATURES_PER_CANDIDATE * self.k + EXTRA_FEATURES,),
+        self.observation_space = gym.spaces.Box(-np.inf, np.inf, (FEATURES_PER_CANDIDATE * self.k + self.n_extra,),
                                                 dtype=np.float32)
-        self.action_space = gym.spaces.Discrete(2 * self.k)
+        self.action_space = gym.spaces.Discrete(self.k + 1 if self.page_mode else 2 * self.k)
         self.done = True
 
     # --- Game -----------------------------------------------------------------------------------------------
@@ -78,6 +93,9 @@ class PeekEnv(gym.Env):
         self.current = self.start
         self.visited = np.zeros(self.graph.n_nodes, dtype=bool)
         self.visited[self.start] = True
+        if self.privileged:
+            distances = self.graph.distances_to(self.target).astype(np.float64)
+            self.distance = np.where(distances < 0, np.inf, distances)
         self.clicks = 0
         self.peeks = 0
         self.reached = False
@@ -105,7 +123,16 @@ class PeekEnv(gym.Env):
         self.title = title[order].astype(np.float32)
         self.revealed = np.full(len(self.candidates), np.nan, dtype=np.float32)
         self.page_peeks = 0
+        if self.privileged:
+            self.helps = float(self.peek_helps())
         return False, 0.0
+
+    def peek_helps(self) -> bool:
+        """Whether the always-peek click (best intro score, first one on ties) is strictly closer to the target
+        than the first candidate in title order. Needs privileged (BFS distances)."""
+        intro = self.info.intro_scores(self.candidates, self.target, self.current, self.clicks)
+        choice = int(np.argmax(intro))
+        return bool(self.distance[self.candidates[choice]] < self.distance[self.candidates[0]])
 
     def _phi(self, page: int) -> float:
         return float(self.potential(page, self.target)) if self.potential else 0.0
@@ -113,6 +140,12 @@ class PeekEnv(gym.Env):
     def step(self, action: int):
         if self.done or not self.action_masks()[action]:
             raise ValueError(f"Geçersiz eylem: {action}")
+        if action >= self.k and self.page_mode:  # peek at every candidate
+            n = len(self.candidates)
+            self.revealed[:] = self.info.intro_scores(self.candidates, self.target, self.current, self.clicks)
+            self.peeks += n
+            self.page_peeks += n
+            return self._observation(), -self.c * n, False, False, {}
         if action >= self.k:  # peek
             i = action - self.k
             self.revealed[i] = self.info.intro_scores(self.candidates[i : i + 1], self.target, self.current,
@@ -129,12 +162,15 @@ class PeekEnv(gym.Env):
         return self._observation(), -1.0 + extra + shaping, self.done, False, {}
 
     def action_masks(self) -> np.ndarray:
-        mask = np.zeros(2 * self.k, dtype=bool)
+        mask = np.zeros(self.action_space.n, dtype=bool)
         if self.done:
             return mask
         n = len(self.candidates)
         mask[:n] = True
-        mask[self.k : self.k + n] = np.isnan(self.revealed)
+        if self.page_mode:
+            mask[self.k] = self.page_peeks == 0 and n >= 2
+        else:
+            mask[self.k : self.k + n] = np.isnan(self.revealed)
         return mask
 
     # --- Observation ----------------------------------------------------------------------------------------
@@ -153,6 +189,8 @@ class PeekEnv(gym.Env):
         obs[5 * k] = self.info.intro_scores(page, self.target, self.current, self.clicks)[0]
         obs[5 * k + 1] = self.clicks / self.max_clicks
         obs[5 * k + 2] = self.page_peeks / k
+        if self.privileged:
+            obs[5 * k + 3] = self.helps
         return obs
 
     def penalized_cost(self) -> float:
@@ -181,7 +219,7 @@ def feature_scaling(env: PeekEnv, games: int = 50, seed: int = 0) -> tuple[np.nd
             intro.append(obs[4 * k : 5 * k][peeked])
             page.append(obs[5 * k : 5 * k + 1])
             obs, _, done, _, _ = env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
-    loc = np.zeros(FEATURES_PER_CANDIDATE + EXTRA_FEATURES, dtype=np.float32)
+    loc = np.zeros(FEATURES_PER_CANDIDATE + env.n_extra, dtype=np.float32)
     scale = np.ones_like(loc)
     for index, values in ((0, title), (1, degree), (4, intro), (FEATURES_PER_CANDIDATE, page)):
         values = np.concatenate(values)

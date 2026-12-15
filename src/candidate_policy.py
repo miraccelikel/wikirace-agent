@@ -45,20 +45,28 @@ class CandidateNetwork(nn.Module):
     """Takes the place of Stable-Baselines3's MlpExtractor: the actor's output is already the 2k action logits."""
 
     def __init__(self, n_candidates: int, loc: np.ndarray | None = None, scale: np.ndarray | None = None,
-                 hidden: int = HIDDEN, relative_title: bool = False):
+                 hidden: int = HIDDEN, relative_title: bool = False, n_extra: int = EXTRA_FEATURES,
+                 page_peek: bool = False):
+        """n_extra: page features after the candidates' (one more with PeekEnv's diagnostic privileged label).
+        page_peek: PeekEnv's "page" mode, k click logits and one "peek at every candidate" logit from the pooled
+        embedding instead of a peek logit per candidate."""
         super().__init__()
+        self.page_peek = page_peek
         self.k = n_candidates
         self.relative_title = relative_title
-        n_features = FEATURES_PER_CANDIDATE + EXTRA_FEATURES
+        self.n_extra = n_extra
+        n_features = FEATURES_PER_CANDIDATE + n_extra
         self.register_buffer("loc", th.zeros(n_features) if loc is None else th.as_tensor(loc, dtype=th.float32))
         self.register_buffer("scale", th.ones(n_features) if scale is None else th.as_tensor(scale, dtype=th.float32))
         # own features, title rank, page features (and the gaps to the best title and the best value)
-        inputs = FEATURES_PER_CANDIDATE + 1 + EXTRA_FEATURES + 2 * int(relative_title)
+        inputs = FEATURES_PER_CANDIDATE + 1 + n_extra + 2 * int(relative_title)
         self.embed = nn.Sequential(nn.Linear(inputs, hidden), nn.Tanh(), nn.Linear(hidden, hidden), nn.Tanh())
         self.head = nn.Sequential(nn.Linear(2 * hidden, hidden), nn.Tanh(), nn.Linear(hidden, 2))
-        n_obs = FEATURES_PER_CANDIDATE * n_candidates + EXTRA_FEATURES
+        n_obs = FEATURES_PER_CANDIDATE * n_candidates + n_extra
         self.critic = nn.Sequential(nn.Linear(n_obs, hidden), nn.Tanh(), nn.Linear(hidden, hidden), nn.Tanh())
-        self.latent_dim_pi = 2 * n_candidates
+        if page_peek:
+            self.page_head = nn.Sequential(nn.Linear(hidden, hidden), nn.Tanh(), nn.Linear(hidden, 1))
+        self.latent_dim_pi = n_candidates + 1 if page_peek else 2 * n_candidates
         self.latent_dim_vf = hidden
         self.register_buffer("rank", th.linspace(0.0, 1.0, n_candidates))
 
@@ -79,7 +87,7 @@ class CandidateNetwork(nn.Module):
         batch, k = obs.shape[0], self.k
         exists = own[:, :, 2] > 0
         rank = self.rank.expand(batch, k).unsqueeze(-1)
-        parts = [own, rank, page.unsqueeze(1).expand(batch, k, EXTRA_FEATURES)]
+        parts = [own, rank, page.unsqueeze(1).expand(batch, k, self.n_extra)]
         if self.relative_title:
             k_ = self.k
             title, peeked, intro = obs[:, :k_], obs[:, 3 * k_ : 4 * k_] > 0, obs[:, 4 * k_ : 5 * k_]
@@ -97,6 +105,8 @@ class CandidateNetwork(nn.Module):
         # tanh outputs lie in [-1, 1], so -1 for an empty slot never wins the maximum over existing ones
         pooled = h.masked_fill(~exists.unsqueeze(-1), -1.0).amax(dim=1, keepdim=True)
         logits = self.head(th.cat([h, pooled.expand_as(h)], dim=-1))
+        if self.page_peek:  # clicks 0..k-1, then "peek at every candidate"
+            return th.cat([logits[..., 0], self.page_head(pooled.squeeze(1))], dim=1)
         return th.cat([logits[..., 0], logits[..., 1]], dim=1)  # clicks 0..k-1, then peeks k..2k-1
 
     def forward_critic(self, obs: th.Tensor) -> th.Tensor:
@@ -108,29 +118,37 @@ class CandidateNetwork(nn.Module):
 
 
 class CandidatePolicy(MaskableActorCriticPolicy):
-    """policy_kwargs: feature_loc and feature_scale from peek_env.feature_scaling (no scaling if left out) and
-    relative_title (see the module docstring)."""
+    """policy_kwargs: feature_loc and feature_scale from peek_env.feature_scaling (no scaling if left out),
+    relative_title (see the module docstring) and page_peek (PeekEnv's "page" mode)."""
 
     def __init__(self, *args, feature_loc: np.ndarray | None = None, feature_scale: np.ndarray | None = None,
-                 relative_title: bool = False, **kwargs):
+                 relative_title: bool = False, page_peek: bool = False, **kwargs):
         self.feature_loc, self.feature_scale = feature_loc, feature_scale
-        self.relative_title = relative_title
+        self.relative_title, self.page_peek = relative_title, page_peek
         super().__init__(*args, **kwargs)
 
     def _get_constructor_parameters(self) -> dict:
         return {**super()._get_constructor_parameters(), "feature_loc": self.feature_loc,
-                "feature_scale": self.feature_scale, "relative_title": self.relative_title}
+                "feature_scale": self.feature_scale, "relative_title": self.relative_title,
+                "page_peek": self.page_peek}
 
     def _build_mlp_extractor(self) -> None:
-        self.mlp_extractor = CandidateNetwork(int(self.action_space.n) // 2, self.feature_loc, self.feature_scale,
-                                              relative_title=self.relative_title)
+        n = int(self.action_space.n)
+        k = n - 1 if self.page_peek else n // 2
+        n_extra = int(self.observation_space.shape[0]) - FEATURES_PER_CANDIDATE * k
+        self.mlp_extractor = CandidateNetwork(k, self.feature_loc, self.feature_scale,
+                                              relative_title=self.relative_title, n_extra=n_extra,
+                                              page_peek=self.page_peek)
 
     def _build(self, lr_schedule) -> None:
         super()._build(lr_schedule)
         self.action_net = nn.Identity()  # the network already gives one logit per action
         if self.ortho_init:
             # Small output weights as for SB3's action_net: every allowed action starts almost equally likely
-            last = self.mlp_extractor.head[-1]
-            nn.init.orthogonal_(last.weight, gain=0.01)
-            nn.init.zeros_(last.bias)
+            lasts = [self.mlp_extractor.head[-1]]
+            if self.page_peek:
+                lasts.append(self.mlp_extractor.page_head[-1])
+            for last in lasts:
+                nn.init.orthogonal_(last.weight, gain=0.01)
+                nn.init.zeros_(last.bias)
         self.optimizer = self.optimizer_class(self.parameters(), lr=lr_schedule(1), **self.optimizer_kwargs)

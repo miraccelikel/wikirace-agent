@@ -11,7 +11,7 @@ içerir.
 | [asama2-kapi.md](asama2-kapi.md) | Wikispeedia prototipi: graf, TF-IDF, oyun, değerlendirme aracı, ilk göz atma değeri sinyali, West–Leskovec karşılaştırması |
 | [asama3-kapi.md](asama3-kapi.md) | Türkçe veri hattı: görüntülenme verisi, 29.178 maddelik alt graf, giriş metinleri, gömmeler, Türkçe grafta açgözlü ajanlar; ek deneme: Bilge-embedding-1B ve aday seçimi analizi |
 | [asama4-kapi.md](asama4-kapi.md) | Mesafe modelleri, sabit kurallı ajanlar ve göz atma değeri karar noktası |
-| [asama5-kapi.md](asama5-kapi.md) | Türkçe grafta RL ajanı: taklit + PPO, kapılı ajan, 5.000 yeni çiftte nihai test (kapı sağlanmadı) |
+| [asama5-kapi.md](asama5-kapi.md) | Türkçe grafta RL ajanı: taklit + PPO, kapılı ajan, ilk nihai test (kapı sağlanmadı), 3. tur: sayfa düzeyinde göz atma, taklitsiz PPO, 20.000 çiftte nihai test (kapı sağlandı) |
 | [ogrenme-basamaklari.md](ogrenme-basamaklari.md) | RL öğrenme basamakları: CartPole, küçük grafta Q-learning, West–Leskovec SARSA, Wikispeedia'da maskeli PPO |
 | [RL öncesi dört deney](rl-oncesi-deneyler.md) | Eşleştirilmiş SARSA karşılaştırması, Türkçe gömmeler, göz atmanın öğrenilebilirliği ve canlı maliyet ölçümü |
 | [Wikispeedia’da bağlantı sıralaması](wikispeedia-siralama.md) | LambdaRank, MiniLM ve E5 karşılaştırması ile SARSA’nın uzun rotalarının incelenmesi |
@@ -25,7 +25,7 @@ içerir.
 | 2. Wikispeedia prototipi | Tamamlandı | — |
 | 3. Türkçe veri hattı | Tamamlandı, elle kontrol bekliyor | 20 örnek maddenin linklerinin canlı sayfayla elle onayı |
 | 4. Mesafe modelleri ve sabit kurallı ajanlar | Tamamlandı, karar verildi | — |
-| 5. RL ajanı | Nihai test yapıldı, **kapı sağlanmadı** (asama5-kapi.md) | İkinci RL turu ya da olumsuz sonuçla 6. aşamaya geçiş kararı |
+| 5. RL ajanı | 3. turun nihai testinde **kapı sağlandı** (asama5-kapi.md, 9. bölüm); ilk turun testinde sağlanmamıştı | Yön kararı: navigasyonun iyileştirilmesi (Bilge) ya da 6. aşama |
 | 6. Uygulama (Oyna, İzle, Canlı) | Başlamadı | — |
 | 7. Değerlendirme (AS1–AS5) | Başlamadı | Bilge özellikli ikinci mesafe modeli takımı: eşik kuralı ve RL'nin kazancı iki ortamda yan yana (asama3-kapi.md, 4.1) |
 
@@ -35,7 +35,7 @@ gerekirse c taraması tek değere 0,2 yerine 0,01 ile iner.
 
 ## Testler
 
-Projede 165 test var. CI iş akışı (`.github/workflows/ci.yml`) bunları ruff denetimiyle birlikte
+Projede 174 test var. CI iş akışı (`.github/workflows/ci.yml`) bunları ruff denetimiyle birlikte
 GitHub'a her gönderimde çalıştırır. Testlerin çoğu küçük, elle kurulmuş ya
 da rastgele üretilmiş graflar ve gerçek döküm biçimini taklit eden sahte dosyalarla çalışır; veri
 gerektirmez. Gerçek Wikispeedia verisini kullanan 13 test `data` işaretlidir ve veri indirilmemişse
@@ -59,16 +59,16 @@ atlanır. BFS'i bütün kaynaklarda doğrulayan test ve komut satırından eğit
 | `test_navigation_measurements.py` | RL öncesi deneyler | 6 | Hayır | Mesafe öncelikli arama, canlı ölçümde bayt sayımı, sıralama grupları, tekrar ziyaret süzgeci |
 | `test_learnability.py` | 5 | 5 | Hayır | AUC hesabı, eksik adayların doldurulması, etiket tutarlılığı, durumların kaydedilip okunması, önyükleme |
 | `test_peek_gate.py` | 5 | 3 | Hayır | Kapılı ajanın kapalıyken hiç göz atmayan, açıkken hep göz atan ajan gibi oynaması; “top3” kipi; eşleştirilmiş fark |
-| `test_rl_agent.py` | 5 | 12 | Hayır (`rl` paketleri yoksa atlanır) | Eşik uzmanı, gösterimler, taklit, göreli başlık girdisi, paralel oyun ve ölçümün tek süreçle aynı olması, çift önbelleği, γ = 1 iken getirinin eksi cezalı maliyet olması, taklit modelinin saklanması |
+| `test_rl_agent.py` | 5 | 21 | Hayır (`rl` paketleri yoksa atlanır) | Eşik uzmanı, gösterimler, taklit, göreli başlık girdisi, paralel oyun ve ölçümün tek süreçle aynı olması, çift önbelleği, γ = 1 iken getirinin eksi cezalı maliyet olması, taklit modelinin saklanması, pozitif kontrol etiketi, sayfa düzeyinde göz atma, üçüncü turun değerlendirme kuralları |
 | `test_peek_metrics.py` | 5 | 10 | Hayır (4'ü `rl` paketleri yoksa atlanır) | Ajanların ortamda `game.py` ile aynı oyunları oynaması, karar metrikleri, eşleştirilmiş fark dökümü, nihai test çiftleri, eşik dosyası denetimi, tohum ortalamalı kapı kararı, ikinci turun kümelerinin kesişmezliği |
 
 Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 23, 4. aşama 17 test (5'i kâhin ajan ölçümü için), RL öğrenme basamakları ve ortam 21 test, RL öncesi deneyler 6 test, 5. aşama 31 test (1'i kısa yol çiftleri). Her testin ne doğruladığı ilgili
 aşama belgesinin (öğrenme basamakları için ogrenme-basamaklari.md) "Testler" bölümündedir.
 
 ```bash
-pytest                    # hepsi (165)
-pytest -m "not slow"      # yavaş testler hariç (163)
-pytest -m "not data"      # veri gerektirmeyenler (152); CI'de rl paketleri kurulmadığı için 115
+pytest                    # hepsi (174)
+pytest -m "not slow"      # yavaş testler hariç (172)
+pytest -m "not data"      # veri gerektirmeyenler (161); CI'de rl paketleri kurulmadığı için 115
 ruff check src tests
 ```
 

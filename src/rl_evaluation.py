@@ -38,12 +38,18 @@ neither the first round's validation nor its test pairs are reused:
   the gate reference, its teacher (the threshold rule it imitated), its cloned policies and the first round's RL.
   The confirmation and test sets are played by later stages, once each.
 
+Third round (section 9, "Üçüncü tur", written before its training): page-level peeking, no cloning (rl3/). Stage
+round3 plays the same pair sets with --set selection | confirmation | test (see round3_evaluation); the
+confirmation rule (point estimates of RL - reference and RL - teacher below zero for at least one c) decides
+whether the test set is played, and the test decides the gate.
+
 Usage:
     python -m rl_evaluation --stage thresholds
     python -m rl_evaluation --stage validation [--model 0.02:pilot=path/to/model.zip]
     python -m rl_evaluation --stage final
     python -m rl_evaluation --stage pairs2
     python -m rl_evaluation --stage selection2 --costs 0.02,0.03
+    python -m rl_evaluation --stage round3 --set selection --costs 0.02,0.03
 """
 import argparse
 import json
@@ -88,8 +94,9 @@ def final_pairs(graph, splits: dict[str, np.ndarray], n_pairs: int, seed: int, m
 
 
 # --- Second round (docs/asama5-kapi.md, section 9) ------------------------------------------------------------
-ROUND2 = {"selection": 2000, "confirmation": 2000, "test": 5000}
+ROUND2 = {"selection": 2000, "confirmation": 8000, "test": 20000}  # enlarged before use: section 9
 ROUND2_DIR = "rl2"
+ROUND3_DIR = "rl3"  # third round: page-level peeking, no cloning (section 9)
 
 
 def validation_halves(splits: dict[str, np.ndarray], seed: int) -> tuple[np.ndarray, np.ndarray]:
@@ -320,17 +327,133 @@ def round2_selection(graph, splits: dict[str, np.ndarray], args, costs: list[flo
     print(f"Kaydedildi: {path}")
 
 
+def confirmation_passed(comparisons: dict[str, dict]) -> bool:
+    """The confirmation rule of 15 Dec 2026 for one c: the seed average's point estimates against both the gate
+    reference and the teacher are below zero (significance is required only on the test set)."""
+    return comparisons["reference"]["difference"] < 0 and comparisons["teacher"]["difference"] < 0
+
+
+def gate_passed(comparison: dict) -> bool:
+    """The gate for one c: the paired 95% interval of the seed average minus the reference lies below zero."""
+    return comparison["difference"] + comparison["half_width"] < 0
+
+
+def round3_evaluation(graph, splits: dict[str, np.ndarray], args, costs: list[float], model_dir: Path,
+                      round2_dir: Path, round3_dir: Path, which: str) -> dict:
+    """Stage round3 on one set (section 9, third round): selection (as often as needed), confirmation and test
+    (once each; the test only after a passed confirmation). The same agents on every set: the gate reference,
+    never-peek, the teacher τ, always-peek, the gated agent, the second round's RL, the third round's RL (page-level
+    models, played in their own mode) and, on the selection set, the oracle. The models are those listed by the
+    selection stage, so confirmation and test play exactly what was chosen before them."""
+    import datasets
+
+    selection_path = round3_dir / "selection_round3.json"
+    out_path = round3_dir / {"selection": "selection_round3.json", "confirmation": "confirmation_round3.json",
+                             "test": "test_round3.json"}[which]
+    if which != "selection":
+        if not selection_path.exists():
+            raise SystemExit("Önce seçim kümesi: python -m rl_evaluation --stage round3 --set selection")
+        if out_path.exists() and not args.again:
+            raise SystemExit(f"{out_path} zaten var; bu küme bir kez oynanır (yeniden: --again, raporda belirtilir).")
+    if which == "test":
+        confirmation_path = round3_dir / "confirmation_round3.json"
+        if not confirmation_path.exists():
+            raise SystemExit("Önce teyit kümesi: python -m rl_evaluation --stage round3 --set confirmation")
+        if not json.loads(confirmation_path.read_text(encoding="utf-8"))["passed"]:
+            raise SystemExit("Teyit kuralı sağlanmadı; plana göre test kümesi oynanmaz.")
+
+    pairs = round2_sets(graph, splits, args.pair_seed, args.max_distance, model_dir / "pairs")[which]
+    first = json.loads((model_dir / "selection.json").read_text(encoding="utf-8"))
+    gate_choice = {k: tuple(v) for k, v in first["gate"].items()}
+    teacher_taus = load_thresholds(model_dir, args.pair_seed, args.validation_pairs, args.max_distance)
+    if which == "selection":
+        chosen = {f"{c:g}": {"round2": saved_models(round2_dir, c, "RL γ=1 (2. tur) tohum"),
+                             "round3": saved_models(round3_dir, c, "RL sayfa düzeyi (3. tur) tohum")}
+                  for c in costs}
+    else:
+        chosen = json.loads(selection_path.read_text(encoding="utf-8"))["models"]
+        costs = [c for c in costs if f"{c:g}" in chosen]
+    names = {"selection": "SEÇİM", "confirmation": "TEYİT", "test": "TEST"}
+    title = f"ÜÇÜNCÜ TUR · {names[which]} · {len(pairs)} çift"
+    print(f"trwiki · {title} · en kısa yol ≤ {args.max_distance} · {args.workers} süreç", flush=True)
+    started = time.perf_counter()
+    states_dir = datasets.model_dir("trwiki") / STATES
+    executor = ProcessPoolExecutor(args.workers, initializer=_init_worker,
+                                   initargs=("trwiki", pairs.starts, pairs.targets, False,
+                                             str(states_dir / "gate_classifier.txt")))
+    play = player(Workers(executor), pairs, started)
+    results, decisions = {}, {}
+    for c in costs:
+        key = f"{c:g}"
+        _reference_name, reference_tau = REFERENCE[c]
+        teacher_tau = teacher_taus[key]
+        reference = play(("expert", reference_tau))
+        rows = [(f"referans: {expert_label(reference_tau)}", reference)]
+        for tau, note in ((0.0, ""), (teacher_tau, " (öğretmen)"), (np.inf, "")):
+            if tau != reference_tau and not any(r[0].startswith(expert_label(tau)) for r in rows):
+                rows.append((expert_label(tau) + note, play(("expert", tau))))
+        gated = play(gate_choice[key])
+        rows.append((spec_label(gate_choice[key]), gated))
+        groups = {name: [(m["label"], play(("model", m["path"]))) for m in models]
+                  for name, models in chosen[key].items()}
+        rows += groups["round2"] + groups["round3"]
+        if which == "selection":
+            rows.append(("kâhin (alt sınır, oynanabilir değil)", play(("oracle",))))
+        results[key] = report(c, rows, reference)
+        rl = [m for _label, m in groups["round3"]]
+        if rl:
+            comparisons = {"reference": (f"referans: {expert_label(reference_tau)}", [reference]),
+                           "teacher": (f"öğretmen: {expert_label(teacher_tau)}", [play(("expert", teacher_tau))]),
+                           "gated": ("sınıflandırıcılı ajan", [gated]),
+                           "round2": ("2. tur RL (tohum ort.)", [m for _label, m in groups["round2"]])}
+            decisions[key] = {name: paired_average(c, rl, others) | {"versus": label, "seeds": len(rl)}
+                              for name, (label, others) in comparisons.items() if others}
+    executor.shutdown()
+
+    print(f"\n3. tur RL (tohum ortalaması) − karşılaştırılan · {title}")
+    print(f"{'c':>6s} {'tohum':>6s} {'RL':>8s} {'karşılaştırılan':30s} {'maliyet':>8s} {'fark (± %95 GA)':>18s}")
+    for key, comparison in decisions.items():
+        for d in comparison.values():
+            interval = f"{d['difference']:+.2f} ±{d['half_width']:.2f}"
+            print(f"{float(key):6g} {d['seeds']:6d} {d['a']:8.2f} {d['versus']:30s} {d['b']:8.2f} {interval:>18s}")
+    record = {"set": which, "pairs": len(pairs), "results": results, "comparisons": decisions,
+              "gate": {k: list(v) for k, v in gate_choice.items()}, "teacher_taus": teacher_taus}
+    if which == "selection":
+        record["models"] = chosen
+    elif which == "confirmation":
+        record["passed_by_c"] = {key: confirmation_passed(d) for key, d in decisions.items()}
+        record["passed"] = any(record["passed_by_c"].values())
+        print("Teyit kuralı (en az bir c'de RL − referans ve RL − öğretmen nokta tahminleri negatif): "
+              + ("SAĞLANDI" if record["passed"] else "SAĞLANMADI")
+              + " · " + ", ".join(f"c={k}: {'evet' if v else 'hayır'}" for k, v in record["passed_by_c"].items()))
+    else:
+        record["gate_by_c"] = {key: gate_passed(d["reference"]) for key, d in decisions.items()}
+        record["gate_passed"] = any(record["gate_by_c"].values())
+        print("KAPI (en az bir c'de RL − referans farkının %95 güven aralığı tamamen sıfırın altında): "
+              + ("SAĞLANDI" if record["gate_passed"] else "SAĞLANMADI")
+              + " · " + ", ".join(f"c={k}: {'evet' if v else 'hayır'}" for k, v in record["gate_by_c"].items()))
+    out_path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"Kaydedildi: {out_path}")
+    return record
+
+
 def main(argv: list[str] | None = None) -> None:
     import datasets
     import training
 
     parser = argparse.ArgumentParser(description="5. aşama değerlendirmesi: bütün ajanlar aynı çiftlerde, "
                                                  "navigasyon ve göz atma ölçütleri ayrı ayrı")
-    parser.add_argument("--stage", choices=["thresholds", "validation", "final", "pairs2", "selection2"],
+    parser.add_argument("--stage", choices=["thresholds", "validation", "final", "pairs2", "selection2", "round3"],
                         required=True,
                         help="thresholds: τ ızgarası doğrulamada (eğitimden önce); validation: doğrulama çiftleri "
                              "(tekrarlanabilir); final: yeni test çiftleri (bir kez); pairs2: ikinci turun "
-                             "kümeleri; selection2: ikinci turun seçim kümesi (tekrarlanabilir)")
+                             "kümeleri; selection2: ikinci turun seçim kümesi (tekrarlanabilir); round3: üçüncü "
+                             "tur, --set ile")
+    parser.add_argument("--set", choices=["selection", "confirmation", "test"], default="selection",
+                        help="round3 için küme: selection (tekrarlanabilir), confirmation ve test (birer kez; test "
+                             "yalnızca teyit kuralı sağlanırsa)")
+    parser.add_argument("--round3-models", type=Path,
+                        help="üçüncü turun modellerinin klasörü (varsayılan: modeller klasöründe rl3/)")
     parser.add_argument("--costs", default=",".join(f"{c:g}" for c in COSTS))
     parser.add_argument("--pair-seed", type=int, default=0)
     parser.add_argument("--validation-pairs", type=int, default=2000)
@@ -357,6 +480,11 @@ def main(argv: list[str] | None = None) -> None:
     if args.stage == "selection2":
         round2_dir = args.round2_models or datasets.model_dir("trwiki") / ROUND2_DIR
         round2_selection(graph, splits, args, costs, model_dir, round2_dir)
+        return
+    if args.stage == "round3":
+        round2_dir = args.round2_models or datasets.model_dir("trwiki") / ROUND2_DIR
+        round3_dir = args.round3_models or datasets.model_dir("trwiki") / ROUND3_DIR
+        round3_evaluation(graph, splits, args, costs, model_dir, round2_dir, round3_dir, args.set)
         return
     selection_path, final_path = model_dir / "selection.json", model_dir / "final.json"
     started = time.perf_counter()

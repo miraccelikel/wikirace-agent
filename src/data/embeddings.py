@@ -62,10 +62,11 @@ def device() -> str:
 
 
 def compute(texts: list[str], model: EmbeddingModel, device: str = "cpu") -> np.ndarray:
-    from sentence_transformers import SentenceTransformer  # only needed while computing embeddings
-
     if model.trust_remote_code and not Path(model.source).is_dir():
         sys.exit(f"Model klasörü yok: {model.source} (önce: python -m data.download_bilge)")
+    # Imported after the check so that a missing model folder is reported without the embeddings extra
+    from sentence_transformers import SentenceTransformer  # only needed while computing embeddings
+
     model_kwargs = {"dtype": model.gpu_dtype} if device == "cuda" and model.gpu_dtype else {}
     encoder = SentenceTransformer(model.source, device=device, trust_remote_code=model.trust_remote_code,
                                   model_kwargs=model_kwargs)

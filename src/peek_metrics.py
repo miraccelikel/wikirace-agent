@@ -18,11 +18,14 @@ clicks in games both agents won, and the games where at least one lost (the part
 """
 from collections.abc import Callable
 from dataclasses import dataclass, fields
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from game import GameState
-from peek_env import PeekEnv
+
+if TYPE_CHECKING:  # type hints only: peek_env needs gymnasium (the rl extra)
+    from peek_env import PeekEnv
 
 Policy = Callable[[np.ndarray, np.ndarray], int]
 
@@ -56,7 +59,7 @@ class GameMetrics:
         return self.penalized_clicks() + c * self.peeks
 
 
-def play_measured(env: PeekEnv, policy: Policy, starts: np.ndarray, targets: np.ndarray) -> GameMetrics:
+def play_measured(env: "PeekEnv", policy: Policy, starts: np.ndarray, targets: np.ndarray) -> GameMetrics:
     """Plays every pair with policy(observation, mask) -> action and records the metrics above."""
     rows = []
     for start, target in zip(np.asarray(starts).tolist(), np.asarray(targets).tolist(), strict=True):
@@ -85,7 +88,7 @@ def play_measured(env: PeekEnv, policy: Policy, starts: np.ndarray, targets: np.
     return GameMetrics(columns[0].astype(bool), *columns[1:], max_clicks=env.max_clicks)
 
 
-def agent_policy(env: PeekEnv, agent) -> Policy:
+def agent_policy(env: "PeekEnv", agent) -> Policy:
     """A game.py agent (agent.act(state, peek) -> candidate index) as a step-by-step PeekEnv policy.
 
     On each new page the agent is asked once, with a peek function that reads the intro score the environment

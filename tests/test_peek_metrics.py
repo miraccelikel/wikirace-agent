@@ -7,7 +7,6 @@ from conftest import random_graph
 from game import play as play_game
 from information import TfidfInformation
 from pairs import random_pairs
-from peek_env import PeekEnv
 from peek_metrics import GameMetrics, agent_policy, paired_breakdown, play_measured, summary
 from tfidf import TfidfModel
 
@@ -22,6 +21,9 @@ def world():
 
 
 def make_env(graph, info, pairs):
+    pytest.importorskip("gymnasium")  # the rl extra is not installed in CI
+    from peek_env import PeekEnv
+
     return PeekEnv(graph, info, 0.02, lambda rng: (int(pairs.starts[0]), int(pairs.targets[0])), max_clicks=100)
 
 

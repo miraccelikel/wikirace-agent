@@ -58,3 +58,14 @@ def test_r2_and_r3_order_the_outcomes_of_one_task_alike_and_rescoring():
     assert nr.kendall_tau([1, 2, 3], [1, 2, 3]) == 1.0 and nr.kendall_tau([1, 2, 3], [3, 2, 1]) == -1.0
     g = nr.gamma_table()
     assert g["optimal"]["r2_gamma1.0"] == pytest.approx(1.0) and g["optimal"]["r2_gamma0.999"] < 1.0
+
+
+def test_terminal_return_counts_policy_steps_only():
+    from nav_reward import terminal_return
+
+    # m = 0 keeps the reward, m = 1 is not discounted, m = 3 is discounted twice
+    out = terminal_return(np.array([0.5, 0.5, 0.5, 0.0]), np.array([0, 1, 3, 5]), 0.9)
+    assert out == pytest.approx([0.5, 0.5, 0.405, 0.0])
+    # regression: a game of 6 forward choices of which 2 were disagreements is discounted once, not five times
+    assert terminal_return(1.0, 2, 0.999) == pytest.approx(0.999)
+    assert terminal_return(1.0, 2, 1.0) == 1.0

@@ -282,6 +282,11 @@ def main(argv: list[str] | None = None) -> None:
         "r2_gamma0999": eq(factor * nr.r2(a0_rec.reached, a0_rec.d, a0_rec.clicks)),
         "note": "terminal reward discounted by 0.999^(decisions - 1); every click of a0 except the automatic one is "
                 "a decision"}
+    # Correction (2026-12-16): 'decisions' counts every forward choice, agreements included. Policy steps are the
+    # disagreements only; the corrected value is kept in a separate field (see nav_rl_prep_report, B1).
+    steps = np.bincount(a0_col["game"].astype(int), weights=a0_col["agree"] == 0, minlength=len(a0_rec))
+    report["reward_audit"]["gamma_0999_on_a0"]["r2_gamma0999_policy_steps"] = eq(
+        nr.terminal_return(nr.r2(a0_rec.reached, a0_rec.d, a0_rec.clicks), steps, 0.999))
     write_json(target, json.loads(json.dumps(report, default=float)))
     print(f"Saved: {target}")
 

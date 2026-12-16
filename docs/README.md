@@ -20,6 +20,7 @@ içerir.
 | [navigasyon-tani.md](navigasyon-tani.md) | Navigasyon tanısı (protokol v2, ikinci paket): mevcut ajanların seçim kümesinde nerede tık kaybettiği, karşıolgusal dallanma, G1/G2a/G2b, aday havuzu kâhinleri; üçüncü paket için üç karar önerisi |
 | [navigasyon-karar.md](navigasyon-karar.md) | Sıralayıcı değerlendirmesi ve RL kararı (üçüncü paket): dokuz adayın seçim kümesinde karşılaştırılması, N4 referansı (C_lambdarank), 2×2 deney, son yaklaşma analizleri, kâğıt üzerinde RL tasarımı ve KOŞULLU HAZIR kararı |
 | [navigasyon-rl-oncesi.md](navigasyon-rl-oncesi.md) | RL öncesi üç çalışma (deney notu): aynı ilk 10 içinde Bilge yeniden sıralaması (a0/a1), eğitim hedeflerinde dondurulan tek eşik kuralı ve rastgele geçiş kontrolü, ödül fonksiyonunun matematiksel denetimi; KOŞULLU HAZIR |
+| [navigasyon-rl-son-hazirlik.md](navigasyon-rl-son-hazirlik.md) | RL öncesi son hazırlık: ilk tık sinyalinin kayıtlarla denetimi, yeni özellikler, yalnız ilk tıkta eşik kontrolü, adım adım G1 ortamı ve Gymnasium bağdaştırıcısı, γ düzeltmesi, eğitim taslağı; teknik HAZIR, bilimsel KOŞULLU HAZIR |
 
 ## Aşamaların durumu
 

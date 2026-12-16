@@ -13,6 +13,19 @@
 >
 > Bu tarihten sonraki değişiklikler 11. bölümde gerekçesiyle kaydedilir.
 
+> **Ek v2.1 (16 Aralık 2026; istem 07).** v2'nin kararları aynen geçerlidir. Bu ek yalnız şunları ekler:
+>
+> - N4 için PPO pilotunun ayarları ve ara kayıt kümesi. Ön kayıt `nav/ppo_pilot_v1/preregistration.md`; SHA-256
+>   özeti `preregistration.json`'da ve 11. bölümde.
+> - **İkincil aile.** Birincil nihai karar sağlanırsa üç pozitif etki birlikte sınanır:
+>   - uzak etki ve H, v2'deki tanımlarıyla;
+>   - PPO-Full − dondurulmuş tam eşik kuralı, dört katman eşit ağırlıklı SPL farkı.
+>
+>   Test tek yanlıdır, aile düzeyinde α = 0,025, hedef kümeli bootstrap p değerleriyle Holm. Ayrıntı ön kaydın 6.
+>   bölümünde. v2'deki iki hipoteze ait güç sayıları bu üçlü aileye taşınmaz.
+> - **Betimsel karşılaştırmalar:** ilk tık eşiği, PPO-First, rastgele geçiş, hep a1.
+> - Teyit ve nihai test bu ekle açılmaz; her biri ayrı onay ister.
+
 Hazırlık paketinin raporu (5. aşama kayıt denetimi, altyapı, testler, pilot ve güç analizi) belgenin sonunda,
 Ek A'dadır.
 
@@ -424,6 +437,8 @@ oynandı. Bu değerler gerçek gücü garanti etmez.
 | 16 Aralık 2026 | v2 onayı | Seçenek 1, 3.000 hedefli yeni test, −0,02 sınırı; sekiz model korunur; referans seçim hatası düzeltilir |
 | 16 Aralık 2026 | — | `sets_v2` test kümesi bir kez çekildi; `nav/active_sets.json` yazıldı |
 | 16 Aralık 2026 | — | `nav_rankers.py`: N4 referans seçimi protokole uyduruldu (bkz. aşağıda); sekiz modelin denetimi (`rankers_v1/audit_v2.json`) |
+| 16 Aralık 2026 | — | RL öncesi çalışmalar (`7510f3b`) ve son hazırlık (`d10cf1d`): a0/a1 eylemleri, dondurulmuş eşik kuralı, adım adım G1 ortamı |
+| 16 Aralık 2026 | v2.1 eki | PPO pilotu için ön kayıt (`nav/ppo_pilot_v1/preregistration.md`), ara kayıt kümesi kuralı (doğrulama A yarısı, seçim, pilot ve erken durdurma hedefleri hariç, `[0, 61]`), üç etkili ikincil aile ve Holm; v2 kararları ve eski güç tabloları değişmedi |
 
 **Referans seçim hatasının düzeltilmesi.** `nav_rankers evaluate`'in ilk sürümü en iyi modeli `names[1:]` arasından,
 oyun SPL'lerinin düz ortalamasıyla seçiyordu. Bu, mevcut 4. aşama modelini aday listesinden çıkarıyordu ve katmanları

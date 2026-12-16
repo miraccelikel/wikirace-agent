@@ -663,6 +663,31 @@ Komut: `python -m rl_evaluation --stage round3 --set test --costs 0.02,0.03` (20
 çift tohumu 0, bir kez oynandı, 15 Aralık 21:56 – 16 Aralık 00:27). Modeller seçim aşamasında dondurulanlarla
 aynıdır. Sonuç `rl3/test_round3.json` dosyasında.
 
+**Örneklem notu (16 Aralık 2026'da kayıtlardan denetlendi).**
+
+- **Kayıtlar ve benzersiz çiftler:** `rl/pairs/round2_test_s0_20000_d3.npz` 20.000 kayıt içeriyor; bunlar
+  19.998 benzersiz yönlü başlangıç–hedef çiftine karşılık geliyor. İki çift ikişer kez çekilmiş; fazladan kayıt
+  sayısı 2.
+- **Hedefler ve mesafeler:** 3.826 farklı hedef var, hepsi test hedefi. En kısa yol dağılımı: d = 1'de 62,
+  d = 2'de 3.032, d = 3'te 16.906 kayıt.
+- **Tekrarın nedeni:** `fresh_pairs` önceki kümeleri dışlıyor ama aynı çekilişte seçilen çiftleri dışlamıyor.
+  Seçim kümesinde (2.000 kayıt) ve teyit kümesinde (8.000 kayıt) de birer çift iki kez var.
+- **Hesaplama:** Bütün sonuçlar ve kapı, özgün 20.000 kayıt üzerinden hesaplandı; tekrar eden çiftler iki kez
+  sayıldı. Kayıtlar değiştirilmedi, kapı yeniden hesaplanmadı.
+- **Eski testlerle kesişim:** Eski 2.000 çiftlik kapı testiyle ve ilk turun 5.000 çiftlik nihai testiyle ortak
+  yönlü çift yok. Hedefler ise büyük ölçüde ortak:
+  - eski kapı testinin 1.515 hedefinden 1.470'i;
+  - ilk nihai testin 2.635 hedefinden 2.524'ü;
+  - iki eski testin birleşimindeki 3.024 farklı hedeften 2.892'si.
+
+  Nihai testin 3.826 hedefinden 934'ü daha önce hiçbir testte kullanılmamıştı.
+- **Hedef ayrıklığı:** Test hedefleri eğitim havuzunun, seçim kümesinin, teyit kümesinin ve ilk turun doğrulama
+  çiftlerinin hedefleriyle hiç kesişmiyor.
+- **Hedeflerin tekrar kullanılması eğitim sızıntısı değil:** Bu hedefler hiçbir modelin eğitiminde
+  kullanılmadı. Ancak ilk turun nihai test sonucu 2. ve 3. turun tasarımını etkiledi. Bu nedenle nihai test,
+  geliştirme sürecine tamamen kapalı bir hedef kümesinde yapılmış sayılmaz; tamamen yeni olan 934 hedef bu
+  durumun dışında kalıyor.
+
 **Kapı sağlandı:** iki c'de de tohum ortalamasındaki RL − referans farkının %95 güven aralığı tamamen sıfırın
 altında.
 

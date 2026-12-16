@@ -369,3 +369,20 @@ def test_pilot_halves_match_the_rl_evaluation_halves():
     splits = {"validation": np.arange(100, 140)}
     for mine, theirs in zip(validation_halves(splits, 0), rl_halves(splits, 0), strict=True):
         np.testing.assert_array_equal(mine, theirs)
+
+
+def test_g1_greedy_plays_the_games_of_game_py():
+    from agents import TitleGreedyAgent
+    from game import play as play_game
+    from information import TfidfInformation
+    from pairs import random_pairs
+    from tfidf import TfidfModel
+
+    graph = random_graph(200, 900, seed=11)
+    intros = [" ".join([f"w{u}"] + [f"w{v}" for v in graph.neighbors(u)]) for u in range(graph.n_nodes)]
+    model, intro_vectors = TfidfModel.fit_transform(intros)
+    info = TfidfInformation(model.transform([f"w{u}" for u in range(graph.n_nodes)]), intro_vectors)
+    for start, target, _d in random_pairs(graph, 40, np.random.default_rng(2)):
+        old = play_game(graph, info, TitleGreedyAgent(), start, target, 30, np.random.default_rng(0))
+        new = play(graph, info, first_candidate, start, target, "g1", max_clicks=30)
+        assert (new.path, new.reached, new.clicks) == (old.path, old.reached, old.clicks)

@@ -16,6 +16,7 @@ içerir.
 | [RL öncesi dört deney](rl-oncesi-deneyler.md) | Eşleştirilmiş SARSA karşılaştırması, Türkçe gömmeler, göz atmanın öğrenilebilirliği ve canlı maliyet ölçümü |
 | [Wikispeedia’da bağlantı sıralaması](wikispeedia-siralama.md) | LambdaRank, MiniLM ve E5 karşılaştırması ile SARSA’nın uzun rotalarının incelenmesi |
 | [Wikispeedia’da tekrarsız arama](wikispeedia-tekrarsiz-arama.md) | Aynı görevlerde orijinal SARSA, tekrarsız SARSA ve LambdaRank + MiniLM karşılaştırması |
+| [navigasyon-protokolu.md](navigasyon-protokolu.md) | **TASLAK:** Türkçe grafta yerel navigasyon araştırmasının protokolü; ekinde 5. aşama kayıt denetimi, navigasyon altyapısı ve güç analizi pilotu |
 
 ## Aşamaların durumu
 
@@ -61,14 +62,15 @@ atlanır. BFS'i bütün kaynaklarda doğrulayan test ve komut satırından eğit
 | `test_peek_gate.py` | 5 | 3 | Hayır | Kapılı ajanın kapalıyken hiç göz atmayan, açıkken hep göz atan ajan gibi oynaması; “top3” kipi; eşleştirilmiş fark |
 | `test_rl_agent.py` | 5 | 21 | Hayır (`rl` paketleri yoksa atlanır) | Eşik uzmanı, gösterimler, taklit, göreli başlık girdisi, paralel oyun ve ölçümün tek süreçle aynı olması, çift önbelleği, γ = 1 iken getirinin eksi cezalı maliyet olması, taklit modelinin saklanması, pozitif kontrol etiketi, sayfa düzeyinde göz atma, üçüncü turun değerlendirme kuralları |
 | `test_peek_metrics.py` | 5 | 10 | Hayır (4'ü `rl` paketleri yoksa atlanır) | Ajanların ortamda `game.py` ile aynı oyunları oynaması, karar metrikleri, eşleştirilmiş fark dökümü, nihai test çiftleri, eşik dosyası denetimi, tohum ortalamalı kapı kararı, ikinci turun kümelerinin kesişmezliği |
+| `test_navigation_protocol.py` | Navigasyon protokolü (taslak) | 25 | Hayır (2'si `rl` paketleri yoksa atlanır) | G1/G2a/G2b kuralları (zorunlu ve isteğe bağlı geri dönüş, peş peşe geri dönüş, otomatik hedef tıklaması, son tıkta başarı, kayıp nedenleri), G1 açgözlüsünün `game.py` oyunlarını birebir oynaması, kâhinler, SPL ve paydalar, ortak kazanılan tıklamalar, kayıtların saklanması, hedef bootstrap'ı, ilk adayla ve mevcut sayfayla karşılaştırmanın ayrı sayılması, katmanlı çift üreticisinde tekrarsızlık ve yetersiz havuzda hata, parmak izi kesişim denetimi, güç simülasyonu |
 
-Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 23, 4. aşama 17 test (5'i kâhin ajan ölçümü için), RL öğrenme basamakları ve ortam 21 test, RL öncesi deneyler 6 test, 5. aşama 31 test (1'i kısa yol çiftleri). Her testin ne doğruladığı ilgili
+Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 23, 4. aşama 17 test (5'i kâhin ajan ölçümü için), RL öğrenme basamakları ve ortam 21 test, RL öncesi deneyler 6 test, 5. aşama 31 test (1'i kısa yol çiftleri), navigasyon protokolü 25 test. Her testin ne doğruladığı ilgili
 aşama belgesinin (öğrenme basamakları için ogrenme-basamaklari.md) "Testler" bölümündedir.
 
 ```bash
-pytest                    # hepsi (174)
-pytest -m "not slow"      # yavaş testler hariç (172)
-pytest -m "not data"      # veri gerektirmeyenler (161); CI'de rl paketleri kurulmadığı için 115
+pytest                    # hepsi (199)
+pytest -m "not slow"      # yavaş testler hariç (197)
+pytest -m "not data"      # veri gerektirmeyenler (186); CI'de rl paketleri kurulmadığı için 138 (yerel hesap)
 ruff check src tests
 ```
 

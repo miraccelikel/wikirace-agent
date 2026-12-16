@@ -595,11 +595,11 @@ olduğu doğrulandı.
 - Seçimde ilk tık kontrolü 3.200.
 - Ayrıca 120 oyun eski motorla, yol karşılaştırması için.
 
-> **Düzeltme (17 Aralık 2026).** İlk sürüm burada "6 koşu, 6.400 oyun" yazıyordu; toplam yanlış toplanmıştı.
+> **Düzeltme (16 Aralık 2026).** İlk sürüm burada "6 koşu, 6.400 oyun" yazıyordu; toplam yanlış toplanmıştı.
 > Doğrusu 4 × 800 + 2 × 800 + 3.200 = 8.000 oyun ve 120 eski motor yol kontrolü. Bu yalnız bir muhasebe
 > düzeltmesidir; hiçbir analizin örneklem büyüklüğü değişmez.
 
-> **Denetim düzeltmeleri (17 Aralık 2026, istem 07).** Kayıtlar yeniden oynatılmadan denetlendi
+> **Denetim düzeltmeleri (16 Aralık 2026, istem 07).** Kayıtlar yeniden oynatılmadan denetlendi
 > (`nav/ppo_pilot_v1/audit_rl_prep_v1.json`; 6.400 kayıtlı oyun):
 > - Eşleştirmedeki "R2 = SPL" alanı sabit `True` idi. Artık oyun bazında `nav_reward.r2` ve `nav_metrics.spl`
 >   ile hesaplanıyor: sonluluk, boyut ve sayısal eşitlik.

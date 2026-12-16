@@ -24,7 +24,7 @@ from nav_env import FEATURES, NavCore, decision_features, fixed_policy
 VERSION = "rl_prep_v1"
 SOURCE = "pre_rl_v1"
 PATH_CHECK = 40  # calibration pairs (lowest indices) whose full paths are compared with the old engine
-# "clicks" appears once (inside FEATURES). Files written before 2026-12-17 (rl_prep_v1) carry it twice, also as the
+# "clicks" appears once (inside FEATURES). Files written before 2026-12-16 (rl_prep_v1) carry it twice, also as the
 # second column; read_choices accepts both layouts after checking that the two copies are identical.
 CHOICE_COLUMNS = ("game", "agree", "action", *FEATURES, "d_current", "d_a0", "d_a1", "good_in_pool")
 ACTION_COLUMN = CHOICE_COLUMNS.index("action")

@@ -11,6 +11,8 @@
   never invents an action. A finite task list that runs out raises TasksExhausted, also when no task ever needs a
   decision (no endless reset loop).
 - d0 enters only the terminal reward. It is not in the observation, the action mask or the info dict.
+- Long runs: drain() returns and clears the lists of finished and decision-free games; the counters n_finished and
+  n_decisionless keep counting.
 """
 from collections.abc import Callable, Iterable
 
@@ -40,8 +42,16 @@ class BinaryNavEnv(gym.Env):
         self.action_space = gym.spaces.Discrete(2)
         self.decisionless: list[dict] = []  # games that ended before any policy step
         self.finished: list[dict] = []  # games with at least one policy step
+        self.n_finished = self.n_decisionless = 0
         self._d0 = None
+        self._a1 = [0, 0]  # a1 actions of the current game: at the first click, later
         self._last_obs = np.zeros(len(FEATURES), dtype=np.float32)
+
+    def drain(self) -> tuple[list[dict], list[dict]]:
+        """(finished, decision-free) games recorded since the last call; the lists are emptied."""
+        out = (self.finished, self.decisionless)
+        self.finished, self.decisionless = [], []
+        return out
 
     def _next_task(self) -> tuple[int, int, int]:
         if self.sampler is not None:
@@ -54,7 +64,8 @@ class BinaryNavEnv(gym.Env):
     def _result(self, start: int, target: int) -> dict:
         c = self.core
         return {"start": start, "target": target, "reached": c.reached, "reason": c.reason, "clicks": c.clicks,
-                "policy_steps": c.policy_steps, "forward_choices": c.forward_choices}
+                "policy_steps": c.policy_steps, "forward_choices": c.forward_choices, "a1_first": self._a1[0],
+                "a1_later": self._a1[1]}
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         super().reset(seed=seed)
@@ -62,12 +73,14 @@ class BinaryNavEnv(gym.Env):
         while True:
             start, target, d0 = self._next_task()
             point = self.core.reset(int(start), int(target))
+            self._a1 = [0, 0]
             if point is not None:
                 self._d0 = int(d0)
                 self._last_obs = observation(decision_features(point))
                 return self._last_obs.copy(), {}
             self.decisionless.append({**self._result(int(start), int(target)), "d0": int(d0),
                                       "r2": float(r2(self.core.reached, d0, self.core.clicks))})
+            self.n_decisionless += 1
             skips += 1
             if self.sampler is not None and skips >= self.max_skips:
                 raise RuntimeError(f"{skips} consecutive tasks needed no decision")
@@ -75,6 +88,8 @@ class BinaryNavEnv(gym.Env):
     def step(self, action):
         if self._d0 is None:
             raise RuntimeError("call reset() first")
+        if int(action) == 1:
+            self._a1[0 if self.core.pending.clicks == 0 else 1] += 1
         point = self.core.step(int(action))
         if point is not None:
             self._last_obs = observation(decision_features(point))
@@ -82,6 +97,7 @@ class BinaryNavEnv(gym.Env):
         reward = float(r2(self.core.reached, self._d0, self.core.clicks))
         result = self._result(self.core.start, self.core.target)
         self.finished.append({**result, "d0": self._d0, "r2": reward})
+        self.n_finished += 1
         self._d0 = None
         info = {k: result[k] for k in ("reached", "reason", "clicks", "policy_steps")}
         return self._last_obs.copy(), reward, True, False, info

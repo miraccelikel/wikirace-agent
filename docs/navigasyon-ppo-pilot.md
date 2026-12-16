@@ -302,7 +302,7 @@ Görev sırası ve d₀ her kayıtta denetlendi.
 - `d10cf1d`: istem 06;
 - `81d7cda`: denetim düzeltmeleri;
 - `ada6b4d`: Ek v2.1 ve PPO kodu, eğitimden önce;
-- bu rapor ve `nav_ppo_report.py` ayrı bir commit'te.
+- `9b8c194`: bu rapor, `nav_ppo_report.py` ve testleri.
 
 **Sapmalar.**
 - Eğitim sırasında, önceki bir izleme komutumdan kalan boşta bir `python -` süreci (yaklaşık 23:37–00:04) CPU

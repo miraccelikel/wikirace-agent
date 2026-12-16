@@ -44,7 +44,7 @@ package-dir = {"" = "src"}
 packages = ["data", "learning_steps"]
 py-modules = [
     "agents", "candidate_analysis", "candidate_policy", "cli", "datasets", "distance", "evaluate", "features", "game", "graph", "information", "pairs",
-    "learnability", "paths", "peek_env", "peek_gate", "peek_metrics", "rl_agent", "rl_evaluation", "splits", "tfidf",
+    "learnability", "nav_game", "nav_metrics", "nav_pairs", "nav_pilot", "nav_power", "paths", "peek_env", "peek_gate", "peek_metrics", "rl_agent", "rl_evaluation", "splits", "tfidf",
     "training", "westleskovec",
 ]
 

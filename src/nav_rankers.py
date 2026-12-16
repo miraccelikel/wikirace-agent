@@ -165,6 +165,47 @@ def offline_metrics(examples: TitleExamples, scores: np.ndarray, ks=RECALL_K) ->
     return out
 
 
+# --- N4 reference (protocol v2, section 6) ----------------------------------------------------------------------
+PHASE4 = "phase4_B_regression"  # the existing LightGBM title model (Phase 4), a candidate like the others
+
+
+def candidate_order() -> list[str]:
+    """The protocol's fixed identity order: A, B, C, D; regression before LambdaRank; the existing model last."""
+    return [model_name(r, o) for r in REPRESENTATIONS for o in OBJECTIVES] + [PHASE4]
+
+
+def candidate_info(name: str) -> tuple[int, str]:
+    """(number of features, objective) of a candidate."""
+    if name == PHASE4:
+        return len(title_columns(REPRESENTATIONS["B"])), "regression"
+    rep, objective = name.split("_", 1)
+    return len(title_columns(REPRESENTATIONS[rep])), objective
+
+
+def stratum_equal_spl(records) -> float:
+    """Mean of the four main strata's mean SPL (the protocol's selection score)."""
+    from nav_metrics import MAIN_STRATA, spl, stratum
+
+    values = spl(records.reached, records.d, records.clicks)
+    labels = stratum(records.d)
+    return float(np.mean([values[labels == s].mean() for s in MAIN_STRATA]))
+
+
+def select_reference(scores: dict[str, float]) -> str:
+    """The candidate with the highest score. Only exactly equal raw scores are tied; ties go to fewer features,
+    then regression, then the fixed identity order. Overlapping intervals are not treated as ties."""
+    order = candidate_order()
+    unknown = set(scores) - set(order)
+    if unknown:
+        raise ValueError(f"Unknown candidates: {sorted(unknown)}")
+
+    def key(name: str):
+        n_features, objective = candidate_info(name)
+        return (-scores[name], n_features, objective != "regression", order.index(name))
+
+    return min(scores, key=key)
+
+
 # --- Loading ---------------------------------------------------------------------------------------------------
 def load_texts(texts, articles) -> dict:
     """Text representations; embeddings are memory-mapped so that worker processes share them."""
@@ -199,7 +240,7 @@ def stage_train(args) -> None:
     import training
     from nav_metrics import manifest, write_json
     from nav_pilot import validation_halves
-    from nav_sets import load_pairs
+    from nav_sets import load_development_set, load_pairs
     from pairs import random_pairs
 
     started = time.perf_counter()
@@ -209,7 +250,7 @@ def stage_train(args) -> None:
     texts = load_texts(ALL_TEXTS, articles)
     builder = FeatureBuilder(graph, texts)
     nav = datasets.model_dir("trwiki").parent / "nav"
-    selection = load_pairs(nav / "sets_v1" / "selection.npz")
+    selection = load_development_set("selection")
     pilot = load_pairs(nav / "pilot_v1" / "pairs.npz")
 
     train_pairs = training.split_pairs(graph, splits, training.SIZES, meta["seed"])["train"]
@@ -279,9 +320,9 @@ def _init_worker(names: list[str], version: str) -> None:
 
     graph, articles, info, _meta, _splits = training.load_trained("trwiki")
     texts = load_texts(ALL_TEXTS, articles)
-    rankings = {"phase4_B_regression": info}
+    rankings = {PHASE4: info}
     for name in names:
-        if name == "phase4_B_regression":
+        if name == PHASE4:
             continue
         rep, objective = name.split("_", 1)
         builder = FeatureBuilder(graph, {t: texts[t] for t in REPRESENTATIONS[rep]})
@@ -306,13 +347,13 @@ def stage_evaluate(args) -> None:
 
     import datasets
     from nav_metrics import NavRecords, by_stratum, manifest, spl, summary, target_bootstrap, write_json
-    from nav_sets import load_pairs
+    from nav_sets import load_development_set
 
     started = time.perf_counter()
     out = ranker_dir(args.version)
     nav = datasets.model_dir("trwiki").parent / "nav"
-    pairs = load_pairs(nav / "sets_v1" / "selection.npz")
-    names = ["phase4_B_regression"] + [model_name(r, o) for r in REPRESENTATIONS for o in OBJECTIVES]
+    pairs = load_development_set("selection")
+    names = candidate_order()
     runs = [(name, "greedy", 10) for name in names]
     order = np.argsort(pairs.targets, kind="stable")
     starts, targets = pairs.starts[order].tolist(), pairs.targets[order].tolist()
@@ -335,30 +376,93 @@ def stage_evaluate(args) -> None:
 
     with ProcessPoolExecutor(args.workers, initializer=_init_worker, initargs=(names, args.version)) as pool:
         run_all(pool, runs)
-        means = {n: float(spl(r.reached, r.d, r.clicks).mean()) for n, r in records.items()}
-        best = max(names[1:], key=lambda n: means[n])
-        print(f"Best ranker by selection SPL: {best}", flush=True)
+        scores = {n: stratum_equal_spl(records[n]) for n in names}
+        best = select_reference(scores)
+        print(f"N4 reference (stratum-equal selection SPL): {best}", flush=True)
         run_all(pool, [(best, "oracle", k) for k in args.oracle_k])
 
-    base = records["phase4_B_regression"]
+    base = records[PHASE4]
     base_spl = spl(base.reached, base.d, base.clicks)
     comparisons = {}
     for key, r in records.items():
         diff = spl(r.reached, r.d, r.clicks) - base_spl
         comparisons[key] = target_bootstrap(diff, r.d, r.target, n_boot=2000)
-    result = {"set": "selection", "pairs": len(pairs), "best": best,
+    import datasets as _datasets
+    from nav_metrics import sha256
+
+    ref_file = (_datasets.model_dir("trwiki") / "title.txt") if best == PHASE4 else out / f"{best}.txt"
+    result = {"set": "selection", "pairs": len(pairs), "best": best, "selection_scores": scores,
+              "reference": {"name": best, "features": candidate_info(best)[0], "objective": candidate_info(best)[1],
+                            "file": str(ref_file), "sha256": sha256(ref_file)},
               "summaries": {k: {"all": summary(r), "by_stratum": by_stratum(r)} for k, r in records.items()},
               "versus_phase4_B_regression": comparisons}
     write_json(out / "selection_eval.json", json.loads(json.dumps(result, default=float)))
     files = {"selection_set": nav / "sets_v1" / "selection.npz",
-             **{n: out / f"{n}.txt" for n in names[1:]}}
+             **{n: out / f"{n}.txt" for n in names if n != PHASE4}}
     write_json(out / "evaluate_manifest.json", manifest(files, vars(args), started))
     print(f"Saved: {out} ({time.perf_counter() - started:.0f} s)")
 
 
+def stage_audit(args) -> None:
+    """Checks the finished training without retraining: model hashes against the training manifest, feature names
+    against the representations, and the separation of training, early-stopping and selection targets (the
+    stopping pairs are regenerated from their recorded generator). Writes audit_v2.json; nothing is overwritten."""
+    import json
+
+    import training
+    from nav_metrics import sha256, write_json
+    from nav_pilot import validation_halves
+    from nav_sets import load_development_set, load_pairs
+    from pairs import random_pairs
+
+    out = ranker_dir(args.version)
+    target = out / "audit_v2.json"
+    if target.exists():
+        raise SystemExit(f"{target} already exists")
+    record = json.loads((out / "train_record.json").read_text(encoding="utf-8"))
+    recorded = json.loads((out / "train_manifest.json").read_text(encoding="utf-8"))["files"]
+    models = {}
+    for name in [model_name(r, o) for r in REPRESENTATIONS for o in OBJECTIVES]:
+        path = out / f"{name}.txt"
+        booster = lgb.Booster(model_file=str(path))
+        rep = name.split("_", 1)[0]
+        models[name] = {
+            "sha256_now": sha256(path),
+            "sha256_at_training": recorded.get(name, {}).get("sha256") if isinstance(recorded.get(name), dict)
+            else recorded.get(name),
+            "features_match_representation": booster.feature_name() == title_columns(REPRESENTATIONS[rep]),
+            "record_features_match": record["models"][name]["features"] == title_columns(REPRESENTATIONS[rep]),
+            "trees_in_file": booster.num_trees(), "trees_recorded": record["models"][name]["trees"]}
+        models[name]["hash_matches"] = models[name]["sha256_now"] == models[name]["sha256_at_training"]
+    graph, _articles, _info, meta, splits = training.load_trained("trwiki")
+    selection = load_development_set("selection")
+    pilot = load_pairs(ranker_dir("pilot_v1") / "pairs.npz")
+    train_pairs = training.split_pairs(graph, splits, training.SIZES, meta["seed"])["train"]
+    half_a, half_b = validation_halves(splits, meta["seed"])
+    stop_pool = np.setdiff1d(half_a, np.union1d(selection.targets, pilot.targets))
+    stop_pairs = random_pairs(graph, record["stop_pairs"], np.random.default_rng([meta["seed"], 40]),
+                              target_nodes=stop_pool)
+    sel_t, stop_t, train_t = (set(x.targets.tolist()) for x in (selection, stop_pairs, train_pairs))
+    separation = {
+        "train_pairs_regenerated": len(train_pairs), "train_pairs_recorded": record["train_pairs"],
+        "train_targets_in_train_split": train_t <= set(splits["train"].tolist()),
+        "stop_targets_in_half_a": stop_t <= set(half_a.tolist()),
+        "stop_targets_in_half_b": len(stop_t & set(half_b.tolist())),
+        "stop_and_selection_targets": len(stop_t & sel_t), "stop_and_pilot_targets":
+            len(stop_t & set(pilot.targets.tolist())),
+        "train_and_selection_targets": len(train_t & sel_t),
+        "selection_used_for": "offline Recall@k only (states of epsilon-greedy TF-IDF rollouts on selection pairs)"}
+    write_json(target, {"models": models, "separation": separation,
+                        "note": "sha256_now is computed at audit time; sha256_at_training comes from "
+                                "train_manifest.json, written at the end of the training run"})
+    print(json.dumps({"models": {k: (v["hash_matches"], v["features_match_representation"],
+                                     v["trees_in_file"] == v["trees_recorded"]) for k, v in models.items()},
+                      "separation": separation}, indent=1, default=str))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="N1/N2: representations and ranking objectives (navigation)")
-    parser.add_argument("stage", choices=["train", "evaluate"])
+    parser.add_argument("stage", choices=["train", "evaluate", "audit"])
     parser.add_argument("--stop-pairs", type=int, default=1000, help="early-stopping pairs (validation half A)")
     parser.add_argument("--limit", type=int, default=0, help="use only this many training and stopping pairs "
                                                              "(timing runs)")
@@ -367,7 +471,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--oracle-k", type=lambda s: [int(x) if x != "all" else None for x in s.split(",")],
                         default=[5, 10, 20, 50])
     args = parser.parse_args(argv)
-    stage_train(args) if args.stage == "train" else stage_evaluate(args)
+    {"train": stage_train, "evaluate": stage_evaluate, "audit": stage_audit}[args.stage](args)
 
 
 if __name__ == "__main__":

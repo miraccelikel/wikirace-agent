@@ -462,3 +462,57 @@ def test_target_cells_and_joint_power():
     boot = joint_power(one, np.column_stack([np.full(4, 0.2), np.zeros(4)]), 200, n_sims=40, seed=0,
                        method="bootstrap", n_boot=200)
     assert boot["spl"] > 0.9
+
+
+def test_new_test_set_excludes_pairs_checks_eligibility_and_protects_sets(ladder, tmp_path):
+    from nav_sets import draw_test_v2, eligible_after_exclusion, load_development_set
+
+    test_targets = np.arange(44, 60)
+    full = eligible_after_exclusion(ladder, test_targets, ladder.largest_scc(), set())
+    # Exclude every start of one stratum for one eligible target: it must drop out of the eligible set
+    victim = int(full[0])
+    dist = ladder.distances_to(victim)
+    banned = {(int(u), victim) for u in np.flatnonzero(dist == 2).tolist()}
+    reduced = eligible_after_exclusion(ladder, test_targets, ladder.largest_scc(), banned)
+    assert victim not in reduced.tolist() and len(reduced) == len(full) - 1
+    old = {(int(u), 50) for u in np.flatnonzero(ladder.distances_to(50) == 3)[:3].tolist()}
+    assert old
+    drawn, check = draw_test_v2(ladder, test_targets, old | banned, seed=0, n_targets=4, min_eligible=4)
+    pairs = set(zip(drawn.pairs.starts.tolist(), drawn.pairs.targets.tolist(), strict=True))
+    assert len(pairs) == 16 and not pairs & (old | banned)
+    assert set(drawn.pairs.targets.tolist()) <= set(test_targets.tolist())
+    assert check["eligible"] == len(eligible_after_exclusion(ladder, test_targets, ladder.largest_scc(), old | banned))
+    with pytest.raises(ValueError, match="nothing drawn"):
+        draw_test_v2(ladder, test_targets, banned, seed=0, n_targets=4, min_eligible=len(reduced) + 1)
+    # Protected sets cannot be loaded by development code
+    for name in ("confirmation", "test", "sets_v1_test", "unknown"):
+        with pytest.raises(PermissionError):
+            load_development_set(name, root=tmp_path)
+    (tmp_path / "sets_v1").mkdir()
+    np.savez(tmp_path / "sets_v1" / "selection.npz", starts=np.array([1]), targets=np.array([2]),
+             distances=np.array([2]), strata=np.array(["2"]))
+    assert load_development_set("selection", root=tmp_path).targets.tolist() == [2]
+
+
+def test_n4_reference_rule_includes_the_existing_model_and_breaks_ties_in_order():
+    from nav_metrics import NavRecords
+    from nav_rankers import PHASE4, candidate_order, select_reference, stratum_equal_spl
+
+    order = candidate_order()
+    assert len(order) == 9 and order[-1] == PHASE4 and order[0] == "A_regression"
+    base = dict.fromkeys(order, 0.40)
+    assert select_reference({**base, PHASE4: 0.41}) == PHASE4  # the existing model can win
+    assert select_reference({**base, "C_lambdarank": 0.400001}) == "C_lambdarank"  # no tolerance band
+    # Exact ties: fewer features first (A, 4 columns, before D and B), then regression, then the fixed order
+    assert select_reference({"C_regression": 0.5, "A_lambdarank": 0.5, "D_regression": 0.5}) == "A_lambdarank"
+    assert select_reference({"B_lambdarank": 0.5, "B_regression": 0.5}) == "B_regression"
+    assert select_reference({PHASE4: 0.5, "B_regression": 0.5}) == "B_regression"  # same features and objective
+    with pytest.raises(ValueError):
+        select_reference({"E_regression": 0.5})
+    # Stratum-equal SPL: each main stratum weighs 1/4 whatever its number of games
+    d = np.array([2, 2, 2, 3, 4, 5])
+    rec = NavRecords(task=np.array([f"t{i}" for i in range(6)]), target=np.arange(6), seed=np.zeros(6, int), d=d,
+                     clicks=d.copy(), reached=np.array([True, True, True, False, True, True]),
+                     reason=np.array(["reached"] * 6), backs=np.zeros(6, int), forced_backs=np.zeros(6, int),
+                     max_depth=d.copy(), decisions=d.copy(), deviations=np.zeros(6, int), seconds=np.zeros(6))
+    assert stratum_equal_spl(rec) == pytest.approx(0.75)

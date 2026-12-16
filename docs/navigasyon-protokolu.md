@@ -1,11 +1,17 @@
 # Yerel navigasyon araştırması: protokol
 
-> **Revizyon taslağı v2 (16 Aralık 2026) — onay bekliyor.** İlk taslağın karar tablosu 16 Aralık'ta onaylanmıştı
-> (commit `69d7856`). Ardından gelen "birinci onay öncesi revizyon" isteği, protokolün henüz onaylanmadığını ve
-> önce revize edilmesini istedi. Bu sürüm o isteği uygular: özgün araştırma sorularının eşlemesi, düzeltilmiş
-> pilot yorumları, iki koşulu birlikte sınayan güç hesabı ve güncel karar tablosu (10. bölüm). Açık onaya kadar
-> hiçbir küme yeniden üretilmez ve teyit ya da test kümelerinde hiçbir ajan oynatılmaz. Revizyon isteğinden önce
-> yapılan işler 11. bölümde.
+> **Onaylandı: sürüm v2 (16 Aralık 2026).** Kullanıcı revizyon v2'yi şu kararlarla onayladı:
+>
+> - İki aşamalı değerlendirmede seçenek 1: teyit 800 hedefte yön ve başarı kontrolü, nihai test 3.000 hedefte tam
+>   karar kuralı.
+> - Seçim ve teyit kümeleri `sets_v1`'deki 800'er hedefle korunur. `sets_v1`'in test kümesi kullanılmadan
+>   arşivlenir. Yeni nihai test 3.000 hedef × 4 katman × 1 çift = 12.000 çifttir (`sets_v2`).
+> - N4 başarı kaybı sınırı −0,02 (2 yüzde puanı): N4 için izin verilen azami kayıp payı. Özgün AS1'in "aynı ya da
+>   daha yüksek başarı" iddiası ayrıca raporlanır.
+> - 10. bölümdeki diğer öneriler kabul edildi. Eğitimi tamamlanmış sekiz denetimli model korunur; yeniden
+>   eğitilmez. `nav_rankers.py`'deki referans seçim hatası düzeltilir (11. bölüm).
+>
+> Bu tarihten sonraki değişiklikler 11. bölümde gerekçesiyle kaydedilir.
 
 Hazırlık paketinin raporu (5. aşama kayıt denetimi, altyapı, testler, pilot ve güç analizi) belgenin sonunda,
 Ek A'dadır.
@@ -141,23 +147,41 @@ yeniden kullanmak ile aynı görev çiftlerini yeniden kullanmak farklı şeyler
 - **Eğitim sızıntısı** yalnız eğitim hedeflerinin değerlendirmeye girmesidir; bu otomatik olarak engellenir
   (bkz. "Kesişim denetimi").
 
-### Kümeler (öneri; onay bekliyor)
+### Kümeler (v2'de onaylandı)
 
 | Küme | Hedefler | Kullanım |
 |---|---|---|
 | Pilot (`nav/pilot_v1`) | Doğrulama A yarısından 120 hedef | Geliştirme; kilitli kümelerden dışlanır |
 | Seçim | Doğrulama A yarısından 800 hedef × 4 ana katman × 1 çift; pilot hedefleri ve bütün eski çiftler hariç | Model, kural ve eşik seçimi; tekrarlanabilir |
-| Teyit | Doğrulama B yarısından; büyüklük 10. bölümdeki karar 5'e bağlı (800 ya da 2.000 hedef) | Bir kez |
-| Test | Test hedeflerinden; büyüklük karar 5'e bağlı (önerim 3.000 hedef) | Bir kez; hedeflerin daha önce kullanıldığı açıkça raporlanır |
+| Teyit | Doğrulama B yarısından 800 hedef × 4 × 1 = 3.200 çift (`sets_v1/confirmation.npz`) | Bir kez; yön ve başarı kontrolü |
+| Test | Test hedeflerinden 3.000 hedef × 4 × 1 = 12.000 çift (`sets_v2/test.npz`) | Bir kez, teyit kontrolü sağlanırsa; hedeflerin daha önce kullanıldığı açıkça raporlanır |
+| Arşiv | `sets_v1/test.npz` (800 hedef) | Kullanılmaz; yedek değerlendirme değildir |
 
-**Mevcut durum (`nav/sets_v1`).** İlk onay mesajından sonra, bu revizyon isteğinden önce, seçim, teyit ve test
+Etkin kümelerin kaynak sürümleri, SHA-256 özetleri ve toplu bütünlük denetimi `nav/active_sets.json`'dadır
+(`python -m nav_sets audit`). Geliştirme kodu kümeleri yalnız `nav_sets.load_development_set` ile yükler; bu işlev
+teyit, test ve arşiv kümelerini reddeder.
+
+**Yeni test kümesinin çekilişi (`python -m nav_sets test-v2`, bir kez).**
+
+- Üretici akışı `[0, 33]` ve dışlanan çift dosyalarının SHA-256 özetleri çekilişten önce `sets_v2/registration.json`'a
+  yazıldı.
+- Dışlanan yönlü çiftler: 5. aşamanın bütün çift dosyaları, pilot ve `sets_v1`'in üç kümesi. Eski test hedefleri
+  yasaklanmadı.
+- Uygunluk denetimi: dışlamadan sonra 4.377 test hedefinin 4.244'ü her ana katmanda en az bir başlangıca sahip
+  (eşik 3.300). Çekilişte 3.090 hedef denendi, 90'ı reddedildi (88'i 5+, 2'si d = 2 katmanında).
+- Bütünlük: 12.000 benzersiz yönlü çift; her hedefte dört katmanda birer çift; hedeflerin hepsi test bölümünde;
+  eğitim hedefi yok. Eski bütün çift dosyalarıyla ve `sets_v1`'le çift kesişimi sıfır. Hedef kesişimleri (dosya
+  başına): 3. turun nihai testi 2.622, 1. turun nihai testi 1.776, eski kapı testi 1.038, arşivlenen test 534.
+- 5+ katmanının mesafe dağılımı: d = 5'te 2.972, d = 6'da 27, d = 8'de 1 çift.
+
+**`sets_v1`'in durumu.** İlk onay mesajından sonra, bu revizyon isteğinden önce, seçim, teyit ve test
 kümeleri 800'er hedefle çekildi (11. bölüm).
 
 - Hiçbir kümede oyun oynanmadı.
 - Teyit ve test kümelerinin içeriğine bakılmadı. Yalnız otomatik bütünlük sayıları alındı: tekrar yok, kümeler
   arası çift ve hedef kesişimi yok, eski çift dosyalarıyla çift kesişimi yok.
-- Seçim kümesi onaylanırsa olduğu gibi kalır. Teyit ve test kümeleri karar 5'e göre ya korunur ya da kullanılmadan
-  emekliye ayrılır ve yeni bir sürümle (`sets_v2`) yeniden çekilir.
+- v2 kararıyla seçim ve teyit kümeleri korundu; test kümesi kullanılmadan arşivlendi. Dosyalar silinmedi,
+  taşınmadı ve üzerine yazılmadı.
 
 **Gerçek mesafe dağılımı.** Pilotun 5+ katmanındaki 240 görevin hepsi d = 5'ti; pilottan d ≥ 6 hakkında çıkarım
 yapılmaz. Seçim kümesinin 5+ katmanında 800 çiftin 789'u d = 5, 9'u d = 6, 2'si d = 7. Reddedilen 23 hedefin
@@ -291,11 +315,11 @@ taslaktaki tablosu bu yüzden geçersizdir; yerine aşağıdakiler kullanılır.
 
 | Hedef | Yalnız SPL | Ortak, başarı farkı 0 | Ortak, +1 puan | Ortak, +2 puan |
 |---:|---:|---:|---:|---:|
-| 800 | %92,5 | %35,5 | %65,8 | %89,0 |
-| 1.200 | %98,6 | %49,4 | %83,3 | %97,7 |
-| 2.000 | %99,9 | %70,2 | %96,9 | %99,8 |
-| 2.600 | ≈%100 | %81,6 | %98,9 | ≈%100 |
-| 3.000 | ≈%100 | %86,5 | %99,6 | ≈%100 |
+| 800 | %92,5 | %34,5 | %62,5 | %83,4 |
+| 1.200 | %98,6 | %49,3 | %82,6 | %96,6 |
+| 2.000 | %99,9 | %70,2 | %96,9 | %99,7 |
+| 2.600 | %100 | %81,6 | %98,9 | %100 |
+| 3.000 | %100 | %86,5 | %99,6 | %100 |
 
 Başarı koşulu darboğazdır: hedef düzeyindeki başarı farkının standart sapması (0,36), SPL farkınınkinden (0,25)
 büyük.
@@ -304,10 +328,10 @@ büyük.
 
 | Durum | 800 hedef | 2.000 hedef | 3.000 hedef |
 |---|---:|---:|---:|
-| Vekil varyansının yarısı | %61,0 / %92,4 | %95,2 / %100 | %99,1 / %100 |
-| Vekil varyansı | %35,5 / %65,8 | %70,2 / %96,9 | %86,5 / %99,6 |
-| Vekil varyansının iki katı | %19,3 / %39,1 | %41,7 / %75,3 | %58,5 / %90,2 |
-| Hedef başına ikinci çift (m = 2) | %36,5 / %67,5 | %71,9 / %97,1 | %87,9 / %99,8 |
+| Vekil varyansının yarısı | %61,0 / %92,2 | %95,2 / ≈%100 | %99,1 / %100 |
+| Vekil varyansı | %34,5 / %62,5 | %70,2 / %96,9 | %86,5 / %99,6 |
+| Vekil varyansının iki katı | %16,1 / %31,4 | %41,1 / %73,8 | %58,4 / %90,0 |
+| Hedef başına ikinci çift (m = 2) | %35,8 / %65,5 | %71,9 / %97,1 | %87,9 / %99,8 |
 | Hedef bootstrap'ı (1.000 simülasyon × 1.000 yeniden örnek) | %34,8 / %64,5 | — | %84,7 / %99,6 |
 
 - İkinci çift neredeyse hiç güç kazandırmıyor; varyans büyük ölçüde hedefler arası.
@@ -335,9 +359,9 @@ etkisi bu senaryolarda küçüktür. Gerçek H = 0 iken H'nin sağlanma oranı b
 
 | Seçenek | Teyit | Test | Her ikisini geçme olasılığı: başarı farkı 0 / +1 / +2 puan | Varyans iki katıyken |
 |---|---|---|---:|---:|
-| 1 (önerim) | 800 hedef; önceden tanımlı yön ve başarı kontrolü: ΔSPL tahmini > 0 ve başarı farkı tahmini ≥ −0,02 (aralık yok) | 3.000 hedef; tam karar kuralı, tek doğrulayıcı karar | %81,9 / %98,8 / %99,9 | %50,5 / %85,5 / %97,1 |
-| 2 | 2.000 hedef; tam karar kuralı | 3.000 hedef; tam karar kuralı | %60,7 / %96,5 / %99,8 | %24,4 / %67,9 / %94,3 |
-| 2' | 800 hedef; tam karar kuralı | 3.000 hedef; tam karar kuralı | %30,7 / %65,5 / %89,0 | %11,3 / %35,3 / %60,5 |
+| 1 (önerim) | 800 hedef; önceden tanımlı yön ve başarı kontrolü: ΔSPL tahmini > 0 ve başarı farkı tahmini ≥ −0,02 (aralık yok) | 3.000 hedef; tam karar kuralı, tek doğrulayıcı karar | %81,9 / %98,8 / %99,9 | %50,5 / %85,3 / %96,8 |
+| 2 | 2.000 hedef; tam karar kuralı | 3.000 hedef; tam karar kuralı | %60,7 / %96,5 / %99,7 | %24,0 / %66,4 / %91,2 |
+| 2' | 800 hedef; tam karar kuralı | 3.000 hedef; tam karar kuralı | %29,8 / %62,2 / %83,4 | %9,4 / %28,2 / %45,7 |
 
 - Seçenek 1'de teyit kontrolü bir test değildir; amacı önceden sabitlenmiş yapılandırmanın yanlış yönde
   olmadığını, test kümesi açılmadan görmektir. Gerçek etki 0 iken kontrol yaklaşık %49 olasılıkla geçer; yanlış
@@ -351,10 +375,22 @@ etkisi bu senaryolarda küçüktür. Gerçek H = 0 iken H'nin sağlanma oranı b
 SPL–başarı korelasyonunu temsil etmeyebilir. Pilot hedefleri geliştirme hedefleridir ve pilot tek tohumla
 oynandı. Bu değerler gerçek gücü garanti etmez.
 
+- **Kayıtlı çıktıyla doğrulama ve düzeltme (v2 onayından sonra).** Tablolar `joint_power.json`'dan anahtar
+  adlarıyla yeniden üretildi.
+  - Seçenek 1, başarı farkı 0: teyit `direction_check` (800, normal) × test `joint` (3.000, normal) = 0,819.
+    Bootstrap'la aynı çarpım 0,799 (≈ %80).
+  - Varyans iki katıyken seçenek 1: 0,505 / 0,853 / 0,968 (başarı farkı 0 / +1 / +2 puan).
+  - **Bulunan rapor hatası:** Revizyon v2'nin ilk metninde "ortak güç" tablosu ve duyarlılık tablosu yanlış
+    sütundan okunmuştu. Izgara ekrana basılırken sütun başlıklarından biri eksikti ve "yalnız başarı koşulu"
+    sütunu "ortak karar" diye okundu. Örneğin 800 hedefte, başarı farkı 0 iken %35,5 yazıldı; doğrusu %34,5.
+    Seçenek 2' ve iki kat varyans satırları da yuvarlanmış değerlerle çarpılmıştı. Bu bölümdeki tablolar
+    düzeltildi.
+  - 3.000 hedefte iki sütun aynı olduğu için seçenek 1'in değerlendirmesi (%81,9) ve onaylanan kararlar
+    değişmedi. 800 hedefli satırlar ve seçenek 2' önceki metinde biraz iyimserdi.
 - **Komut:** `cd src; python -m nav_power` (çıktı: `nav/power_v2/joint_power.json` ve `manifest.json`; tohum 1;
   süre 175 s).
 
-## 10. Karar tablosu (revizyon v2; onay bekliyor)
+## 10. Karar tablosu (v2; 16 Aralık 2026'da onaylandı)
 
 | # | Karar | Önerim | Dayanak ve etkisi |
 |---|---|---|---|
@@ -367,16 +403,15 @@ oynandı. Bu değerler gerçek gücü garanti etmez.
 | 7 | Teyit ve geçiş | Seçim A'dan, teyit B'den. Kilit öncesi uygunluk denetimi (5. bölüm). Teste geçiş: teyit kontrolü (ΔSPL tahmini > 0 ve başarı farkı tahmini ≥ −0,02) sağlanırsa; sağlanmazsa test açılmaz | Seçenek 2 seçilirse teyit 2.000 hedef ve tam kural |
 | 8 | Oyun koşulları | G1 ana koşul. G2a aynı deterministik sıralayıcıyla tanı kontrolü. G2b ikincil, tek sabit kural. Izgara büyütülmez | Pilotta G2a, G1 ile aynı oynadı; G2b kuralı hiç tetiklenmedi (Ek A.9) |
 | 9 | Yapısal özellik | Tek bir derece çıkarma deneyi; PageRank şimdilik yalnız davranış analizinde | — |
-| 10 | Başarı kaybı sınırı | Başarı farkının iki taraflı %95 alt sınırı ≥ −0,02 | Gerekçe: amaç başarıyı korurken yolu kısaltmak; SPL başarısız oyunu 0 sayar, ama kısa kazanılan oyunlardaki kazanç birkaç ek kaybı örtebilir. AS1'in "aynı ya da daha yüksek başarı" koşulunun pratik karşılığıdır. Güç: 3.000 hedefte %86,5, 800 hedefte %35,5 (başarı farkı 0) |
+| 10 | Başarı kaybı sınırı | Başarı farkının iki taraflı %95 alt sınırı ≥ −0,02 | Gerekçe: amaç başarıyı korurken yolu kısaltmak; SPL başarısız oyunu 0 sayar, ama kısa kazanılan oyunlardaki kazanç birkaç ek kaybı örtebilir. AS1'in "aynı ya da daha yüksek başarı" koşulunun pratik karşılığıdır. Güç: 3.000 hedefte %86,5, 800 hedefte %34,5 (başarı farkı 0) |
 
-**Karar bekleyen seçenekler.**
+**v2'de verilen kararlar** (karar bekleyen seçenekler olarak sunulmuştu):
 
-1. **İki aşama:** Seçenek 1 (teyit 800 kontrol + test 3.000 tam kural) ya da seçenek 2 (teyit 2.000 + test 3.000,
-   ikisinde de tam kural).
+1. **İki aşama:** Seçenek 1 seçildi (teyit 800 kontrol + test 3.000 tam kural).
 2. **`sets_v1`'in teyit ve test kümeleri:** Seçenek 1'de teyit kümesi (800, B) korunabilir. Test kümesi 800
    hedeflidir; kullanılmadan emekliye ayrılır ve 3.000 hedefle yeni bir sürüm çekilir (`sets_v2`, yeni üretici
    akışı, `sets_v1`'in bütün çiftleri dışlanır). Seçenek 2'de teyit de yeniden çekilir.
-3. **Başarı sınırı:** −0,02 (önerim) ya da −0,03.
+3. **Başarı sınırı:** −0,02 korundu.
 
 ## 11. Sürüm geçmişi ve revizyon isteğinden önce yapılanlar
 
@@ -385,7 +420,17 @@ oynandı. Bu değerler gerçek gücü garanti etmez.
 | 16 Aralık 2026 | Taslak v1 (`49f7467`) | Hazırlık paketiyle birlikte ilk taslak |
 | 16 Aralık 2026 | v1 onayı (`69d7856`) | "Önerilerinin hepsini onaylıyorum" mesajıyla onaylandı olarak işaretlendi |
 | 16 Aralık 2026 | — | Bu onaya dayanarak `sets_v1` çekildi (`2695600`); N1/N2 sıralayıcı modülü eklendi (`153a420`) ve 8 sıralayıcının eğitimi başlatıldı |
-| 16 Aralık 2026 | Revizyon v2 (bu sürüm) | "Birinci onay öncesi revizyon" isteği: onay askıya alındı; bu belge yeniden onay bekliyor |
+| 16 Aralık 2026 | Revizyon v2 | "Birinci onay öncesi revizyon" isteği: onay askıya alındı (`6e943d3`) |
+| 16 Aralık 2026 | v2 onayı | Seçenek 1, 3.000 hedefli yeni test, −0,02 sınırı; sekiz model korunur; referans seçim hatası düzeltilir |
+| 16 Aralık 2026 | — | `sets_v2` test kümesi bir kez çekildi; `nav/active_sets.json` yazıldı |
+| 16 Aralık 2026 | — | `nav_rankers.py`: N4 referans seçimi protokole uyduruldu (bkz. aşağıda); sekiz modelin denetimi (`rankers_v1/audit_v2.json`) |
+
+**Referans seçim hatasının düzeltilmesi.** `nav_rankers evaluate`'in ilk sürümü en iyi modeli `names[1:]` arasından,
+oyun SPL'lerinin düz ortalamasıyla seçiyordu. Bu, mevcut 4. aşama modelini aday listesinden çıkarıyordu ve katmanları
+eşit ağırlıklandırmıyordu. Düzeltilmiş sürüm dokuz adayın hepsini (sekiz yeni model ve mevcut model) dört ana
+katmanın eşit ağırlıklı SPL'siyle karşılaştırır. Yalnız ham değerler birebir eşitse az özellik, sonra regresyon, sonra
+sabit kimlik sırası (A, B, C, D; regresyon, LambdaRank; mevcut model en sonda) uygulanır. Seçilen modelin dosya
+özeti kayda yazılır. `evaluate` aşaması henüz hiç çalıştırılmadı; hata hiçbir sonucu etkilemedi.
 
 Revizyon isteğinden önce başlatılan işler:
 
@@ -395,6 +440,12 @@ Revizyon isteğinden önce başlatılan işler:
   A yarısından (seçim ve pilot hedefleri hariç) 1.000 çifti kullanır. Seçim kümesinde yalnız çevrim dışı ölçümler
   (Recall@k) üretir; hiçbir oyun oynatmaz. Seçim kümesindeki oyun değerlendirmesi (`nav_rankers evaluate`)
   başlatılmadı; modellerin kullanımı sonraki paketlerin onayına bağlıdır.
+- **Eğitimin sonucu ve denetimi:** Eğitim 1.208 saniyede bitti (eğitim 5.566.452, erken durdurma 1.426.068, seçim
+  9.437.191 satır). `audit_v2.json`: sekiz modelin bugünkü SHA-256 özetleri eğitim sonunda yazılan manifestoyla aynı.
+  Özellik adları temsillerle, ağaç sayıları kayıtla uyumlu. Eğitim hedefleri eğitim bölümünde; erken durdurma
+  hedefleri doğrulama A yarısında. Erken durdurma, seçim ve pilot hedefleri birbirinden ayrık; B yarısı
+  kullanılmadı. Durdurma çiftleri kayıtlı üretici akışından yeniden üretilerek denetlendi. Çevrim dışı Recall@k
+  değerleri, seçim çiftlerinde ε-açgözlü TF-IDF rotalarıyla üretilen durumlardandır; tam ajan oyunu değildir.
 
 ## Ek A. Hazırlık paketinin raporu (16 Aralık 2026)
 

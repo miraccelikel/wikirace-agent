@@ -331,14 +331,142 @@ def _init_worker(names: list[str], version: str) -> None:
     _WORLD.update(graph=graph, rankings=rankings)
 
 
+# --- Decision records of the evaluation (diagnostic only; never seen by the policy) ---------------------------
+DECISION_COLUMNS = ("game", "step", "d_current", "d_first", "n_links", "good_all", "good_topk", "best_good_rank",
+                    "best_good_ties", "tie_at_k", "out_first", "in_first")
+START_COLUMNS = ("game", "link", "rank", "ties")  # every one-step-closer link of the start page, rank zero-based
+
+
+class ScoreRecorder:
+    """Wraps a ranking and remembers the last scored links and scores, so that the decision record sees the full
+    ranking nav_game has just computed. Scores are passed through unchanged."""
+
+    def __init__(self, ranking):
+        self.ranking = ranking
+        self.last: tuple | None = None
+
+    def title_scores(self, candidates, target, current=-1, step=0):
+        scores = np.asarray(self.ranking.title_scores(candidates, target, current, step), dtype=np.float64)
+        self.last = (current, step, np.asarray(candidates), scores)
+        return scores
+
+
+class DecisionRecorder:
+    """Policy wrapper: returns the wrapped policy's action unchanged and, after the decision, writes one diagnostic
+    row from the true BFS distances (computed here, outside the policy).
+
+    Ranks are zero-based (0 = first candidate); -1 means there is no one-step-closer unvisited link. Ties: the
+    number of links whose score equals the best good link's score, and whether the k-th and (k+1)-th scores are
+    equal (the stable order then falls back to the node order)."""
+
+    def __init__(self, policy, recorder: ScoreRecorder, graph, k: int):
+        self.policy, self.recorder, self.graph, self.k = policy, recorder, graph, k
+        self.game = -1
+        self.rows: list[list[float]] = []
+        self.start_rows: list[list[float]] = []
+        self._target, self._dist = -1, np.empty(0)
+        self.out_degree = graph.out_degree()
+        self.in_degree = np.bincount(graph.indices, minlength=graph.n_nodes)
+
+    def __call__(self, state) -> int:
+        action = self.policy(state)
+        if state.target != self._target:
+            dist = self.graph.distances_to(state.target).astype(np.float64)
+            dist[dist < 0] = np.inf
+            self._target, self._dist = state.target, dist
+        current, step, links, scores = self.recorder.last
+        if current != state.current or step != state.clicks:
+            raise RuntimeError("score record does not belong to this decision")
+        dist = self._dist
+        d_cur = dist[state.current]
+        good = dist[links] == d_cur - 1
+        order = np.argsort(-scores, kind="stable")
+        ranks = np.empty(len(links), dtype=np.int64)
+        ranks[order] = np.arange(len(links))
+        if good.any():
+            best = int(np.flatnonzero(good)[np.argmin(ranks[good])])
+            best_rank, best_ties = int(ranks[best]), int(np.count_nonzero(scores == scores[best]))
+        else:
+            best_rank, best_ties = -1, 0
+        tie = len(links) > self.k and scores[order[self.k - 1]] == scores[order[self.k]]
+        first = int(state.candidates[0])
+        self.rows.append([self.game, state.clicks, d_cur, dist[first], len(links), int(good.sum()),
+                          int(np.count_nonzero(dist[state.candidates] == d_cur - 1)), best_rank, best_ties, tie,
+                          self.out_degree[first], self.in_degree[first]])
+        if state.clicks == 0:
+            for i in np.flatnonzero(good).tolist():
+                self.start_rows.append([self.game, int(links[i]), int(ranks[i]),
+                                        int(np.count_nonzero(scores == scores[i]))])
+        return action
+
+
 def _play_chunk(task):
     from nav_game import DistanceOracle, first_candidate, play
 
-    name, kind, k, starts, targets = task
+    name, kind, k, games, starts, targets = task
     graph = _WORLD["graph"]
-    policy = first_candidate if kind == "greedy" else DistanceOracle(graph)
-    return [play(graph, _WORLD["rankings"][name], policy, s, t, "g1", 100, k)
-            for s, t in zip(starts, targets, strict=True)]
+    if kind != "greedy":
+        policy = DistanceOracle(graph)
+        return [play(graph, _WORLD["rankings"][name], policy, s, t, "g1", 100, k)
+                for s, t in zip(starts, targets, strict=True)], [], []
+    recorder = ScoreRecorder(_WORLD["rankings"][name])
+    policy = DecisionRecorder(first_candidate, recorder, graph, k)
+    results = []
+    for g, s, t in zip(games, starts, targets, strict=True):
+        policy.game = g
+        results.append(play(graph, recorder, policy, s, t, "g1", 100, k))
+    return results, policy.rows, policy.start_rows
+
+
+def pre_evaluation_checks(out: Path) -> dict:
+    """Before any game: every file recorded at the end of training (the eight models, the Phase 4 title model, the
+    selection set and the embeddings) still has its SHA-256, the library versions match, and the audit found the
+    feature names and the target separation in order. Raises on any mismatch."""
+    import json
+
+    import lightgbm
+
+    from nav_metrics import sha256
+
+    manifest = json.loads((out / "train_manifest.json").read_text(encoding="utf-8"))
+    audit = json.loads((out / "audit_v2.json").read_text(encoding="utf-8"))
+    files = {name: sha256(Path(entry["path"])) == entry["sha256"] for name, entry in manifest["files"].items()}
+    versions = {"lightgbm": (manifest["versions"]["lightgbm"], lightgbm.__version__),
+                "numpy": (manifest["versions"]["numpy"], np.__version__)}
+    models_ok = len(audit["models"]) == 8 and all(
+        m["hash_matches"] and m["features_match_representation"] and m["record_features_match"]
+        and m["trees_in_file"] == m["trees_recorded"] for m in audit["models"].values())
+    sep = audit["separation"]
+    separation_ok = (sep["train_targets_in_train_split"] and sep["stop_targets_in_half_a"]
+                     and sep["train_pairs_regenerated"] == sep["train_pairs_recorded"]
+                     and sep["stop_targets_in_half_b"] == sep["stop_and_selection_targets"]
+                     == sep["stop_and_pilot_targets"] == sep["train_and_selection_targets"] == 0)
+    checks = {"files": files, "versions": versions, "audit_models_ok": models_ok,
+              "audit_separation_ok": separation_ok}
+    if not all(files.values()) or any(a != b for a, b in versions.values()) or not models_ok or not separation_ok:
+        raise SystemExit(f"pre-evaluation checks failed: {checks}")
+    return checks
+
+
+def check_records(records: dict, pairs, names) -> None:
+    """Refuses to select a reference unless every candidate has all games of the same tasks: no missing
+    candidate, no duplicate task, every main stratum complete."""
+    from nav_metrics import MAIN_STRATA, stratum, task_id
+
+    expected = np.array([task_id(int(s), int(t)) for s, t in zip(pairs.starts, pairs.targets, strict=True)])
+    if len(set(expected.tolist())) != len(expected):
+        raise ValueError("duplicate tasks in the selection set")
+    missing = [n for n in names if n not in records]
+    if missing:
+        raise ValueError(f"missing candidates: {missing}")
+    counts = {s: int((stratum(np.asarray(pairs.distances)) == s).sum()) for s in MAIN_STRATA}
+    for name in names:
+        r = records[name]
+        if len(r) != len(expected) or not np.array_equal(r.task, expected):
+            raise ValueError(f"{name}: games do not match the selection tasks")
+        got = {s: int((stratum(r.d) == s).sum()) for s in MAIN_STRATA}
+        if got != counts or min(got.values()) == 0:
+            raise ValueError(f"{name}: strata {got} differ from {counts}")
 
 
 def stage_evaluate(args) -> None:
@@ -351,7 +479,11 @@ def stage_evaluate(args) -> None:
 
     started = time.perf_counter()
     out = ranker_dir(args.version)
+    if (out / "selection_eval.json").exists():
+        raise SystemExit(f"{out / 'selection_eval.json'} already exists; earlier results are not overwritten")
     nav = datasets.model_dir("trwiki").parent / "nav"
+    checks = pre_evaluation_checks(out)
+    print("Pre-evaluation checks passed (hashes, versions, audit)", flush=True)
     pairs = load_development_set("selection")
     names = candidate_order()
     runs = [(name, "greedy", 10) for name in names]
@@ -362,20 +494,30 @@ def stage_evaluate(args) -> None:
     def run_all(pool, run_list):
         for name, kind, k in run_list:
             t0 = time.perf_counter()
-            tasks = [(name, kind, k, starts[i:i + 40], targets[i:i + 40]) for i in range(0, len(starts), 40)]
-            played = [r for part in pool.map(_play_chunk, tasks) for r in part]
+            games = order.tolist()
+            tasks = [(name, kind, k, games[i:i + 40], starts[i:i + 40], targets[i:i + 40])
+                     for i in range(0, len(starts), 40)]
+            parts = list(pool.map(_play_chunk, tasks))
+            played = [r for part in parts for r in part[0]]
             results = [None] * len(played)
-            for i, r in zip(order.tolist(), played, strict=True):
+            for i, r in zip(games, played, strict=True):
                 results[i] = r
             key = name if kind == "greedy" else f"oracle{k if k else 'all'}_{name}"
             records[key] = NavRecords.from_results(results, pairs.distances)
             records[key].save(out / f"selection_games_{key}.npz")
+            if kind == "greedy":
+                decisions = np.array([row for part in parts for row in part[1]], dtype=np.float64)
+                start_rows = np.array([row for part in parts for row in part[2]], dtype=np.int64)
+                np.savez_compressed(out / f"selection_decisions_{key}.npz", decisions=decisions,
+                                    decision_columns=np.array(DECISION_COLUMNS), starts=start_rows,
+                                    start_columns=np.array(START_COLUMNS))
             s = summary(records[key])
             print(f"  {key}: success {s['success']:.3f}, SPL {s['spl']:.3f}, optimal {s['optimal']:.3f} "
                   f"({time.perf_counter() - t0:.0f} s)", flush=True)
 
     with ProcessPoolExecutor(args.workers, initializer=_init_worker, initargs=(names, args.version)) as pool:
         run_all(pool, runs)
+        check_records(records, pairs, names)
         scores = {n: stratum_equal_spl(records[n]) for n in names}
         best = select_reference(scores)
         print(f"N4 reference (stratum-equal selection SPL): {best}", flush=True)
@@ -392,12 +534,18 @@ def stage_evaluate(args) -> None:
 
     ref_file = (_datasets.model_dir("trwiki") / "title.txt") if best == PHASE4 else out / f"{best}.txt"
     result = {"set": "selection", "pairs": len(pairs), "best": best, "selection_scores": scores,
+              "selection_rule": {"score": "mean over the main strata 2, 3, 4, 5+ of the stratum mean SPL (raw)",
+                                 "ties": "exactly equal raw scores only: fewer features, then regression, then the "
+                                         "fixed identity order", "identity_order": names},
+              "game_index": "row of the pair in the selection set (sets_v1/selection.npz)",
+              "pre_evaluation_checks": checks,
               "reference": {"name": best, "features": candidate_info(best)[0], "objective": candidate_info(best)[1],
                             "file": str(ref_file), "sha256": sha256(ref_file)},
               "summaries": {k: {"all": summary(r), "by_stratum": by_stratum(r)} for k, r in records.items()},
               "versus_phase4_B_regression": comparisons}
     write_json(out / "selection_eval.json", json.loads(json.dumps(result, default=float)))
     files = {"selection_set": nav / "sets_v1" / "selection.npz",
+             PHASE4: datasets.model_dir("trwiki") / "title.txt",
              **{n: out / f"{n}.txt" for n in names if n != PHASE4}}
     write_json(out / "evaluate_manifest.json", manifest(files, vars(args), started))
     print(f"Saved: {out} ({time.perf_counter() - started:.0f} s)")

@@ -516,3 +516,68 @@ def test_n4_reference_rule_includes_the_existing_model_and_breaks_ties_in_order(
                      reason=np.array(["reached"] * 6), backs=np.zeros(6, int), forced_backs=np.zeros(6, int),
                      max_depth=d.copy(), decisions=d.copy(), deviations=np.zeros(6, int), seconds=np.zeros(6))
     assert stratum_equal_spl(rec) == pytest.approx(0.75)
+
+
+def test_evaluation_records_do_not_change_decisions_and_describe_the_full_ranking():
+    from information import TfidfInformation
+    from nav_rankers import DECISION_COLUMNS, START_COLUMNS, DecisionRecorder, ScoreRecorder
+    from tfidf import TfidfModel
+
+    graph = random_graph(150, 1200, seed=3)
+    intros = [" ".join([f"w{u}"] + [f"w{v}" for v in graph.neighbors(u)]) for u in range(graph.n_nodes)]
+    model, vectors = TfidfModel.fit_transform(intros)
+    info = TfidfInformation(model.transform([f"w{u}" for u in range(graph.n_nodes)]), vectors)
+    core = graph.largest_scc()
+    pairs = [tuple(int(x) for x in np.random.default_rng(i).choice(core, 2, replace=False)) for i in range(25)]
+    recorder = ScoreRecorder(info)
+    policy = DecisionRecorder(first_candidate, recorder, graph, 10)
+    for g, (s, t) in enumerate(pairs):
+        policy.game = g
+        recorded = play(graph, recorder, policy, s, t, "g1", 60, 10)
+        plain = play(graph, info, first_candidate, s, t, "g1", 60, 10)
+        assert (recorded.path, recorded.reached, recorded.clicks) == (plain.path, plain.reached, plain.clicks)
+    rows = np.array(policy.rows)
+    col = {c: rows[:, i] for i, c in enumerate(DECISION_COLUMNS)}
+    starts = np.array(policy.start_rows)
+    st = {c: starts[:, i] for i, c in enumerate(START_COLUMNS)}
+    has = col["good_all"] > 0
+    assert ((col["best_good_rank"] >= 0) == has).all()
+    assert ((col["good_topk"] > 0) == (has & (col["best_good_rank"] < 10))).all()
+    assert (col["best_good_ties"][has] >= 1).all()
+    # every one-step-closer link of a start page is listed, and the best of them is the decision's best rank
+    first_rows = col["step"] == 0
+    for g in np.unique(col["game"][first_rows]).astype(int):
+        mine = st["rank"][st["game"] == g]
+        row = first_rows & (col["game"] == g)
+        assert len(mine) == int(col["good_all"][row][0])
+        if len(mine):
+            assert mine.min() == col["best_good_rank"][row][0]
+    with pytest.raises(RuntimeError):  # a record from another page is refused
+        policy.recorder.last = (-5, 0, np.array([1]), np.array([0.0]))
+        policy(type("S", (), {"target": 0, "current": 1, "clicks": 0, "candidates": np.array([2])})())
+
+
+def test_reference_selection_refuses_incomplete_or_mismatched_games():
+    from nav_rankers import check_records
+
+    d = np.array([2, 3, 4, 5, 2, 3, 4, 5])
+    pairs = Pairs(np.arange(8), np.arange(10, 18), d)
+
+    def rec(order=None):
+        idx = np.arange(8) if order is None else order
+        return NavRecords(task=np.array([task_id(int(pairs.starts[i]), int(pairs.targets[i])) for i in idx]),
+                          target=pairs.targets[idx], seed=np.zeros(len(idx), int), d=d[idx], clicks=d[idx].copy(),
+                          reached=np.ones(len(idx), bool), reason=np.array(["reached"] * len(idx)),
+                          backs=np.zeros(len(idx), int), forced_backs=np.zeros(len(idx), int), max_depth=d[idx],
+                          decisions=d[idx], deviations=np.zeros(len(idx), int), seconds=np.zeros(len(idx)))
+
+    check_records({"a": rec(), "b": rec()}, pairs, ["a", "b"])
+    with pytest.raises(ValueError, match="missing"):
+        check_records({"a": rec()}, pairs, ["a", "b"])
+    with pytest.raises(ValueError, match="do not match"):
+        check_records({"a": rec(), "b": rec(np.array([1, 0, 2, 3, 4, 5, 6, 7]))}, pairs, ["a", "b"])
+    with pytest.raises(ValueError, match="do not match"):
+        check_records({"a": rec(np.arange(7))}, pairs, ["a"])
+    duplicated = Pairs(np.r_[pairs.starts[:7], pairs.starts[0]], np.r_[pairs.targets[:7], pairs.targets[0]], d)
+    with pytest.raises(ValueError, match="duplicate"):
+        check_records({"a": rec()}, duplicated, ["a"])

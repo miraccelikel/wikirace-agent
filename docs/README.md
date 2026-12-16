@@ -18,6 +18,7 @@ içerir.
 | [Wikispeedia’da tekrarsız arama](wikispeedia-tekrarsiz-arama.md) | Aynı görevlerde orijinal SARSA, tekrarsız SARSA ve LambdaRank + MiniLM karşılaştırması |
 | [navigasyon-protokolu.md](navigasyon-protokolu.md) | Türkçe grafta yerel navigasyon araştırmasının protokolü (v2, 16 Aralık 2026'da onaylandı); ekinde 5. aşama kayıt denetimi, navigasyon altyapısı ve güç analizi pilotu |
 | [navigasyon-tani.md](navigasyon-tani.md) | Navigasyon tanısı (protokol v2, ikinci paket): mevcut ajanların seçim kümesinde nerede tık kaybettiği, karşıolgusal dallanma, G1/G2a/G2b, aday havuzu kâhinleri; üçüncü paket için üç karar önerisi |
+| [navigasyon-karar.md](navigasyon-karar.md) | Sıralayıcı değerlendirmesi ve RL kararı (üçüncü paket): dokuz adayın seçim kümesinde karşılaştırılması, N4 referansı (C_lambdarank), 2×2 deney, son yaklaşma analizleri, kâğıt üzerinde RL tasarımı ve KOŞULLU HAZIR kararı |
 
 ## Aşamaların durumu
 
@@ -63,16 +64,17 @@ atlanır. BFS'i bütün kaynaklarda doğrulayan test ve komut satırından eğit
 | `test_peek_gate.py` | 5 | 3 | Hayır | Kapılı ajanın kapalıyken hiç göz atmayan, açıkken hep göz atan ajan gibi oynaması; “top3” kipi; eşleştirilmiş fark |
 | `test_rl_agent.py` | 5 | 21 | Hayır (`rl` paketleri yoksa atlanır) | Eşik uzmanı, gösterimler, taklit, göreli başlık girdisi, paralel oyun ve ölçümün tek süreçle aynı olması, çift önbelleği, γ = 1 iken getirinin eksi cezalı maliyet olması, taklit modelinin saklanması, pozitif kontrol etiketi, sayfa düzeyinde göz atma, üçüncü turun değerlendirme kuralları |
 | `test_peek_metrics.py` | 5 | 10 | Hayır (4'ü `rl` paketleri yoksa atlanır) | Ajanların ortamda `game.py` ile aynı oyunları oynaması, karar metrikleri, eşleştirilmiş fark dökümü, nihai test çiftleri, eşik dosyası denetimi, tohum ortalamalı kapı kararı, ikinci turun kümelerinin kesişmezliği |
-| `test_navigation_protocol.py` | Navigasyon protokolü | 30 | Hayır (2'si `rl` paketleri yoksa atlanır) | G1/G2a/G2b kuralları (zorunlu ve isteğe bağlı geri dönüş, peş peşe geri dönüş, otomatik hedef tıklaması, son tıkta başarı, kayıp nedenleri), G1 açgözlüsünün `game.py` oyunlarını birebir oynaması, kâhinler, SPL ve paydalar, ortak kazanılan tıklamalar, kayıtların saklanması, hedef bootstrap'ı, ilk adayla ve mevcut sayfayla karşılaştırmanın ayrı sayılması, katmanlı çift üreticisinde tekrarsızlık ve yetersiz havuzda hata, parmak izi kesişim denetimi, üç kümenin birbirinden, eski çiftlerden ve pilot hedeflerinden ayrıklığı, sıralayıcı etiketleri ve iki amacın (regresyon, LambdaRank) sinyali öğrenmesi, güç simülasyonu ve SPL ile başarıyı birlikte sınayan ortak güç, yeni test kümesinin dışlama ve uygunluk denetimi ile korunan kümelerin geliştirme kodundan reddedilmesi, N4 referans seçiminin dokuz adayı ve eşitlik sırası |
+| `test_navigation_protocol.py` | Navigasyon protokolü | 32 | Hayır (2'si `rl` paketleri yoksa atlanır) | G1/G2a/G2b kuralları (zorunlu ve isteğe bağlı geri dönüş, peş peşe geri dönüş, otomatik hedef tıklaması, son tıkta başarı, kayıp nedenleri), G1 açgözlüsünün `game.py` oyunlarını birebir oynaması, kâhinler, SPL ve paydalar, ortak kazanılan tıklamalar, kayıtların saklanması, hedef bootstrap'ı, ilk adayla ve mevcut sayfayla karşılaştırmanın ayrı sayılması, katmanlı çift üreticisinde tekrarsızlık ve yetersiz havuzda hata, parmak izi kesişim denetimi, üç kümenin birbirinden, eski çiftlerden ve pilot hedeflerinden ayrıklığı, sıralayıcı etiketleri ve iki amacın (regresyon, LambdaRank) sinyali öğrenmesi, güç simülasyonu ve SPL ile başarıyı birlikte sınayan ortak güç, yeni test kümesinin dışlama ve uygunluk denetimi ile korunan kümelerin geliştirme kodundan reddedilmesi, N4 referans seçiminin dokuz adayı ve eşitlik sırası, değerlendirme kaydının tıklama kararını değiştirmemesi ve tam sıralamayı doğru özetlemesi, eksik ya da uyuşmayan oyunlarda referans seçiminin reddedilmesi |
+| `test_nav_rankers_report.py` | Navigasyon kararı | 5 | Hayır | Aday tablosunda hedef ve giriş derecesi sayımı, hedef kümeli karşıtlıklar, tamamlayıcılık ve kayıp oyunların üç ayrık gruba bölünmesi, karşıolgusal kayıtların uzaklığa ve ilk karara göre ayrılması, AUC, aynı başlangıç karşılaştırması ve geriye dönük tavan |
 | `test_nav_diagnosis.py` | Navigasyon tanısı | 10 | Hayır (`rl` paketleri yoksa atlanır) | PageRank, sıralama önbelleği, kaydedilen oyunların ortamla aynı olması ve karar türlerinin ayrışması, karşıolgusal dallanmanın oyunu yeniden üretmesi ve ilk adayı zorlaması, durum kopyası, G2b karar günlüğü, bütün bağlantıları gören kâhinin en kısa yolu bulması, oranların paydaları, hedef kümeli bootstrap, hedef başına kayıp sayımı |
 
-Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 23, 4. aşama 17 test (5'i kâhin ajan ölçümü için), RL öğrenme basamakları ve ortam 21 test, RL öncesi deneyler 6 test, 5. aşama 31 test (1'i kısa yol çiftleri), navigasyon protokolü 30 test, navigasyon tanısı 10 test. Her testin ne doğruladığı ilgili
+Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 23, 4. aşama 17 test (5'i kâhin ajan ölçümü için), RL öğrenme basamakları ve ortam 21 test, RL öncesi deneyler 6 test, 5. aşama 31 test (1'i kısa yol çiftleri), navigasyon protokolü 32 test, navigasyon tanısı 10 test, navigasyon kararı 5 test. Her testin ne doğruladığı ilgili
 aşama belgesinin (öğrenme basamakları için ogrenme-basamaklari.md) "Testler" bölümündedir.
 
 ```bash
-pytest                    # hepsi (214)
-pytest -m "not slow"      # yavaş testler hariç (212)
-pytest -m "not data"      # veri gerektirmeyenler (201); CI'de rl paketleri kurulmadığı için 143 (yerel hesap)
+pytest                    # hepsi (221)
+pytest -m "not slow"      # yavaş testler hariç (219)
+pytest -m "not data"      # veri gerektirmeyenler (208); CI'de rl paketleri kurulmadığı için 150 (yerel hesap)
 ruff check src tests
 ```
 

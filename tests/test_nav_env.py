@@ -240,3 +240,41 @@ def test_adapter_chunk_with_fixed_actions_matches_the_core():
         for g in games:
             assert rows[g[0]][:3] == [g[1], g[3], g[5]]  # reached, clicks, policy steps
     nav_pre_rl._WORLD.clear()
+
+
+def test_reward_check_fails_on_a_broken_reward():
+    from nav_rl_prep import reward_check
+
+    reached, d0, clicks = np.array([1, 1, 0]), np.array([2, 3, 4]), np.array([2, 5, 100])
+    assert reward_check(reached, d0, clicks)
+    assert not reward_check(reached, d0, clicks, reward=lambda s, d, c: s * d / np.maximum(d, c) + 1e-6)
+    assert not reward_check(reached, d0, clicks, reward=lambda s, d, c: np.full(len(d), np.nan))
+    assert not reward_check(reached, d0, clicks, reward=lambda s, d, c: (s * d / np.maximum(d, c))[:2])
+
+
+def test_task_check_uses_real_start_and_target_nodes():
+    from nav_metrics import task_id
+    from nav_rl_prep import task_check
+
+    class Old:
+        task = np.array([task_id(1, 9), task_id(2, 9), task_id(3, 8)])
+        target = np.array([9, 9, 8])
+        d = np.array([2, 3, 2])
+
+    assert all(task_check([1, 2, 3], [9, 9, 8], [2, 3, 2], Old).values())
+    swapped = task_check([2, 1, 3], [9, 9, 8], [2, 3, 2], Old)  # starts exchanged within the same target
+    assert not swapped["task_ids"] and swapped["targets"] and swapped["d0"]
+    assert not task_check([1, 1, 3], [9, 9, 8], [2, 3, 2], Old)["unique"]
+
+
+def test_read_choices_old_and_new_layouts():
+    from nav_rl_prep import CHOICE_COLUMNS, read_choices
+
+    assert CHOICE_COLUMNS.count("clicks") == 1
+    new = {"choice_columns": np.array(["game", "clicks", "action"]), "choices": np.array([[0, 3, 1.0]])}
+    assert read_choices(new)["clicks"].tolist() == [3]
+    old = {"choice_columns": np.array(["game", "clicks", "action", "clicks"]), "choices": np.array([[0, 3, 1, 3.0]])}
+    assert list(read_choices(old)) == ["game", "clicks", "action"]
+    bad = {"choice_columns": old["choice_columns"], "choices": np.array([[0, 3, 1, 4.0]])}
+    with pytest.raises(ValueError):
+        read_choices(bad)

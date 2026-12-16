@@ -5,6 +5,8 @@
     python -m nav_rl_prep selection     # only the first_click control, 3,200 selection games, after the match
     python -m nav_rl_prep adapter       # Gymnasium adapter with fixed actions (a0, threshold) on the 800
                                         # calibration pairs, against the core's games (needs gymnasium)
+    python -m nav_rl_prep audit --out F # re-check the saved rl_prep_v1 runs (task identity, R2 return, column
+                                        # layout) without playing; writes the JSON file F (never overwritten)
 
 No policy is learned. The threshold tau is read from pre_rl_v1/threshold.json. Diagnostics (true distances) are
 computed outside the core by a hook, never passed to a policy. Outputs go to nav/rl_prep_v1 and are never
@@ -22,7 +24,10 @@ from nav_env import FEATURES, NavCore, decision_features, fixed_policy
 VERSION = "rl_prep_v1"
 SOURCE = "pre_rl_v1"
 PATH_CHECK = 40  # calibration pairs (lowest indices) whose full paths are compared with the old engine
-CHOICE_COLUMNS = ("game", "clicks", "agree", "action", *FEATURES, "d_current", "d_a0", "d_a1", "good_in_pool")
+# "clicks" appears once (inside FEATURES). Files written before 2026-12-17 (rl_prep_v1) carry it twice, also as the
+# second column; read_choices accepts both layouts after checking that the two copies are identical.
+CHOICE_COLUMNS = ("game", "agree", "action", *FEATURES, "d_current", "d_a0", "d_a1", "good_in_pool")
+ACTION_COLUMN = CHOICE_COLUMNS.index("action")
 GAME_COLUMNS = ("game", "reached", "reason", "clicks", "forward_choices", "policy_steps", "a1_first", "a1_later",
                 "path_checked", "path_equal")
 REASON_CODES = {"reached": 0, "budget": 1, "dead_end": 2, "no_options": 3}
@@ -48,8 +53,8 @@ class Diagnostics:
         d = self._dist[point.candidates]
         d_cur = self._dist[point.current]
         good = int(np.count_nonzero(np.isfinite(d) & (d == d_cur - 1))) if np.isfinite(d_cur) else 0
-        self.rows.append([self.game, point.clicks, float(point.agree), 0.0, *decision_features(point), d_cur, d[0],
-                          d[point.a1], good])
+        self.rows.append([self.game, float(point.agree), 0.0, *decision_features(point), d_cur, d[0], d[point.a1],
+                          good])
 
 
 def _play_chunk(task):
@@ -69,7 +74,7 @@ def _play_chunk(task):
         point = core.reset(s, t)
         while point is not None:
             action = policy(point)
-            diag.rows[-1][3] = float(action)
+            diag.rows[-1][ACTION_COLUMN] = float(action)
             if action == 1:
                 a1_first += point.clicks == 0
                 a1_later += point.clicks > 0
@@ -104,11 +109,51 @@ def run(pool, pairs, kind: str, tau: float | None, out: Path, check_paths: bool)
     return game_rows, choice_rows
 
 
-def match_old(kind: str, game_rows: np.ndarray, old_dir: Path, old_name: str, distances: np.ndarray) -> dict:
-    """Game by game against the pre_rl_v1 records: task order, success, reason, clicks, forward choices (old
-    'decisions'), policy steps (old rows with agree == 0), SPL and the gamma = 1 R2 return."""
+def read_choices(z) -> dict[str, np.ndarray]:
+    """Choice rows of a saved run as columns. Old layout (rl_prep_v1): 'clicks' twice; both copies must agree."""
+    names = [str(c) for c in z["choice_columns"]]
+    rows = z["choices"]
+    out: dict[str, np.ndarray] = {}
+    for i, c in enumerate(names):
+        if c in out:
+            if not np.array_equal(out[c], rows[:, i]):
+                raise ValueError(f"duplicate column {c!r} differs between its copies")
+            continue
+        out[c] = rows[:, i]
+    return out
+
+
+def reward_check(reached, d0, clicks, reward=None) -> bool:
+    """The gamma = 1 R2 return of every game, computed by nav_reward.r2 (or reward), equals the game's SPL from
+    nav_metrics.spl: same length, finite, numerically equal."""
+    import nav_reward
+    from nav_metrics import spl
+
+    reward = nav_reward.r2 if reward is None else reward
+    r = np.asarray(reward(np.asarray(reached, bool), np.asarray(d0), np.asarray(clicks)), dtype=np.float64)
+    v = np.asarray(spl(np.asarray(reached, bool), np.asarray(d0), np.asarray(clicks)), dtype=np.float64)
+    return bool(r.shape == v.shape == (len(np.asarray(d0)),) and np.isfinite(r).all() and np.isfinite(v).all()
+                and np.allclose(r, v, rtol=0, atol=1e-12))
+
+
+def task_check(starts, targets, distances, old) -> dict[str, bool]:
+    """Task identity from the real start and target nodes (not from the game number): anonymous ids, targets, d0,
+    uniqueness and order against an old record (NavRecords)."""
+    from nav_metrics import task_id
+
+    ids = np.array([task_id(int(s), int(t)) for s, t in zip(starts, targets, strict=True)])
+    return {"task_ids": bool(len(ids) == len(old.task) and np.array_equal(ids, old.task)),
+            "targets": bool(np.array_equal(np.asarray(targets), old.target)),
+            "d0": bool(np.array_equal(np.asarray(distances), old.d)),
+            "unique": bool(len(set(ids.tolist())) == len(ids))}
+
+
+def match_old(kind: str, game_rows: np.ndarray, old_dir: Path, old_name: str, pairs) -> dict:
+    """Game by game against the pre_rl_v1 records: task identity (start and target), success, reason, clicks,
+    forward choices (old 'decisions'), policy steps (old rows with agree == 0), SPL and the gamma = 1 R2 return."""
     from nav_metrics import NavRecords, spl
 
+    distances = np.asarray(pairs.distances)
     old = NavRecords.load(old_dir / f"{old_name}_games.npz")
     with np.load(old_dir / f"{old_name}_decisions.npz") as z:
         cols = {str(c): z["decisions"][:, i] for i, c in enumerate(z["columns"])}
@@ -118,6 +163,7 @@ def match_old(kind: str, game_rows: np.ndarray, old_dir: Path, old_name: str, di
     new_spl = spl(g["reached"].astype(bool), distances, g["clicks"])
     checks = {
         "games": bool(np.array_equal(g["game"], np.arange(len(old)))),
+        **task_check(pairs.starts, pairs.targets, distances, old),
         "reached": bool(np.array_equal(g["reached"].astype(bool), old.reached)),
         "reason": bool(np.array_equal(reasons, old.reason)),
         "clicks": bool(np.array_equal(g["clicks"], old.clicks)),
@@ -125,7 +171,7 @@ def match_old(kind: str, game_rows: np.ndarray, old_dir: Path, old_name: str, di
         "policy_steps_vs_old_disagreements": bool(np.array_equal(g["policy_steps"], steps_old)),
         "switches_vs_old_deviations": bool(np.array_equal(g["a1_first"] + g["a1_later"], old.deviations)),
         "spl": bool(np.allclose(new_spl, spl(old.reached, old.d, old.clicks))),
-        "r2_gamma1_equals_spl": True,  # R2 with gamma = 1 is the game's SPL by definition (nav_reward.r2)
+        "r2_gamma1_equals_spl": reward_check(g["reached"], distances, g["clicks"]),
     }
     checked = g["path_checked"] == 1
     checks["paths_checked"] = int(checked.sum())
@@ -174,8 +220,7 @@ def stage_calibration(args, out: Path, source: Path) -> None:
         for kind, old_name in (("a0", "a0"), ("a1", "a1"), ("threshold", "threshold_0"), ("first_click", None)):
             game_rows, _ = run(pool, pairs, kind, tau, cal, check_paths=True)
             if old_name is not None:
-                matches[kind] = match_old(kind, game_rows, source / "calibration", old_name,
-                                          np.asarray(pairs.distances))
+                matches[kind] = match_old(kind, game_rows, source / "calibration", old_name, pairs)
     write_json(cal / "match.json", {"tau": tau, "matches": matches,
                                     "all_ok": all(m["ok"] for m in matches.values())})
     files = {"calibration_pairs": source / "calibration" / "pairs.npz", "threshold": source / "threshold.json",
@@ -260,6 +305,56 @@ def stage_adapter(args, out: Path, source: Path) -> None:
     print(f"Saved: {target}")
 
 
+def audit_saved(out: Path, source: Path) -> dict:
+    """Re-checks every saved run of rl_prep_v1 without playing a game (prompt 07, three fixes)."""
+    from nav_metrics import NavRecords, sha256
+    from nav_rankers import ranker_dir
+    from nav_sets import load_development_set, load_pairs
+
+    plan = check_plan(out)
+    frozen = json.loads((source / "threshold.json").read_text(encoding="utf-8"))
+    cal_pairs = load_pairs(source / "calibration" / "pairs.npz")
+    sel_pairs = load_development_set("selection")
+    result: dict = {"identities": {
+        "analysis_plan_sha256": plan["sha256"], "threshold_sha256": sha256(source / "threshold.json"),
+        "tau": frozen["tau"], "random_control_p": frozen["random_control_p"],
+        "calibration_pairs_sha256": sha256(source / "calibration" / "pairs.npz"),
+        "reference_model_sha256": sha256(ranker_dir("rankers_v1") / "C_lambdarank.txt")}}
+
+    def load(split, name):
+        with np.load(out / split / f"{name}.npz") as z:
+            games = z["games"]
+            stored = (z["starts"], z["targets"], z["d"])
+            choices = read_choices(z)  # raises if the two 'clicks' copies differ
+        return games, stored, choices
+
+    runs = {}
+    for kind, old_name in (("a0", "a0"), ("a1", "a1"), ("threshold", "threshold_0")):
+        games, stored, choices = load("calibration", kind)
+        checks = match_old(kind, games, source / "calibration", old_name, cal_pairs)
+        checks["stored_pairs_equal"] = all(np.array_equal(a, b) for a, b in zip(
+            stored, (cal_pairs.starts, cal_pairs.targets, cal_pairs.distances), strict=True))
+        checks["choice_rows"] = int(len(choices["game"]))
+        runs[f"calibration/{kind}"] = checks
+    for split, pairs, old in (("calibration", cal_pairs, NavRecords.load(source / "calibration" / "a0_games.npz")),
+                              ("selection", sel_pairs, NavRecords.load(source / "selection" / "a0_games.npz"))):
+        games, stored, choices = load(split, "first_click")
+        g = {c: games[:, i] for i, c in enumerate(GAME_COLUMNS)}
+        checks = {"games": int(len(games)), "game_numbers": bool(np.array_equal(g["game"], np.arange(len(games)))),
+                  **task_check(pairs.starts, pairs.targets, pairs.distances, old),
+                  "stored_pairs_equal": all(np.array_equal(a, b) for a, b in zip(
+                      stored, (pairs.starts, pairs.targets, pairs.distances), strict=True)),
+                  "r2_gamma1_equals_spl": reward_check(g["reached"], np.asarray(pairs.distances), g["clicks"]),
+                  "choice_rows": int(len(choices["game"])),
+                  "no_switch_after_first_click": bool((choices["action"][choices["clicks"] > 0] == 0).all())}
+        checks["ok"] = all(v for v in checks.values() if isinstance(v, bool))
+        runs[f"{split}/first_click"] = checks
+    result["runs"] = runs
+    result["all_ok"] = all(r["ok"] for r in runs.values())
+    result["games_checked"] = int(sum(len(load(*k.split("/"))[0]) for k in runs))
+    return result
+
+
 def stage_selection(args, out: Path, source: Path) -> None:
     from concurrent.futures import ProcessPoolExecutor
 
@@ -288,7 +383,8 @@ def main(argv: list[str] | None = None) -> None:
     from nav_sets import nav_root
 
     parser = argparse.ArgumentParser(description="Fixed policies with the step-wise G1 core (no learning)")
-    parser.add_argument("stage", choices=("calibration", "selection", "adapter"))
+    parser.add_argument("stage", choices=("calibration", "selection", "adapter", "audit"))
+    parser.add_argument("--out", type=Path, help="audit: output JSON file")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--rankers", default="rankers_v1")
     args = parser.parse_args(argv)
@@ -297,6 +393,16 @@ def main(argv: list[str] | None = None) -> None:
         stage_calibration(args, out, source)
     elif args.stage == "adapter":
         stage_adapter(args, out, source)
+    elif args.stage == "audit":
+        from nav_metrics import write_json
+
+        if args.out is None or args.out.exists():
+            raise SystemExit("audit needs a new --out file")
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        result = audit_saved(out, source)
+        result["code_sha256"] = code_hashes()
+        write_json(args.out, result)
+        print(f"all ok: {result['all_ok']} ({result['games_checked']} games); saved: {args.out}")
     else:
         stage_selection(args, out, source)
 

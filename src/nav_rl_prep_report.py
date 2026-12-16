@@ -222,7 +222,7 @@ def main(argv: list[str] | None = None) -> None:
 
     from nav_metrics import write_json
     from nav_pre_rl import git_head
-    from nav_rl_prep import CHOICE_COLUMNS, GAME_COLUMNS, VERSION, check_plan, code_hashes
+    from nav_rl_prep import GAME_COLUMNS, VERSION, check_plan, code_hashes, read_choices
     from nav_sets import load_development_set, load_pairs, nav_root
 
     parser = argparse.ArgumentParser(description="Analyses of the final RL preparation")
@@ -247,7 +247,7 @@ def main(argv: list[str] | None = None) -> None:
     def new(split, name):
         with np.load(out / split / f"{name}.npz") as z:
             return ({c: z["games"][:, i] for i, c in enumerate(GAME_COLUMNS)},
-                    {c: z["choices"][:, i] for i, c in enumerate(CHOICE_COLUMNS)})
+                    read_choices(z))
 
     report: dict = {}
     # A1 ------------------------------------------------------------------------------------------------------

@@ -1,8 +1,9 @@
-# Yerel navigasyon araştırması: protokol TASLAĞI
+# Yerel navigasyon araştırması: protokol
 
-> **TASLAK — onaylanmadı.** Bu belge önerileri ve seçenekleri içerir. Kapsam, hipotezler, örneklem sayıları ve
-> karar kuralları kullanıcı onayıyla kesinleşecek (10. bölüm). Onaydan önce hiçbir kilitli küme üretilmez, hiçbir
-> model eğitilmez ve yeni teyit ya da test kümelerinde hiçbir ajan oynatılmaz.
+> **Onaylandı (16 Aralık 2026).** Kullanıcı 10. bölümdeki önerilerin hepsini, 2. bölümdeki araştırma sorusu
+> eşlemesini ve test hedeflerinin yeni çiftlerle yeniden kullanılmasını onayladı. Bu tarihten sonra yapılan
+> değişiklikler 11. bölümde gerekçesiyle kaydedilir. Teyit ve test kümelerinde ajanlar, karar kuralları bu belgede
+> yazılı olarak, birer kez oynatılır.
 
 Hazırlık paketinin raporu (5. aşama kayıt denetimi, altyapı, testler, pilot ve güç analizi) belgenin sonunda,
 Ek A'dadır.
@@ -28,7 +29,7 @@ Planın araştırma sorularından depoda üçünün konusu açıkça görülüyo
 - AS3: metin temsili;
 - AS4: insanlarla ve West–Leskovec ile karşılaştırma.
 
-Planın AS1 ve AS5 sorularının metni depodaki belgelerde yok; aşağıdaki eşleme bu yüzden onay bekliyor.
+Planın AS1 ve AS5 sorularının metni depodaki belgelerde yok; aşağıdaki eşleme 16 Aralık 2026'da onaylandı.
 
 | Bu araştırma | Konu | Planın sorusuyla ilişkisi |
 |---|---|---|
@@ -122,14 +123,17 @@ yeniden kullanmak ile aynı görev çiftlerini yeniden kullanmak farklı şeyler
 - **Eğitim sızıntısı** yalnız eğitim hedeflerinin değerlendirmeye girmesidir; bu otomatik olarak engellenir
   (bkz. "Kesişim denetimi").
 
-### Önerilen kümeler (onay bekliyor)
+### Kümeler (onaylandı)
 
 | Küme | Hedefler | Kullanım |
 |---|---|---|
 | Pilot (`nav/pilot_v1`) | Doğrulama A yarısından 120 hedef | Geliştirme; kilitli kümelerden dışlanır |
-| Seçim | Doğrulama A yarısı (pilot çiftleri hariç) | Model ve eşik seçimi, tekrarlanabilir |
-| Teyit | Doğrulama B yarısı | Bir kez |
-| Test | Test hedefleri | Bir kez; hedeflerin daha önce kullanıldığı açıkça raporlanır |
+| Seçim | Doğrulama A yarısından 800 hedef (pilot hedefleri hariç) × 4 ana katman × 1 çift | Model ve eşik seçimi, tekrarlanabilir |
+| Teyit | Doğrulama B yarısından 800 hedef × 4 × 1 = 3.200 çift | Bir kez |
+| Test | Test hedeflerinden 800 hedef × 4 × 1 = 3.200 çift | Bir kez; hedeflerin daha önce kullanıldığı açıkça raporlanır |
+
+Seçim kümesinin büyüklüğü (800 hedef) teyit ve testle aynı tutuldu; bu, onaylanan örneklem kararının seçim
+kümesine uygulanmasıdır.
 
 Alternatif: test hedeflerinden, 5. aşamanın testlerinde hiç kullanılmamış olanlar (en çok 419) ayrılabilir. Bu
 daha temiz ama küçük bir kümedir (10. bölüm, karar 6).
@@ -240,7 +244,7 @@ Ek A.6'daki pilot ve simülasyona göre (vekil fark: LightGBM ile TF-IDF sırala
 - **Duyarlılık:** Vekil farkın varyansı gerçek RL farkınınkinden farklı olabilir. Varyans iki katına çıkarsa,
   800 hedefte Δ = 0,03'ün gücü %96'dan %74'e düşer.
 
-## 10. Karar tablosu
+## 10. Karar tablosu (16 Aralık 2026'da önerilerin hepsi onaylandı)
 
 | # | Karar | Önerim | Alternatif | Maliyet ve etkisi |
 |---|---|---|---|---|
@@ -254,6 +258,10 @@ Ek A.6'daki pilot ve simülasyona göre (vekil fark: LightGBM ile TF-IDF sırala
 | 8 | Geri dönüş koşulları | G1 ana koşul; G2b ikincil (geri dönüşün değeri için). G2a yalnız raporda | G1/G2a/G2b'nin üçü de tam ızgara | Pilotta hiç çıkmaz olmadı: G2a, G1 ile birebir aynı oynadı (Ek A.6). G2a'yı ayrı koşul tutmak ızgarayı boşuna büyütür |
 | 9 | Yapısal özellik | Tek bir derece çıkarma deneyi | PageRank'i yeni önsel olarak eklemek | PageRank yeni bir özelliktir ve ayrı raporlanmalı |
 | 10 | Başarı kaybı sınırı | RL − referans başarı farkının %95 alt sınırı ≥ −2 puan | −1 puan | −1 puan, aynı hedef sayısında daha sık "sınır sağlanmadı" sonucu verir |
+
+## 11. Onaydan sonraki değişiklikler
+
+(Henüz yok.)
 
 ## Ek A. Hazırlık paketinin raporu (16 Aralık 2026)
 

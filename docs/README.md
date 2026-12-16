@@ -16,7 +16,7 @@ içerir.
 | [RL öncesi dört deney](rl-oncesi-deneyler.md) | Eşleştirilmiş SARSA karşılaştırması, Türkçe gömmeler, göz atmanın öğrenilebilirliği ve canlı maliyet ölçümü |
 | [Wikispeedia’da bağlantı sıralaması](wikispeedia-siralama.md) | LambdaRank, MiniLM ve E5 karşılaştırması ile SARSA’nın uzun rotalarının incelenmesi |
 | [Wikispeedia’da tekrarsız arama](wikispeedia-tekrarsiz-arama.md) | Aynı görevlerde orijinal SARSA, tekrarsız SARSA ve LambdaRank + MiniLM karşılaştırması |
-| [navigasyon-protokolu.md](navigasyon-protokolu.md) | **TASLAK:** Türkçe grafta yerel navigasyon araştırmasının protokolü; ekinde 5. aşama kayıt denetimi, navigasyon altyapısı ve güç analizi pilotu |
+| [navigasyon-protokolu.md](navigasyon-protokolu.md) | Türkçe grafta yerel navigasyon araştırmasının protokolü (16 Aralık 2026'da onaylandı); ekinde 5. aşama kayıt denetimi, navigasyon altyapısı ve güç analizi pilotu |
 
 ## Aşamaların durumu
 

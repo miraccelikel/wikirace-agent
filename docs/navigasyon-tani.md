@@ -18,7 +18,7 @@ Amaç: mevcut ajanların tıklamaları nerede kaybettiğini bulmak ve üçüncü
 2. **Kaybedilen oyunlar hedefe yaklaşıyor ama son kapıyı bulamıyor.** Hiç göz atmayan ajanın 785 kayıp oyunundan
    649'u d = 2 olan bir sayfaya ulaşıyor. O sayfalarda hedefe bağlanan bağlantı genellikle tek (medyan 1). Bu
    bağlantı ilk 10 adayın arasında yalnız %10'unda; tam sıralamadaki medyan sırası yaklaşık 220–255 bağlantı
-   arasında 60.
+   arasında 61 (ilk aday = 1).
 3. **Aday sınırından çok sıralama kalitesi belirleyici.** Aynı ilk 10 aday içinde gerçek BFS uzaklığıyla seçen
    kâhinin eşit katmanlı SPL'si 0,704, başarısı 0,889. Aynı adaylarla açgözlü LightGBM'de bunlar 0,418 ve 0,755.
    Kâhin k = 20'de 0,782 / 0,940, k = 50'de 0,871 / 0,988, bütün bağlantılarla 1 / 1.
@@ -95,7 +95,7 @@ adayın hepsini seçim kümesinde oynatır; 2 × 2 tablo bu çıktıdan okunabil
   Recall@1'de +0,034, Recall@10'da +0,014. Bunların oyun SPL'sine ve kayıplara yansıyıp yansımadığı bilinmiyor.
 - **Bilge son yaklaşmada yardımcı oluyor mu?** Tanıda bir işaret var. Bilge başlık puanıyla oynayan açgözlü
   ajan, kayıp oyunlarda d = 2 sayfalarında hedefe bağlanan bağlantıyı daha sık aday yapıyor (%23'e karşı %9–12;
-  medyan sırası 27'ye karşı 60). Giriş derecesi 1 olan hedeflerde de daha az kaybediyor (%55'e karşı %67–84).
+  medyan sırası 28'e karşı 61; ilk aday = 1). Giriş derecesi 1 olan hedeflerde de daha az kaybediyor (%55'e karşı %67–84).
   Ancak bunlar farklı ajanların farklı durumlarında ölçüldü. Bilge'nin uzak katmanlarda zayıf olması (SPL 0,31–0,34)
   birleştirilmiş modelde de sürer mi, belli değil.
 - **RL yeniden eğitilmeli mi?** RL ajanları 4. aşama sıralayıcısıyla eğitildi. Yeni bir sıralayıcıyla çalışmaları
@@ -142,7 +142,7 @@ adayın hepsini seçim kümesinde oynatır; 2 × 2 tablo bu çıktıdan okunabil
 - **Testler.** `tests/test_nav_diagnosis.py` (10 test). Bunlar şunları doğruluyor:
   - kayıtlı oyunların ortamla aynı olması;
   - karar türlerinin ayrışması;
-  - karşıolgusal dallanmanın oyunu yeniden üretmesi;
+  - karşıolgusal dallanmanın oyunun başarı, tık ve göz atma toplamlarını yeniden üretmesi;
   - bütün bağlantıları gören kâhinin en kısa yolu bulması.
 
 ## 2. Mevcut ajanların dökümü
@@ -217,7 +217,7 @@ seçenek yok" da hiç görülmedi.
 | B2 c = 0,03 (3 tohum ortalaması) | 130, 144, 146 | 0,72 / 0,55 / 0,41 / 0,39 / 0,18 / 0,05 |
 | Bilge açgözlü | 131 | 0,55 / 0,45 / 0,34 / 0,38 / 0,22 / 0,08 |
 
-Giriş derecesi sınıflarındaki oyun sayıları: 128 / 92 / 292 / 420 / 984 / 1.284.
+Giriş derecesi sınıflarındaki oyun ve hedef sayıları: 128 / 92 / 292 / 420 / 984 / 1.284 oyun; 32 / 23 / 73 / 105 / 246 / 321 hedef. Giriş derecesi 1 olan grup yalnız 32 hedeften oluşuyor.
 
 ```mermaid
 xychart-beta
@@ -242,9 +242,9 @@ xychart-beta
   - LightGBM ajanlarında %9–12;
   - Bilge açgözlüde %23;
   - TF-IDF açgözlüde %12.
-- Tam sıralamadaki sırasının çeyrekleri:
-  - LightGBM: 25 / 60 / 122;
-  - Bilge: 10 / 27 / 54.
+- Tam sıralamadaki sırasının çeyrekleri (ilk aday = 1):
+  - LightGBM, hiç göz atmayan: 26 / 61 / 123;
+  - Bilge: 11 / 28 / 55.
 
 ### 2.4 Kararların türleri ve ilk yanlış adım
 
@@ -345,7 +345,7 @@ Diğer tohumlarda da ilk adımlardaki sapmalar daha isabetli. Sapma oranının k
   başına bir karar.
 - Durum birebir kopyalandı ve iki dal oynandı: RL'nin kendi tıkı ve zorlanan ilk aday. İki dal da aynı dondurulmuş
   politikayla devam etti.
-- Tekrar oynatma 9.975 örneğin hepsinde özgün oyunu birebir yeniden üretti.
+- Tekrar oynatılan dal 9.975 örneğin hepsinde özgün oyunun başarısını, tık sayısını ve göz atma sayısını yeniden üretti (`reproduced`). Yol kaydı tutulmadığı için tam yol eşitliği ayrıca doğrulanmadı.
 - İki dalda da çıkmaz görülmedi.
 - Aralıklar hedef kümeli bootstrap'la (1.000 yeniden örnek) hesaplandı.
 
@@ -447,3 +447,17 @@ xychart-beta
   farklı olabilir (örneğin başlık türü, alt grafiğe nasıl girdikleri).
 - Karşıolgusal dallanma oyun başına tek kararı örnekliyor ve yalnız göz atılmamış sayfaları kapsıyor. Göz atılan
   sayfalardaki sapmalar bu analizin dışında.
+
+## 6. Düzeltmeler (üçüncü paket başında, 16 Aralık 2026)
+
+Üçüncü paketin istemi ve Codex'in bağımsız kontrol betiği (`paket2-kontrol.py`) doğrultusunda denetlendi:
+
+- **Sıra numaraları.** `best_good_rank` sıfır tabanlıdır (0 = ilk aday). İnsanlara gösterilen sıralar artık tek
+  tabanlı: medyan 60 → 61, çeyrekler 25/60/122 → 26/61/123, Bilge 10/27/54 → 11/28/55. −1 "iyi bağlantı yok"
+  anlamında kalıyor. İlk k kapsama oranları zaten "sıra < k" ile hesaplanmıştı ve değişmedi.
+- **Tekrar üretme.** `reproduced` alanı yalnız başarı, tık ve göz atma toplamlarının eşleşmesini doğrular; yol
+  eşitliği kaydedilmedi. Metin buna göre daraltıldı.
+- **Hedef sayıları.** Giriş derecesi sınıflarına hedef sayıları eklendi. Derecesi 1 olan grup 32 hedeften oluşuyor.
+- **Bağımsız kontrol.** Betiğin bütün çıktıları bu dosyadaki sayılarla uyumlu. Örneğin: hiç göz atmayan ajanda dört
+  oyunun dördü kaybedilen 181 hedef ve bunlardaki 724 kayıp (785 kayıptan); kayıp oyunlarda d = 2'deki tek tabanlı
+  medyan sıra 61 (Bilge 28).

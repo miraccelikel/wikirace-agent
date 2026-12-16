@@ -403,3 +403,37 @@ def test_the_three_sets_are_disjoint_and_avoid_earlier_pairs_and_pilot_targets(l
         assert not targets & {20, 21} and not targets & set(range(20))
     assert set(sets["test"].pairs.targets.tolist()) <= set(range(44, 60))
     assert not set(sets["selection"].pairs.targets.tolist()) & set(sets["confirmation"].pairs.targets.tolist())
+
+
+# --- nav_rankers (AS1, AS2) -------------------------------------------------------------------------------------
+def toy_examples(n_states: int, seed: int):
+    """States with 6 candidates; feature 0 is a noisy signal of the distance."""
+    from nav_rankers import TitleExamples
+
+    rng = np.random.default_rng(seed)
+    current = rng.integers(2, 5, n_states).astype(np.float32)
+    distance = (current[:, None] + rng.integers(-1, 2, (n_states, 6))).astype(np.float32).ravel()
+    signal = -distance + rng.normal(0, 0.3, distance.size)
+    names = ["tfidf_title_sim", "tfidf_page_sim", "log_degree", "step"]
+    features = np.column_stack([signal, rng.normal(size=distance.size), rng.normal(size=distance.size),
+                                np.zeros(distance.size)]).astype(np.float32)
+    return TitleExamples(features, names, distance, np.repeat(np.arange(n_states), 6).astype(np.int32), current)
+
+
+def test_ranker_labels_metrics_and_both_objectives_learn_the_signal():
+    from nav_rankers import REPRESENTATIONS, offline_metrics, scores_from, title_columns, train_model
+
+    assert title_columns(("tfidf", "bilge")) == ["tfidf_title_sim", "bilge_title_sim", "tfidf_page_sim",
+                                                 "bilge_page_sim", "log_degree", "step"]
+    assert REPRESENTATIONS["D"] == ("tfidf", "bilge") and "bilge" in REPRESENTATIONS["C"]
+    train, valid = toy_examples(400, 0), toy_examples(200, 1)
+    rel = train.relevance()
+    current = train.current_distance[train.state]
+    assert np.all(rel[train.distance == current - 1] == 2) and np.all(rel[train.distance > current] == 0)
+    for objective in ("regression", "lambdarank"):
+        model = train_model(train, valid, ("tfidf",), objective, seed=0)
+        scores = scores_from(model, valid.columns(("tfidf",)), objective)
+        m = offline_metrics(valid, scores)
+        assert m["recall_at_1_given_good"] > 0.8  # the noisy signal is learned, higher score = closer
+        assert m["recall_at_50"] == m["states_with_good_link"]
+        assert m["recall_at_1"] <= m["recall_at_5"] <= m["recall_at_10"]

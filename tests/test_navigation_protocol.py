@@ -386,3 +386,20 @@ def test_g1_greedy_plays_the_games_of_game_py():
         old = play_game(graph, info, TitleGreedyAgent(), start, target, 30, np.random.default_rng(0))
         new = play(graph, info, first_candidate, start, target, "g1", max_clicks=30)
         assert (new.path, new.reached, new.clicks) == (old.path, old.reached, old.clicks)
+
+
+def test_the_three_sets_are_disjoint_and_avoid_earlier_pairs_and_pilot_targets(ladder):
+    from nav_sets import draw_sets
+
+    splits = {"train": np.arange(0, 20), "validation": np.arange(20, 44), "test": np.arange(44, 60)}
+    earlier = [Pairs(np.array([0, 1]), np.array([50, 51]), np.array([3, 3]))]
+    sets = draw_sets(ladder, splits, earlier, pilot_targets={20, 21}, n_targets=5)
+    seen = {(0, 50), (1, 51)}
+    for drawn in sets.values():
+        pairs = set(zip(drawn.pairs.starts.tolist(), drawn.pairs.targets.tolist(), strict=True))
+        assert not pairs & seen and len(pairs) == 20
+        seen |= pairs
+        targets = set(drawn.pairs.targets.tolist())
+        assert not targets & {20, 21} and not targets & set(range(20))
+    assert set(sets["test"].pairs.targets.tolist()) <= set(range(44, 60))
+    assert not set(sets["selection"].pairs.targets.tolist()) & set(sets["confirmation"].pairs.targets.tolist())

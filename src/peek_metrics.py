@@ -13,6 +13,14 @@ records:
   observation);
 - wasted peeks: peeks on pages where the agent clicked the first candidate anyway.
 
+Two further counts keep apart what the shares above mix (decision_summary, not part of summary so that earlier
+records keep their keys):
+
+- changed / helped / hurt on peek pages only (the rest are on pages without a peek);
+- closer / farther than the current page: the clicked candidate's BFS distance compared with the current page's
+  (every decision, whichever candidate was clicked). helped / hurt compare with the first candidate instead, so
+  a click can be "hurt" and still keep the distance of the current page.
+
 paired_breakdown splits a penalized cost difference between two agents on the same pairs into the peek cost,
 clicks in games both agents won, and the games where at least one lost (the parts add up to the total).
 """
@@ -44,10 +52,17 @@ class GameMetrics:
     hurt: np.ndarray
     wasted_peeks: np.ndarray
     max_clicks: int = 100
+    # Optional counts (None in records built without them; see decision_summary)
+    changed_peeked: np.ndarray | None = None
+    helped_peeked: np.ndarray | None = None
+    hurt_peeked: np.ndarray | None = None
+    closer: np.ndarray | None = None
+    farther: np.ndarray | None = None
 
     @classmethod
     def concatenate(cls, parts: list["GameMetrics"]) -> "GameMetrics":
-        arrays = {f.name: np.concatenate([getattr(p, f.name) for p in parts])
+        arrays = {f.name: None if getattr(parts[0], f.name) is None
+                  else np.concatenate([getattr(p, f.name) for p in parts])
                   for f in fields(cls) if f.name != "max_clicks"}
         return cls(**arrays, max_clicks=parts[0].max_clicks)
 
@@ -59,6 +74,24 @@ class GameMetrics:
         return self.penalized_clicks() + c * self.peeks
 
 
+DECISION_COUNTS = ("changed", "helped", "hurt", "changed_peeked", "helped_peeked", "hurt_peeked", "closer",
+                   "farther")
+
+
+def classify_decision(current: float, first: float, chosen: float, chosen_index: int, peeked: bool) -> dict[str, int]:
+    """The counts one click decision adds (BFS distances to the target; unreachable = inf).
+
+    changed / helped / hurt compare the clicked candidate with the title ranking's first candidate; closer /
+    farther compare it with the current page. The *_peeked counts are the same comparisons on a page where the
+    agent peeked."""
+    changed = int(chosen_index != 0)
+    helped = int(changed and chosen < first)
+    hurt = int(changed and chosen > first)
+    return {"changed": changed, "helped": helped, "hurt": hurt,
+            "changed_peeked": changed * peeked, "helped_peeked": helped * peeked, "hurt_peeked": hurt * peeked,
+            "closer": int(chosen < current), "farther": int(chosen > current)}
+
+
 def play_measured(env: "PeekEnv", policy: Policy, starts: np.ndarray, targets: np.ndarray) -> GameMetrics:
     """Plays every pair with policy(observation, mask) -> action and records the metrics above."""
     rows = []
@@ -68,7 +101,8 @@ def play_measured(env: "PeekEnv", policy: Policy, starts: np.ndarray, targets: n
         distance = env.graph.distances_to(target).astype(np.float64) if not done else None
         if distance is not None:
             distance[distance < 0] = np.inf
-        decisions = peek_pages = changed = helped = hurt = wasted = 0
+        decisions = peek_pages = wasted = 0
+        counts = dict.fromkeys(DECISION_COUNTS, 0)
         while not done:
             action = policy(obs, env.action_masks())
             if action < env.k:
@@ -77,15 +111,16 @@ def play_measured(env: "PeekEnv", policy: Policy, starts: np.ndarray, targets: n
                 peek_pages += page_peeks > 0
                 if action == 0:
                     wasted += page_peeks
-                else:
-                    changed += 1
-                    chosen, first = distance[env.candidates[action]], distance[env.candidates[0]]
-                    helped += chosen < first
-                    hurt += chosen > first
+                step = classify_decision(distance[env.current], distance[env.candidates[0]],
+                                         distance[env.candidates[action]], action, page_peeks > 0)
+                for key, value in step.items():
+                    counts[key] += value
             obs, _, done, _, _ = env.step(action)
-        rows.append((env.reached, env.clicks, env.peeks, decisions, peek_pages, changed, helped, hurt, wasted))
-    columns = np.array(rows, dtype=np.int64).reshape(-1, 9).T
-    return GameMetrics(columns[0].astype(bool), *columns[1:], max_clicks=env.max_clicks)
+        rows.append((env.reached, env.clicks, env.peeks, decisions, peek_pages, counts["changed"], counts["helped"],
+                     counts["hurt"], wasted, *(counts[key] for key in DECISION_COUNTS[3:])))
+    columns = np.array(rows, dtype=np.int64).reshape(-1, 14).T
+    return GameMetrics(columns[0].astype(bool), *columns[1:9], max_clicks=env.max_clicks,
+                       **dict(zip(DECISION_COUNTS[3:], columns[9:], strict=True)))
 
 
 def agent_policy(env: "PeekEnv", agent) -> Policy:
@@ -134,6 +169,39 @@ def summary(m: GameMetrics, c: float) -> dict[str, float]:
         "helped_share": float(m.helped.sum() / changed),
         "hurt_share": float(m.hurt.sum() / changed),
         "wasted_peek_share": float(m.wasted_peeks.sum() / peeks),
+    }
+
+
+def decision_summary(m: GameMetrics) -> dict[str, float]:
+    """Decision counts with their denominators kept apart (totals over all games).
+
+    Shares of changed decisions are given separately for pages with and without a peek, and the comparison with
+    the current page separately from the comparison with the first candidate. Needs the optional counts."""
+    if m.changed_peeked is None:
+        raise ValueError("Bu kayıtta ayrıntılı karar sayıları yok")
+    total = {name: int(getattr(m, name).sum()) for name in ("decisions", "peek_pages", "changed", "helped", "hurt",
+                                                             *DECISION_COUNTS[3:])}
+    unpeeked = {"decisions": total["decisions"] - total["peek_pages"],
+                "changed": total["changed"] - total["changed_peeked"],
+                "helped": total["helped"] - total["helped_peeked"],
+                "hurt": total["hurt"] - total["hurt_peeked"]}
+
+    def share(a: int, b: int) -> float:
+        return a / b if b else float("nan")
+
+    return {
+        **total,
+        "changed_unpeeked": unpeeked["changed"],
+        "helped_unpeeked": unpeeked["helped"],
+        "hurt_unpeeked": unpeeked["hurt"],
+        "changed_share_peek_pages": share(total["changed_peeked"], total["peek_pages"]),
+        "changed_share_other_pages": share(unpeeked["changed"], unpeeked["decisions"]),
+        "helped_share_peek_pages": share(total["helped_peeked"], total["changed_peeked"]),
+        "hurt_share_peek_pages": share(total["hurt_peeked"], total["changed_peeked"]),
+        "helped_share_other_pages": share(unpeeked["helped"], unpeeked["changed"]),
+        "hurt_share_other_pages": share(unpeeked["hurt"], unpeeked["changed"]),
+        "closer_share": share(total["closer"], total["decisions"]),
+        "farther_share": share(total["farther"], total["decisions"]),
     }
 
 

@@ -1,9 +1,11 @@
 # Yerel navigasyon araştırması: protokol
 
-> **Onaylandı (16 Aralık 2026).** Kullanıcı 10. bölümdeki önerilerin hepsini, 2. bölümdeki araştırma sorusu
-> eşlemesini ve test hedeflerinin yeni çiftlerle yeniden kullanılmasını onayladı. Bu tarihten sonra yapılan
-> değişiklikler 11. bölümde gerekçesiyle kaydedilir. Teyit ve test kümelerinde ajanlar, karar kuralları bu belgede
-> yazılı olarak, birer kez oynatılır.
+> **Revizyon taslağı v2 (16 Aralık 2026) — onay bekliyor.** İlk taslağın karar tablosu 16 Aralık'ta onaylanmıştı
+> (commit `69d7856`). Ardından gelen "birinci onay öncesi revizyon" isteği, protokolün henüz onaylanmadığını ve
+> önce revize edilmesini istedi. Bu sürüm o isteği uygular: özgün araştırma sorularının eşlemesi, düzeltilmiş
+> pilot yorumları, iki koşulu birlikte sınayan güç hesabı ve güncel karar tablosu (10. bölüm). Açık onaya kadar
+> hiçbir küme yeniden üretilmez ve teyit ya da test kümelerinde hiçbir ajan oynatılmaz. Revizyon isteğinden önce
+> yapılan işler 11. bölümde.
 
 Hazırlık paketinin raporu (5. aşama kayıt denetimi, altyapı, testler, pilot ve güç analizi) belgenin sonunda,
 Ek A'dadır.
@@ -21,35 +23,48 @@ bilgiyle navigasyonun ne kadar iyileştirilebileceği ve bu iyileşmenin hangi b
 
 5. aşamanın kayıtları, kapısı ve test kümesi değiştirilmez.
 
-## 2. Araştırma soruları
+## 2. Araştırma soruları ve kaynak eşlemesi
 
-Planın araştırma sorularından depoda üçünün konusu açıkça görülüyor:
+**Kaynaklar.** Özgün proje belgesinin 2. sayfası (*Wikirace Agent (Bilgi Maliyetli)*) ve geliştirme planının 6.
+sayfası (7. aşama, Değerlendirme). Proje sahibinin yerel PDF kopyaları 16 Aralık 2026'da metin olarak okundu ve
+aşağıdaki özetle karşılaştırıldı. Özgün AS1–AS5 numaraları değişmez.
 
-- AS2: c'ye göre strateji değişimi;
-- AS3: metin temsili;
-- AS4: insanlarla ve West–Leskovec ile karşılaştırma.
-
-Planın AS1 ve AS5 sorularının metni depodaki belgelerde yok; aşağıdaki eşleme 16 Aralık 2026'da onaylandı.
-
-| Bu araştırma | Konu | Planın sorusuyla ilişkisi |
+| Özgün soru | Kapsam (özgün belgelerin özeti) | Bu araştırmayla ilişkisi |
 |---|---|---|
-| AS1 | Metin temsili: TF-IDF, mevcut çoklu temsil ve Bilge eklemesi navigasyonu ne kadar değiştiriyor? | Planın AS3'ü |
-| AS2 | Öğrenilmiş sıralama: mesafe regresyonu ile sıralama amacı (LambdaRank) | Yeni (Wikispeedia'daki tekrarsız deneyin Türkçe karşılığı) |
-| AS3 | Aday havuzu ve geri dönüş: ilk k sınırı ve G1/G2a/G2b kuralları | Yeni |
-| AS4 | RL'nin katkısı ve uzaklıkla etkileşimi | Planın 5. aşamasının navigasyon tarafı |
-| AS5 | Navigasyon davranışı: optimum, ek yük, kayıp nedeni, geri dönüş | Planın AS4'ündeki ek yük ölçüleri |
-| AS6 | Ücretli bilginin değeri: güçlü temsil varken girişe göz atmanın değeri | Planın AS2'si ve 3. aşamadaki Bilge bulgusu |
+| AS1 | RL ajanı, göz atma kuralı sabit ajanlardan (hiç, hep, eşik) daha düşük toplam maliyete aynı ya da daha yüksek başarıyla ulaşır mı? Plan, zorluk seviyesine göre kırılım da istiyor. | 5. aşamanın maliyet kapısı sağlandı. "Aynı ya da daha yüksek başarı" koşulu ve zorluk kırılımı ayrıca değerlendirilmeli; bu revizyonda ölçülmedi. N4 bu soruyu tek başına yanıtlamaz. |
+| AS2 | c arttıkça öğrenilen strateji: göz atma oranı, yol uzunluğu (planda tıklama sayısı), genel maddelere yönelme | N5 (davranış) ve N6 (ekonomik değer) |
+| AS3 | TF-IDF, çok dilli ve BERTurk temsillerinde başlık–giriş bilgi farkı ve göz atmanın değeri | N1 ve N6. Bilge ek bir temsildir. |
+| AS4 | Wikispeedia'da insanlara ve yayımlanmış ajanlara göre tıklama bazında konum; West–Leskovec SARSA ajanının yeniden üretimiyle doğrudan kıyas | Ayrı tarihsel karşılaştırma. Türkçe SPL sonucu bu soruyu kapatmaz. |
+| AS5 | Canlı Türkçe Vikipedi'de saf ajana göre istek ve bayt tasarrufu; dökümden canlıya geçişte başarı değişimi | Canlı uygulama ve nihai değerlendirme kapsamında açık kalır. |
 
-Türkçe grafta insan verisi yok; bu araştırma insanlarla karşılaştırma taahhüt etmez. Wikispeedia'daki insan
-karşılaştırması tarihsel referans olarak kalır.
+Yeni alt sorular:
+
+| No | Soru | İlk taslaktaki adı |
+|---|---|---|
+| N1 | Metin temsili: TF-IDF, mevcut çoklu temsil ve Bilge eklemesi navigasyonu ne kadar değiştiriyor? | AS1 |
+| N2 | Sıralama amacı: mesafe regresyonu ve LambdaRank | AS2 |
+| N3 | Aday havuzu (ilk k) ve geri dönüş kuralları (G1, G2a, G2b) | AS3 |
+| N4 | Navigasyon RL'inin seçilen denetimli referansa göre katkısı ve uzaklıkla etkileşimi | AS4 |
+| N5 | Navigasyon davranışı: optimum, ek yük, kayıp nedeni, geri dönüş, merkezî madde | AS5 |
+| N6 | Ücretli bilginin (adayın giriş metni) değeri, güçlü temsil varken | AS6 |
+
+**Ad çakışması notu.** İlk taslak ve sonraki promptlar navigasyon soruları için AS1–AS6 adlarını kullandı.
+
+- Bu belgede ve sonraki promptlarda geçen "AS4 referansı", N4 için seçilen denetimli sıralayıcıdır. Özgün AS4
+  (Wikispeedia ve West–Leskovec kıyası) ile ilgisi yoktur.
+- `nav_rankers.py`'nin ilk sürümü ve commit `153a420`'nin iletisi "AS1/AS2" der; bunlar N1 ve N2'dir. Modülün
+  açıklaması güncellendi; commit iletisi değiştirilmedi.
+- Özgün soruları değiştirmek önerilmiyor.
+
+Türkçe grafta insan verisi yok; bu araştırma Türkçe grafta insanlarla karşılaştırma taahhüt etmez.
 
 ## 3. Oyun koşulları ve bilgi rejimi
 
 | Koşul | Kural | Kod |
 |---|---|---|
 | G1 | Mevcut oyun: geri dönüş yok, çıkmaz kayıptır | `nav_game.play(mode="g1")` |
-| G2a | Çıkmazda zorunlu geri dönüş; başka geri dönüş yok | `mode="g2a"` |
-| G2b | G2a + ileri aday varken isteğe bağlı geri dönüş | `mode="g2b"` |
+| G2a | Çıkmazda zorunlu geri dönüş; başka geri dönüş yok. G1 ile aynı deterministik sıralayıcıyla tanı kontrolü | `mode="g2a"` |
+| G2b | G2a + ileri aday varken isteğe bağlı geri dönüş; önceden sabitlenmiş tek kural, ızgara yok | `mode="g2b"` |
 | G3 | West–Leskovec Algoritma 1 (yığın, bütün komşular, geri dönüş sayılmaz) | `westleskovec.py`, yalnız tarihsel referans |
 
 Ortak kurallar:
@@ -64,12 +79,15 @@ Ortak kurallar:
   - başlangıçta seçenek kalmaması (G2'de arama başlangıca dönüp tükenmesi de buna dahil);
   - çıkmaz (yalnız G1);
   - bütçe.
+- Oyunun çıkmazla bitmesi ile bir ara adımda ziyaret edilmemiş bağlantı kalmaması farklı olaylardır. İkincisi
+  G2'de zorunlu geri dönüşe yol açar ve oyun kazanılabilir; bu yüzden geri dönüşler ve zorunlu geri dönüşler kayıp
+  nedeninden ayrı sayılır.
 
 Bilgi rejimi (önerilen, mevcut `information.py` ve `features.py` ile karşılaştırılabilir):
 
 - **Ücretsiz:** hedefin girişi (mevcut kodda hedefin girişi her puanda kullanılıyor; bu korunur), mevcut sayfanın
   girişi ve görünen bağlantı başlıkları.
-- **Kapalı:** ziyaret edilmemiş adayın girişi. Navigasyonda göz atma eylemi yoktur; ücretli bilgi yalnız AS6'da
+- **Kapalı:** ziyaret edilmemiş adayın girişi. Navigasyonda göz atma eylemi yoktur; ücretli bilgi yalnız N6'da
   ayrı ele alınır.
 - **Yapısal önsel:** mevcut `log_degree` çıkış derecesidir. PageRank kullanılırsa yeni bir yapısal önsel olarak
   bildirilir. Önerim, bütün ızgarayı ikiye katlamadan tek bir yapısal özellik çıkarma deneyi yapmak: en iyi
@@ -123,20 +141,52 @@ yeniden kullanmak ile aynı görev çiftlerini yeniden kullanmak farklı şeyler
 - **Eğitim sızıntısı** yalnız eğitim hedeflerinin değerlendirmeye girmesidir; bu otomatik olarak engellenir
   (bkz. "Kesişim denetimi").
 
-### Kümeler (onaylandı)
+### Kümeler (öneri; onay bekliyor)
 
 | Küme | Hedefler | Kullanım |
 |---|---|---|
 | Pilot (`nav/pilot_v1`) | Doğrulama A yarısından 120 hedef | Geliştirme; kilitli kümelerden dışlanır |
-| Seçim | Doğrulama A yarısından 800 hedef (pilot hedefleri hariç) × 4 ana katman × 1 çift | Model ve eşik seçimi, tekrarlanabilir |
-| Teyit | Doğrulama B yarısından 800 hedef × 4 × 1 = 3.200 çift | Bir kez |
-| Test | Test hedeflerinden 800 hedef × 4 × 1 = 3.200 çift | Bir kez; hedeflerin daha önce kullanıldığı açıkça raporlanır |
+| Seçim | Doğrulama A yarısından 800 hedef × 4 ana katman × 1 çift; pilot hedefleri ve bütün eski çiftler hariç | Model, kural ve eşik seçimi; tekrarlanabilir |
+| Teyit | Doğrulama B yarısından; büyüklük 10. bölümdeki karar 5'e bağlı (800 ya da 2.000 hedef) | Bir kez |
+| Test | Test hedeflerinden; büyüklük karar 5'e bağlı (önerim 3.000 hedef) | Bir kez; hedeflerin daha önce kullanıldığı açıkça raporlanır |
 
-Seçim kümesinin büyüklüğü (800 hedef) teyit ve testle aynı tutuldu; bu, onaylanan örneklem kararının seçim
-kümesine uygulanmasıdır.
+**Mevcut durum (`nav/sets_v1`).** İlk onay mesajından sonra, bu revizyon isteğinden önce, seçim, teyit ve test
+kümeleri 800'er hedefle çekildi (11. bölüm).
 
-Alternatif: test hedeflerinden, 5. aşamanın testlerinde hiç kullanılmamış olanlar (en çok 419) ayrılabilir. Bu
-daha temiz ama küçük bir kümedir (10. bölüm, karar 6).
+- Hiçbir kümede oyun oynanmadı.
+- Teyit ve test kümelerinin içeriğine bakılmadı. Yalnız otomatik bütünlük sayıları alındı: tekrar yok, kümeler
+  arası çift ve hedef kesişimi yok, eski çift dosyalarıyla çift kesişimi yok.
+- Seçim kümesi onaylanırsa olduğu gibi kalır. Teyit ve test kümeleri karar 5'e göre ya korunur ya da kullanılmadan
+  emekliye ayrılır ve yeni bir sürümle (`sets_v2`) yeniden çekilir.
+
+**Gerçek mesafe dağılımı.** Pilotun 5+ katmanındaki 240 görevin hepsi d = 5'ti; pilottan d ≥ 6 hakkında çıkarım
+yapılmaz. Seçim kümesinin 5+ katmanında 800 çiftin 789'u d = 5, 9'u d = 6, 2'si d = 7. Reddedilen 23 hedefin
+hepsi 5+ katmanında yeterli başlangıç bulunmadığı için reddedildi. Teyit ve test kümelerinin dağılımı
+`report.json`'da kayıtlıdır; bu revizyonda açılmadı. 5+ katmanı pratikte "d = 5" katmanıdır; sonuçlar böyle
+yorumlanır.
+
+**Kilit öncesi uygunluk denetimi (karar 7).** Bir küme çekilmeden önce, havuzdaki her hedef için, bütün eski ve
+kilitli çiftler çıkarıldıktan sonra her ana katmanda en az m uygun başlangıç olup olmadığı sayılır.
+
+- Uygun hedef sayısı, istenen hedef sayısının 1,1 katından azsa çekiliş yapılmaz; durum raporlanır.
+- Çekilişte reddedilen hedef sayısı ve katmanı kaydedilir.
+- Uygunsuzluk çıkarsa yeni tohum denenmez; sorun bildirilir.
+
+Kaba kapasite tahmini (eski çiftler çıkarılmadan sayılan uygunluk, eksi `sets_v1` çekilişlerindeki yaklaşık %2,7
+ret oranı):
+
+| Havuz | Uygun hedef (m = 1) | Tahmini kapasite |
+|---|---:|---:|
+| Doğrulama A, pilot hariç | 2.125 − 120 | ≈ 1.950 |
+| Doğrulama B | 2.144 | ≈ 2.080 |
+| Test | 4.284 | ≈ 4.170 |
+
+**Eski test hedeflerinin yeniden kullanımı (karar 6).** `sets_v1` test kümesinin 800 hedefinin 693'ü 3. turun
+nihai testinde, 475'i 1. turun nihai testinde, 291'i eski kapı testinde de kullanıldı (dosya başına sayılar;
+birleşim sayılmadı). Yönlü çift kesişimi her dosyayla sıfır. 4. aşamadaki test değerlendirmesinin çiftleri
+saklanmadığı için, test hedefleri için "hiç kullanılmamış" iddiası kurulmaz; yalnızca saklanan dosyalara göre
+doğrulanabilen kesişimler raporlanır. Bu hedefler hiçbir modelin eğitiminde kullanılmadı, ama 5. aşamanın
+yöntem geliştirmesi 1. turun test sonucundan etkilendi (`asama5-kapi.md`).
 
 ### Kesişim denetimi
 
@@ -148,21 +198,20 @@ döndürür; kilitli kümelerin oyunlarına ya da sonuçlarına bakmaz. Kurallar
 - Aynı yönlü çift iki kümede olmaz.
 - Pilot ve seçim kümeleri teyit ve test kümeleriyle hedef paylaşmaz.
 
-## 6. AS4: RL'nin katkısı
+## 6. N4: RL'nin katkısı
 
 ### Referans seçme kuralı (önerilen)
 
-Referans, önceden tanımlanmış uygun denetimli sıralayıcılar arasından, aynı bilgi, aday ve geri dönüş
-koşullarında, seçim kümesinde ana katmanların eşit ağırlıklı ortalama SPL'si en yüksek olandır.
+Referans ("N4 referansı"), aynı bilgi, aday sayısı k ve oyun koşulunda, seçim kümesinde dört ana katmanın eşit
+ağırlıklı ortalama SPL'si en yüksek olan uygun denetimli sıralayıcıdır.
 
-- **Aday listesi:** AS1 ve AS2'nin bütün sıralayıcıları (A–D temsilleri × mesafe regresyonu ve LambdaRank), aynı
-  G koşulunda açgözlü politikayla. G2b'de ayrıca sabit geri dönüş kuralı.
-- **Eşitlik bozma:** SPL farkı seçim kümesinin hedef bootstrap'ında %95 aralık içinde kalıyorsa basit olan seçilir.
-  Sıralama: daha az özellik, sonra mesafe regresyonu.
-- **Seçim başarısızlığı:** Hiçbir sıralayıcı mevcut LightGBM başlık modelini geçemezse referans mevcut modeldir. Bu
-  durum raporlanır.
-
-Model şimdiden seçilmez.
+- **Adaylar:** N1 ve N2'nin bütün sıralayıcıları (A–D temsilleri × mesafe regresyonu ve LambdaRank) ve mevcut
+  LightGBM başlık modeli; aynı G koşulunda açgözlü politikayla. G2b'de ayrıca sabit geri dönüş kuralı.
+- **Eşitlik bozma:** Yalnız ham SPL değerleri birebir eşitse: önce daha az özellik, sonra mesafe regresyonu,
+  sonra sabit kimlik sırası (A, B, C, D; regresyon, LambdaRank; mevcut model en sonda).
+- **Yorum sınırı:** İki sıralayıcının farkının güven aralığının sıfırı içermesi eşdeğerlik kanıtı değildir;
+  referans yine en yüksek ham SPL'ye göre seçilir.
+- Seçilen modelin kimliği, özellikleri ve dosya özeti (SHA-256) kaydedilir. Model şimdiden seçilmez.
 
 ### Etkiler
 
@@ -174,22 +223,19 @@ Model şimdiden seçilmez.
 Pozitif H tek başına uzak görevlerde üstünlük kanıtı değildir. H, Δ2 ve Δ3 negatifken de pozitif olabilir.
 Uzak görevlerde üstünlük için uzak etkinin kendisi sıfırdan büyük olmalıdır.
 
-### Hipotezler ve karar kuralları (seçenekler)
+### Hipotezler ve karar kuralı (önerilen)
 
-| Konu | Önerim | Alternatif |
-|---|---|---|
-| Birincil hipotez | Genel etki > 0 (RL, referanstan yüksek SPL) | Uzak etki > 0 |
-| İkincil hipotezler | Uzak etki > 0; H > 0; başarı oranı farkı | Yalnız uzak etki |
-| Minimum anlamlı etki | Genel etkide +0,03 SPL | +0,02 (daha çok hedef gerekir) ya da +0,05 |
-| Başarı kaybı sınırı | RL − referans başarı farkının %95 alt sınırı ≥ −2 puan (eşdeğer olmayan alt sınır) | −1 puan |
-| Çoklu karşılaştırma | Birincil tek test; ikinciller Holm düzeltmesiyle | Bonferroni |
-| Güven aralığı | Bütün katmanları birlikte yeniden örnekleyen hedef bootstrap'ı (`target_bootstrap`), ayrıca tohum bazlı rapor | Tohumlar ayrı birimler olarak |
+- **Birincil karar:** Genel etkinin iki taraflı %95 aralığının alt sınırı > 0 **ve** başarı farkının (RL −
+  referans) iki taraflı %95 aralığının alt sınırı ≥ −0,02. Başarı koşulu birincil kararın parçasıdır.
+- **+0,03 SPL:** Güç hesabının hedefi ve pratik önem referansıdır; anlamlılık eşiği değildir. "En az +0,03
+  sağlandı" iddiası yalnız alt sınır +0,03'ü aşarsa kurulur. Gerçek etki tam +0,03 iken bu olasılık %2–4'tür
+  (9. bölüm); bu yüzden nokta tahmini ve aralık birlikte raporlanır.
+- **İkincil hipotezler:** Uzak etki > 0 ve H > 0. Yalnız birincil karar sağlanırsa sınanır; ikisi arasında Holm
+  düzeltmesi uygulanır.
+- **Güven aralığı:** Bütün katmanları birlikte yeniden örnekleyen hedef bootstrap'ı (`target_bootstrap`); ayrıca
+  tohum bazlı rapor.
 
-Karar kuralı (önerilen): Birincil hipotez, genel etkinin %95 aralığının alt sınırı sıfırın üstündeyse ve başarı
-kaybı sınırı sağlanıyorsa kabul edilir. Minimum anlamlı etki raporlamada kullanılır; anlamlılık eşiği olarak
-kullanılmaz.
-
-## 7. AS1, AS2 ve AS6: temsil ve sıralayıcı deneyleri (bir sonraki paket)
+## 7. N1, N2, N3 ve N6: temsil, sıralayıcı, aday ve geri dönüş deneyleri (sonraki paketler)
 
 | Temsil | İçerik |
 |---|---|
@@ -205,7 +251,11 @@ kullanılmaz.
 - **Pilot sınırı:** Bu paketteki pilot yalnız güç analizi içindir; temsil karşılaştırması yapmaz.
 - **İzinli kümeler:** Eğitim (model eğitimi) ve seçim kümesi (geliştirme).
 - **Nihai değerlendirme:** Teyit ve test kümelerinde, karar kuralları önceden yazılmış olarak, birer kez.
-- **AS6:** En iyi temsille girişe göz atmanın değeri c ızgarasında ölçülür (3. aşamadaki c\* hesabının
+- **G2b kuralının izlenmesi:** Pilotta kural hiç tetiklenmedi; nedeni belirlenemedi (Ek A.9). Sonraki pakette
+  G2b oyunlarında her karar için geri dönmenin mümkün olup olmadığı, ileri ve geri tahminleri ve aralarındaki fark
+  kaydedilecek. Raporlanacaklar: farkın dağılımı, geri dönmenin mümkün olduğu karar sayısı ve kuralın tetiklenme
+  oranı.
+- **N6:** En iyi temsille girişe göz atmanın değeri c ızgarasında ölçülür (3. aşamadaki c\* hesabının
   navigasyon koşullarındaki karşılığı). Değer sıfırsa bu bir bulgu olarak raporlanır.
 
 ## 8. Analiz
@@ -214,54 +264,137 @@ kullanılmaz.
 - Birim hedeftir: bütün katmanlar hedefle birlikte yeniden örneklenir (eşleştirilmiş bootstrap, 2.000 tekrar).
 - Tekrar eden çift olmaz (üretici bunu engeller); yine de kayıt ve benzersiz çift sayıları ayrı raporlanır.
 
-## 9. Örneklem büyüklüğü
+## 9. Örneklem büyüklüğü: iki koşulu birlikte sınayan güç
 
-Ek A.6'daki pilot ve simülasyona göre (vekil fark: LightGBM ile TF-IDF sıralayıcısı, G2a, SPL; %95 güven, %80 güç):
+**Neden yeniden hesaplandı.** İlk taslağın güç hesabı yalnız SPL'yi sınıyordu. Karar kuralı ise başarı farkı için de
+bir alt sınır istiyor. Yeni hesap (`nav_power.joint_power`) iki koşulu aynı simülasyonda sınar.
 
-| Etki büyüklüğü (SPL) | Genel etki, m = 1 / 2 | Uzak etki, m = 1 / 2 | Etkileşim H, m = 1 / 2 |
+**Yöntem.**
+
+- Vekil: pilotta LightGBM G2a − TF-IDF G2a farkı (120 hedef × 4 katman × 2 oyun; SPL ve başarı farkı).
+- Her hedef, her katmandaki iki oyunundan birer oyun seçmenin 16 yoluyla hedef düzeyinde bir vektör verir
+  (`target_cells`). Bu, hedef içi katmanlar arası bağımlılığı ve SPL ile başarı arasındaki korelasyonu korur
+  (hedef düzeyinde korelasyon 0,36).
+- Vektörler ortalanır; varsayılan etkiler eklenir; n hedef yerine koymalı çekilir; iki taraflı %95 normal aralık
+  kurulur. Her hücre 5.000 simülasyondur (Monte Carlo hatası ±0,7 puan).
+- Varsayılan etki: her katmanda ΔSPL = +0,03. Başarı farkı için 0, +1 ve +2 puan.
+- Revizyondaki duyarlılık betiği (`pilot-ortak-guc.py`) bağımsız olarak yeniden üretildi: 800 hedefte SPL tek
+  başına %92,1, ortak güç %33,7 / %62,0 / %83,2 (revizyondaki değerler %91,9 / %34,1 / %62,6 / %83,1).
+
+**İlk taslaktaki güç hesabının hatası.** Eski bileşen modeli (`simulate_power`) oyun gürültüsünü çıkarmak için hedef
+ortalamalarını katman başına küçültüyordu. Bu, katmanlar arası kovaryansı da küçülttü. Oysa oyun gürültüsü
+katmanlar arasında bağımsızdır ve kovaryansı etkilemez. Sonuç olarak hedef düzeyindeki genel etkinin varyansı
+0,064 yerine 0,053 alındı. 800 hedefte +0,03 için güç %96 yerine yaklaşık %92 olmalıydı. 9. bölümün ilk
+taslaktaki tablosu bu yüzden geçersizdir; yerine aşağıdakiler kullanılır.
+
+**Ortak güç (m = 1, vekil varyansı, normal aralık).** "Ortak": SPL alt sınırı > 0 ve başarı alt sınırı ≥ −0,02.
+
+| Hedef | Yalnız SPL | Ortak, başarı farkı 0 | Ortak, +1 puan | Ortak, +2 puan |
+|---:|---:|---:|---:|---:|
+| 800 | %92,5 | %35,5 | %65,8 | %89,0 |
+| 1.200 | %98,6 | %49,4 | %83,3 | %97,7 |
+| 2.000 | %99,9 | %70,2 | %96,9 | %99,8 |
+| 2.600 | ≈%100 | %81,6 | %98,9 | ≈%100 |
+| 3.000 | ≈%100 | %86,5 | %99,6 | ≈%100 |
+
+Başarı koşulu darboğazdır: hedef düzeyindeki başarı farkının standart sapması (0,36), SPL farkınınkinden (0,25)
+büyük.
+
+**Duyarlılık (ortak güç, başarı farkı 0 / +1 puan).**
+
+| Durum | 800 hedef | 2.000 hedef | 3.000 hedef |
 |---|---:|---:|---:|
-| 0,02 | 1.200 / 1.200 hedef | 1.200 / 1.200 | 1.600 / 1.200 |
-| 0,03 | 600 / 400 | 600 / 600 | 800 / 600 |
-| 0,05 | 200 / 150 | 200 / 200 | 300 / 200 |
+| Vekil varyansının yarısı | %61,0 / %92,4 | %95,2 / %100 | %99,1 / %100 |
+| Vekil varyansı | %35,5 / %65,8 | %70,2 / %96,9 | %86,5 / %99,6 |
+| Vekil varyansının iki katı | %19,3 / %39,1 | %41,7 / %75,3 | %58,5 / %90,2 |
+| Hedef başına ikinci çift (m = 2) | %36,5 / %67,5 | %71,9 / %97,1 | %87,9 / %99,8 |
+| Hedef bootstrap'ı (1.000 simülasyon × 1.000 yeniden örnek) | %34,8 / %64,5 | — | %84,7 / %99,6 |
 
-- m, hedef başına ve ana katman başına çift sayısıdır. Bir kümedeki çift sayısı = hedef × 4 × m.
-- Hedef sayıları kaba bir ızgaradan gelir (50, 100, 150, 200, 300, 400, 600, 800, 1.200, 1.600, …). Her
-  hücre 500 simülasyondur; güç tahmininin Monte Carlo hatası yaklaşık ±2 puandır.
-- Varyansın büyük kısmı hedefler arası. Bu yüzden hedef başına ikinci çift gerekli hedef sayısını en çok bir ızgara
-  adımı azaltıyor; bağımsız hedefin yerini tutmuyor.
-- Uygun hedef sayıları (her ana katmanda en az m başlangıç), m = 1 / 2 için:
-  - doğrulama B yarısında 2.144 / 2.053;
-  - test hedeflerinde 4.284 / 4.125;
-  - doğrulama A yarısında 2.125 / 2.059 (pilotun 120 hedefi buna dahil).
-- **Sınırlı hedef sayısında erişilebilir güç** (genel etki, m = 1, 2.000 simülasyon):
+- İkinci çift neredeyse hiç güç kazandırmıyor; varyans büyük ölçüde hedefler arası.
+- Bootstrap aralığı normal yaklaşımdan 1–3 puan daha temkinli.
+- **Yanlış karar olasılıkları:** Gerçek SPL etkisi 0 iken birincil karar %2,0 (800) ve %2,3 (3.000) olasılıkla
+  sağlanıyor. Başarı farkı tam −0,02 iken (sınırda) %2,8 ve %2,5.
+- **"En az +0,03" iddiası:** Gerçek etki +0,03 iken alt sınırın +0,03'ü aşma olasılığı %2–4 (normal aralıkla %2,5–2,9, bootstrap'la %2,1–3,7).
+- **Başarı sınırı −0,03 olsaydı** (karşılaştırma için; önerilmiyor): ortak güç 800 hedefte %62,5, 1.200 hedefte
+  %82,6, 2.000 hedefte %96,9 (başarı farkı 0).
 
-  | Hedef sayısı | Δ = 0,015 | Δ = 0,02 | Δ = 0,03 |
-  |---:|---:|---:|---:|
-  | 400 | %26 | %43 | %75 |
-  | 800 | %46 | %69 | %96 |
-  | 2.000 | %82 | %98 | %100 |
+**İkincil etkiler ve çoklu karşılaştırma.** İkincil testler yalnız birincil karar sağlanırsa yapılır; uzak etki ile
+H arasında Holm uygulanır.
 
-- **Duyarlılık:** Vekil farkın varyansı gerçek RL farkınınkinden farklı olabilir. Varyans iki katına çıkarsa,
-  800 hedefte Δ = 0,03'ün gücü %96'dan %74'e düşer.
+| Senaryo (genel etki +0,03) | Hedef | Uzak etki: düzeltmesiz / Holm + kapı | H: düzeltmesiz / Holm + kapı |
+|---|---:|---:|---:|
+| Eşit etki (Δ2…Δ5+ = 0,03; gerçek H = 0) | 800 | %90,1 / %32,5 | %2,7 / %0,9 |
+| Eşit etki | 3.000 | %100 / %86,5 | %2,7 / %2,1 |
+| Yalnız uzak katmanlarda (Δ4 = Δ5+ = 0,06) | 800 | %100 / %34,5 | %100 / %34,5 |
+| Yalnız uzak katmanlarda | 3.000 | %100 / %86,5 | %100 / %86,5 |
 
-## 10. Karar tablosu (16 Aralık 2026'da önerilerin hepsi onaylandı)
+(Başarı farkı 0.) Düzeltme ve kapı, ikincil testlerin gücünü birincil kararın gücüne bağlar; düzeltmenin kendi
+etkisi bu senaryolarda küçüktür. Gerçek H = 0 iken H'nin sağlanma oranı birinci tür hatadır (%1–3).
 
-| # | Karar | Önerim | Alternatif | Maliyet ve etkisi |
-|---|---|---|---|---|
-| 1 | Birincil hipotez | Genel etki > 0 (dört ana katmanın eşit ağırlıklı ortalaması) | Uzak etki > 0 | Uzak etki benzer hedef sayısı ister ama yalnız iki katmana dayanır |
-| 2 | Minimum anlamlı etki | Genel etkide +0,03 SPL | +0,02 ya da +0,05 | 0,03 için 600 hedef (m = 1). 0,02 için 1.200; doğrulama B'de mümkün ama vekil varyansı yanlışsa sınırda. 0,05 için 200 |
-| 3 | Referans seçme kuralı | 6. bölümdeki kural: uygun denetimli sıralayıcılar arasından, aynı koşullarda, seçim kümesinde eşit ağırlıklı SPL'si en yüksek olan; eşitlikte basit olan | En iyi sıralayıcı yerine mevcut LightGBM başlık modeli sabit referans | Kural daha zorlu bir referans verir; sabit referans RL'nin katkısını büyük gösterebilir |
-| 4 | Katman ağırlıkları | 2, 3, 4 ve 5+ eşit ağırlık; d = 1 yalnız teknik kontrol | Grafın doğal mesafe dağılımına göre ağırlık | Eşit ağırlık uzak görevleri görünür kılar; doğal ağırlıkta 5. aşamaya benzer bir karışım çıkar |
-| 5 | Örneklem sayıları | Teyit ve test kümelerinin her biri 800 hedef × 4 katman × m = 1 = 3.200 çift. Genel etki 0,03'te güç ≈ %96; etkileşim 0,03'te %83 | 600 hedef (2.400 çift; genel etki 0,03'te %80) ya da 1.200 hedef (4.800 çift; 0,02 için) | Oyun maliyeti küçük: pilotta 960 oyun ajan başına yaklaşık 20 saniye sürdü (4 süreç) |
-| 6 | Test hedefleri | Test hedefleri yeniden kullanılır, yeni yönlü çiftlerle; 5. aşamanın test kümeleriyle çift kesişimi sıfır, hedef kesişimi raporlanır | 5. aşamanın testlerinde hiç kullanılmamış en çok 419 test hedefi | Alternatif daha temiz ama 419 hedef 0,03'ü %80 güçle saptamaya yetmez |
-| 7 | Teyit kümesi | Doğrulama B yarısı (2.144 uygun hedef) | Doğrulama A'dan pilot hariç bir parça | B, 5. aşamanın teyit kümesinin hedeflerini paylaşır, ama çiftler yeni |
-| 8 | Geri dönüş koşulları | G1 ana koşul; G2b ikincil (geri dönüşün değeri için). G2a yalnız raporda | G1/G2a/G2b'nin üçü de tam ızgara | Pilotta hiç çıkmaz olmadı: G2a, G1 ile birebir aynı oynadı (Ek A.6). G2a'yı ayrı koşul tutmak ızgarayı boşuna büyütür |
-| 9 | Yapısal özellik | Tek bir derece çıkarma deneyi | PageRank'i yeni önsel olarak eklemek | PageRank yeni bir özelliktir ve ayrı raporlanmalı |
-| 10 | Başarı kaybı sınırı | RL − referans başarı farkının %95 alt sınırı ≥ −2 puan | −1 puan | −1 puan, aynı hedef sayısında daha sık "sınır sağlanmadı" sonucu verir |
+**İki aşama için seçenekler.** Teyit ve test birbirinden bağımsız kümelerdir; olasılıklar çarpılır.
 
-## 11. Onaydan sonraki değişiklikler
+| Seçenek | Teyit | Test | Her ikisini geçme olasılığı: başarı farkı 0 / +1 / +2 puan | Varyans iki katıyken |
+|---|---|---|---:|---:|
+| 1 (önerim) | 800 hedef; önceden tanımlı yön ve başarı kontrolü: ΔSPL tahmini > 0 ve başarı farkı tahmini ≥ −0,02 (aralık yok) | 3.000 hedef; tam karar kuralı, tek doğrulayıcı karar | %81,9 / %98,8 / %99,9 | %50,5 / %85,5 / %97,1 |
+| 2 | 2.000 hedef; tam karar kuralı | 3.000 hedef; tam karar kuralı | %60,7 / %96,5 / %99,8 | %24,4 / %67,9 / %94,3 |
+| 2' | 800 hedef; tam karar kuralı | 3.000 hedef; tam karar kuralı | %30,7 / %65,5 / %89,0 | %11,3 / %35,3 / %60,5 |
 
-(Henüz yok.)
+- Seçenek 1'de teyit kontrolü bir test değildir; amacı önceden sabitlenmiş yapılandırmanın yanlış yönde
+  olmadığını, test kümesi açılmadan görmektir. Gerçek etki 0 iken kontrol yaklaşık %49 olasılıkla geçer; yanlış
+  pozitifi test kümesinin karar kuralı (%2,3) sınırlar.
+- Seçenek 2'de doğrulama B'nin kapasitesi (≈ 2.080 hedef) teyidi 2.000 hedefle sınırlar.
+- Her iki seçenekte de seçim verisinde sabitlenen tek yapılandırma kullanılır. Teyit sonucuyla model ya da eşik
+  ayarı yapılmaz. Teyit kontrolü ya da kuralı sağlanmazsa test kümesi açılmaz ve sonuç olumsuz bulgu olarak
+  raporlanır.
+
+**Sınırlılıklar.** Vekil fark iki denetimli sıralayıcı arasındadır; gerçek RL farkının büyüklüğünü, varyansını ve
+SPL–başarı korelasyonunu temsil etmeyebilir. Pilot hedefleri geliştirme hedefleridir ve pilot tek tohumla
+oynandı. Bu değerler gerçek gücü garanti etmez.
+
+- **Komut:** `cd src; python -m nav_power` (çıktı: `nav/power_v2/joint_power.json` ve `manifest.json`; tohum 1;
+  süre 175 s).
+
+## 10. Karar tablosu (revizyon v2; onay bekliyor)
+
+| # | Karar | Önerim | Dayanak ve etkisi |
+|---|---|---|---|
+| 1 | Birincil etki | Eşit ağırlıklı genel ΔSPL; uzak etki ve H ikincil; başarı kaybı sınırı birincil kararın koşulu | Genel etki dört katmana dayanır; uzak etki yalnız ikisine |
+| 2 | +0,03 SPL | Güç hesabının hedefi ve pratik önem referansı. Üstünlük: %95 alt sınır > 0. "En az +0,03" iddiası yalnız alt sınır > +0,03 ise | Gerçek etki +0,03 iken bu iddia %2–4 olasılıkla kurulabilir; nokta tahmini ve aralık birlikte raporlanır |
+| 3 | N4 referansı | Aynı bilgi, k ve oyun koşulunda seçim SPL'si en yüksek uygun denetimli model; mevcut LightGBM de aday. Ham SPL eşitliğinde: az özellik, sonra regresyon, sonra sabit kimlik sırası | Aralığın sıfırı içermesi eşdeğerlik sayılmaz (6. bölüm) |
+| 4 | Katman ağırlıkları | d = 2, 3, 4, 5+ eşit; d = 1 yalnız teknik kontrol | 5+ pratikte d = 5 (seçim kümesinde 789/800) |
+| 5 | Örneklem | Seçim 800 hedef (A yarısı, pilot hedefleri ve eski çiftler hariç; `sets_v1` korunur). Teyit 800 hedef (B), test 3.000 hedef; m = 1 (seçenek 1) | Ortak güç: test tek başına %86,5 (başarı farkı 0); iki aşama birlikte %81,9. Test 3.000 × 4 = 12.000 çift |
+| 6 | Test hedefleri | Eğitimden ayrılmış eski test hedefleri yeni yönlü çiftlerle kullanılır; eski test çiftleriyle sıfır kesişim, önceki hedef kullanımı ve yöntem geliştirme sınırları raporlanır | "Hiç kullanılmamış hedef" iddiası kurulmaz (4. aşama çiftleri saklanmadı) |
+| 7 | Teyit ve geçiş | Seçim A'dan, teyit B'den. Kilit öncesi uygunluk denetimi (5. bölüm). Teste geçiş: teyit kontrolü (ΔSPL tahmini > 0 ve başarı farkı tahmini ≥ −0,02) sağlanırsa; sağlanmazsa test açılmaz | Seçenek 2 seçilirse teyit 2.000 hedef ve tam kural |
+| 8 | Oyun koşulları | G1 ana koşul. G2a aynı deterministik sıralayıcıyla tanı kontrolü. G2b ikincil, tek sabit kural. Izgara büyütülmez | Pilotta G2a, G1 ile aynı oynadı; G2b kuralı hiç tetiklenmedi (Ek A.9) |
+| 9 | Yapısal özellik | Tek bir derece çıkarma deneyi; PageRank şimdilik yalnız davranış analizinde | — |
+| 10 | Başarı kaybı sınırı | Başarı farkının iki taraflı %95 alt sınırı ≥ −0,02 | Gerekçe: amaç başarıyı korurken yolu kısaltmak; SPL başarısız oyunu 0 sayar, ama kısa kazanılan oyunlardaki kazanç birkaç ek kaybı örtebilir. AS1'in "aynı ya da daha yüksek başarı" koşulunun pratik karşılığıdır. Güç: 3.000 hedefte %86,5, 800 hedefte %35,5 (başarı farkı 0) |
+
+**Karar bekleyen seçenekler.**
+
+1. **İki aşama:** Seçenek 1 (teyit 800 kontrol + test 3.000 tam kural) ya da seçenek 2 (teyit 2.000 + test 3.000,
+   ikisinde de tam kural).
+2. **`sets_v1`'in teyit ve test kümeleri:** Seçenek 1'de teyit kümesi (800, B) korunabilir. Test kümesi 800
+   hedeflidir; kullanılmadan emekliye ayrılır ve 3.000 hedefle yeni bir sürüm çekilir (`sets_v2`, yeni üretici
+   akışı, `sets_v1`'in bütün çiftleri dışlanır). Seçenek 2'de teyit de yeniden çekilir.
+3. **Başarı sınırı:** −0,02 (önerim) ya da −0,03.
+
+## 11. Sürüm geçmişi ve revizyon isteğinden önce yapılanlar
+
+| Tarih | Sürüm | Olay |
+|---|---|---|
+| 16 Aralık 2026 | Taslak v1 (`49f7467`) | Hazırlık paketiyle birlikte ilk taslak |
+| 16 Aralık 2026 | v1 onayı (`69d7856`) | "Önerilerinin hepsini onaylıyorum" mesajıyla onaylandı olarak işaretlendi |
+| 16 Aralık 2026 | — | Bu onaya dayanarak `sets_v1` çekildi (`2695600`); N1/N2 sıralayıcı modülü eklendi (`153a420`) ve 8 sıralayıcının eğitimi başlatıldı |
+| 16 Aralık 2026 | Revizyon v2 (bu sürüm) | "Birinci onay öncesi revizyon" isteği: onay askıya alındı; bu belge yeniden onay bekliyor |
+
+Revizyon isteğinden önce başlatılan işler:
+
+- **`sets_v1`:** 5. bölümde. Hiçbir kümede oyun yok.
+- **Sıralayıcı eğitimi (`nav/rankers_v1`):** Revizyon isteği geldiğinde sürüyordu. Kullanıcı bitmesini bekleme
+  yönünde talimat verdiği için durdurulmadı. Eğitim yalnız eğitim hedeflerini ve erken durdurma için doğrulama
+  A yarısından (seçim ve pilot hedefleri hariç) 1.000 çifti kullanır. Seçim kümesinde yalnız çevrim dışı ölçümler
+  (Recall@k) üretir; hiçbir oyun oynatmaz. Seçim kümesindeki oyun değerlendirmesi (`nav_rankers evaluate`)
+  başlatılmadı; modellerin kullanımı sonraki paketlerin onayına bağlıdır.
 
 ## Ek A. Hazırlık paketinin raporu (16 Aralık 2026)
 
@@ -425,18 +558,21 @@ Katmanlara göre SPL:
 | TF-IDF, G2a | 0,475 | 0,366 | 0,341 | 0,333 |
 | Aday kâhini, G1 | 0,773 | 0,696 | 0,709 | 0,733 |
 
-Gözlemler:
+Gözlemler (revizyonla düzeltildi; ayrıntı Ek A.9):
 
-- **Hiç çıkmaz olmadı.** Bütün kayıplar bütçe kaybı. G2a bu yüzden G1 ile birebir aynı oynadı.
-  - Sabit geri dönüş kuralı 960 oyunda bir kez bile tetiklenmedi.
-  - TF-IDF ajanı 960 oyunda tek bir geri dönüş yaptı.
-  - Bu grafta kayıplar çıkmazdan değil, 100 tıklık bütçe içinde dolaşmaktan geliyor. Zorunlu geri dönüş tek
-    başına bir şey değiştirmiyor; geri dönüşün değeri ancak isteğe bağlı ve daha agresif bir kuralla
-    ölçülebilir.
-- **İlk 10 aday sınırı içinde bile büyük bir pay var.** Aday kâhini SPL'yi 0,451'den 0,728'e çıkarıyor. Ortak
-  kazanılan 766 oyunda kâhin 10,3 tık daha az kullanıyor; bu, bütün oyunlara bölünmüş katkıda −8,2 tık ediyor.
-  - Aday kâhini de oyunların %10,4'ünü bütçede kaybediyor. İlk 10 sınırı ve açgözlü seçim birlikte bazı
-    hedefleri erişilmez kılıyor.
+- **Kayıp nedenleri ve geri dönüşler.** LightGBM'in üç koşulu da 960 oyunda 766 başarı, 194 bütçe kaybı ve sıfır
+  geri dönüş verdi. TF-IDF G2a tek bir zorunlu geri dönüş yaptı ve o d = 2 oyununu 48 tıkta kazandı. Yani bir
+  ara adımda ziyaret edilmemiş bağlantının kalmadığı durum pilotta en az bir kez oluştu. Hiçbir oyunun çıkmazla
+  bitmemesi, grafta çıkmaz olmadığı anlamına gelmez.
+- **G2b kuralı tetiklenmedi; nedeni belirlenemedi.** Kural, zorunlu geri dönüş dışında yalnız en iyi ileri
+  adayın tahmini mesafesi, önceki sayfadaki en iyi denenmemiş bağlantınınkinden 1 + pay tıktan fazla kötüyse
+  geri döner. Pilot kayıtlarında bu puan farklarının dağılımı yok; kuralın neden hiç tetiklenmediği bu
+  kayıtlardan belirlenemez.
+- **Aday kâhini bir ayrıcalıklı vekildir.** İlk 10 aday içinde gerçek BFS mesafesine göre seçen kâhin SPL'yi
+  0,451'den 0,728'e çıkarıyor (+0,277). Bu, aynı aday filtresinde başka kararların daha iyi sonuç verebildiğini
+  gösterir. Kâhin gerçek BFS bilgisi kullanır; fark, RL için kazanılabilir bir etki sayılmaz. Kâhinin 100 tıkta
+  kaybettiği %10,4'lük oyunlar da hedefin erişilmez olduğunu kanıtlamaz.
+- **5+ katmanı.** Pilotun 5+ katmanındaki 240 görevin hepsi d = 5; pilot d ≥ 6 hakkında bilgi vermez.
 - **LightGBM sıralayıcısı TF-IDF'ten iyi.** Genel etki +0,072 SPL (hedef bootstrap'ı %95: +0,030 ile +0,112).
   - Fark uzak katmanlarda büyüyor: Δ2 −0,03, Δ3 +0,07, Δ4 +0,12, Δ5 +0,13.
   - Uzak etki +0,124 (+0,078 ile +0,166), H +0,104 (+0,067 ile +0,141).
@@ -458,7 +594,9 @@ Gözlemler:
 - **Varsayımsal etkiler:**
   - genel etki için dört katmanda eşit Δ;
   - uzak etki ve H için yalnız d = 4 ve 5+'da Δ (Δ2 = Δ3 = 0).
-- **Gerekli sayılar 9. bölümde.**
+- **Gerekli sayılar 9. bölümde.** Revizyon notu: bu bölümdeki bileşen modeli katmanlar arası kovaryansı
+  küçülttüğü için gücü iyimser hesapladı; ilk taslaktaki 9. bölümün tablosu geçersiz sayıldı ve iki koşulu
+  birlikte sınayan hesapla değiştirildi.
 
 **Sınırlılıklar:**
 
@@ -476,3 +614,30 @@ Gözlemler:
 - `Add navigation research infrastructure: back-move game variants, per-game records, stratified pairs, power
   simulation` (`9319627`)
 - `docs: draft navigation protocol with the preparation report; test that G1 greedy replays game.py`
+
+### A.9. Birinci onay öncesi revizyon (16 Aralık 2026)
+
+**Kapsam.** Mevcut pilot kayıtları, ilgili kod, küçük yapay testler ve simülasyonlar. Yeni oyun oynanmadı, küme
+üretilmedi, eğitim başlatılmadı (sürmekte olan eğitim için 11. bölüm). 5. aşamanın testi yeniden oynanmadı.
+
+**Kaynak eşlemesi.** Özgün belgenin 2. sayfası ve planın 6. sayfası yerel PDF'lerden metin olarak okundu
+(`pypdf`); revizyon isteğindeki özetle uyumlu. Plan, AS1'e "zorluk seviyesine göre kırılım", AS4'e West–Leskovec
+SARSA ajanının yeniden üretimiyle doğrudan kıyası ekliyor.
+
+**Pilot kayıtlarının incelenmesi** (`games_*.npz`; `reason`, `backs`, `forced_backs`, `max_depth`):
+
+| Ajan | Başarı | Bütçe kaybı | Diğer kayıp | Geri dönüş (zorunlu) | Geri dönüşlü oyun |
+|---|---:|---:|---:|---:|---:|
+| LightGBM G1, G2a, G2b | 766 | 194 | 0 | 0 (0) | 0 |
+| TF-IDF G2a | 713 | 247 | 0 | 1 (1) | 1: d = 2, 48 tıkta kazanıldı, en büyük yığın derinliği 47 |
+| Aday kâhini G1, G2a | 860 | 100 | 0 | 0 (0) | 0 |
+
+**G2b kuralı (`nav_game.backtrack_rule`).** Geri dönüş, 2 + tahmin(önceki sayfadaki en iyi denenmemiş bağlantı)
++ pay < 1 + tahmin(en iyi aday) ise seçilir. Yani en iyi ileri adayın tahmini mesafesi, ebeveyndeki en iyi
+denenmemiş seçeneğinkinden 1 + pay tıktan fazla büyük olmalıdır. Pay pilotta 0'dı.
+
+**Güç.** 9. bölüm. Yeni kod: `nav_power.target_cells`, `joint_power`, `joint_grid`, `pilot_differences` ve
+`python -m nav_power` komutu. Yeni test `test_target_cells_and_joint_power` şunları doğrular: hedef başına 16 ve 1
+satır, bütün seçimlerin eşit sıklığı, eşit olmayan oyun sayısında hata, etkisizken düşük ret oranı, büyük etkide
+yüksek güç, ortak kararın tek tek kararlardan büyük olmaması, Holm'un düzeltmesizden büyük olmaması ve bootstrap
+yolu.

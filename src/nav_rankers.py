@@ -1,4 +1,4 @@
-"""AS1 and AS2 of the navigation protocol: text representations and ranking objectives for the title model.
+"""N1 and N2 of the navigation protocol (AS1, AS2 in its first draft): representations and ranking objectives.
 
 Representations (docs/navigasyon-protokolu.md, section 7):
 
@@ -357,7 +357,7 @@ def stage_evaluate(args) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="AS1/AS2: representations and ranking objectives (navigation)")
+    parser = argparse.ArgumentParser(description="N1/N2: representations and ranking objectives (navigation)")
     parser.add_argument("stage", choices=["train", "evaluate"])
     parser.add_argument("--stop-pairs", type=int, default=1000, help="early-stopping pairs (validation half A)")
     parser.add_argument("--limit", type=int, default=0, help="use only this many training and stopping pairs "

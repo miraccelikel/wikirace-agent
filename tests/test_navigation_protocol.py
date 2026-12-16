@@ -405,7 +405,7 @@ def test_the_three_sets_are_disjoint_and_avoid_earlier_pairs_and_pilot_targets(l
     assert not set(sets["selection"].pairs.targets.tolist()) & set(sets["confirmation"].pairs.targets.tolist())
 
 
-# --- nav_rankers (AS1, AS2) -------------------------------------------------------------------------------------
+# --- nav_rankers (N1, N2) --------------------------------------------------------------------------------------
 def toy_examples(n_states: int, seed: int):
     """States with 6 candidates; feature 0 is a noisy signal of the distance."""
     from nav_rankers import TitleExamples
@@ -437,3 +437,28 @@ def test_ranker_labels_metrics_and_both_objectives_learn_the_signal():
         assert m["recall_at_1_given_good"] > 0.8  # the noisy signal is learned, higher score = closer
         assert m["recall_at_50"] == m["states_with_good_link"]
         assert m["recall_at_1"] <= m["recall_at_5"] <= m["recall_at_10"]
+
+
+def test_target_cells_and_joint_power():
+    from nav_power import joint_power, target_cells
+
+    rng = np.random.default_rng(0)
+    n_targets = 60
+    targets = np.repeat(np.arange(n_targets), 8)
+    d = np.tile(np.repeat([2, 3, 4, 5], 2), n_targets)
+    spl_diff = rng.normal(0, 0.3, len(d)) + np.repeat(rng.normal(0, 0.2, n_targets), 8)
+    success_diff = rng.choice([-1.0, 0.0, 1.0], len(d), p=[0.1, 0.8, 0.1])
+    diffs = np.column_stack([spl_diff, success_diff])
+    one, two = target_cells(diffs, d, targets, 1), target_cells(diffs, d, targets, 2)
+    assert one.shape == (n_targets * 16, 4, 2) and two.shape == (n_targets, 4, 2)
+    assert np.allclose(one.reshape(n_targets, 16, 4, 2).mean(axis=1), two)  # every pick equally often
+    with pytest.raises(ValueError):
+        target_cells(diffs[:-1], d[:-1], targets[:-1], 1)
+    none = joint_power(one, np.zeros((4, 2)), 200, n_sims=400, seed=0)
+    assert none["spl"] < 0.06 and none["joint"] <= none["spl"]  # no SPL effect: rarely significant
+    big = joint_power(one, np.column_stack([np.full(4, 0.2), np.full(4, 0.05)]), 200, n_sims=400, seed=0)
+    assert big["spl"] > 0.95 and big["success"] > 0.9 and big["joint"] <= min(big["spl"], big["success"])
+    assert big["far_holm"] <= big["far"] and big["H_holm"] <= big["H"]
+    boot = joint_power(one, np.column_stack([np.full(4, 0.2), np.zeros(4)]), 200, n_sims=40, seed=0,
+                       method="bootstrap", n_boot=200)
+    assert boot["spl"] > 0.9

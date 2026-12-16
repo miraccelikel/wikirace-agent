@@ -175,19 +175,28 @@ class DistanceOracle:
         return int(np.argmin(self._distance[state.candidates]))
 
 
-def backtrack_rule(estimate: Callable[[float], float] = lambda score: -score, margin: float = 0.0) -> Policy:
+def backtrack_rule(estimate: Callable[[float], float] = lambda score: -score, margin: float = 0.0,
+                   log: list | None = None) -> Policy:
     """A fixed G2b rule: go back when that is expected to be cheaper than going forward.
 
     forward = 1 + estimate(best candidate's score); back = 2 + estimate(best still-unvisited link observed at the
     previous page): one click back plus one click forward from there. Back if back + margin < forward. Only
     scores already observed are used. The default estimate suits distance-model scores (score = -predicted
-    distance); margin is to be tuned later on the selection set (0 here)."""
+    distance); margin is to be tuned later on the selection set (0 here).
+
+    log: if given, one tuple (back possible with an untried parent link, forward, back, went back) is appended
+    per decision; forward and back are NaN when going back is not possible."""
 
     def act(state: NavState) -> int:
         if not state.can_back or state.parent_scores.size == 0:
+            if log is not None:
+                log.append((False, float("nan"), float("nan"), False))
             return 0
         forward = 1.0 + estimate(float(state.scores[0]))
         back = 2.0 + estimate(float(state.parent_scores.max()))
-        return BACK if back + margin < forward else 0
+        went_back = back + margin < forward
+        if log is not None:
+            log.append((True, forward, back, bool(went_back)))
+        return BACK if went_back else 0
 
     return act

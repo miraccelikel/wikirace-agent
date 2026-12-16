@@ -71,6 +71,14 @@ def discounted(initial: float, step_rewards: list[float], gamma: float) -> float
     return initial + float(sum(r * gamma ** t for t, r in enumerate(step_rewards)))
 
 
+def terminal_return(reward, policy_steps, gamma: float) -> np.ndarray:
+    """Discounted return of a terminal-only reward seen from the first policy step: reward * gamma^max(m - 1, 0),
+    m = policy steps (disagreements only; agreements and automatic clicks are not steps). A game with m = 0 keeps
+    its reward although no policy step saw it."""
+    m = np.asarray(policy_steps, dtype=np.float64)
+    return np.asarray(reward, dtype=np.float64) * gamma ** np.maximum(m - 1, 0)
+
+
 def mean_over_tasks(values: np.ndarray, d0: np.ndarray, equal_strata: bool = True) -> float:
     """Mean of per-game values, either plain or with the four main strata weighted equally."""
     from nav_metrics import MAIN_STRATA, stratum

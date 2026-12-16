@@ -312,6 +312,17 @@ oluşturmaz; tıkları içinde bulundukları geçişe yazılır.
 - Son izinli tıkta kazanç: R1 0,00 yerine −0,045.
 - N4 oyunlarında R2: 0,4406 yerine 0,4387.
 
+> **Düzeltme (16 Aralık 2026).** Yukarıdaki 0,4387, iskontoyu `NavResult.decisions` ile hesapladı. Bu alan bütün
+> ileri seçimleri sayar, anlaşmalar dahil; yani "ileri seçim sayısı" tanımına aittir.
+> - Bu bölümün kendi tanımına göre politika adımı yalnız anlaşmazlıklardır. O tanımla değer **0,439329**
+>   (γ = 1'de 0,440578).
+> - `pre_rl_v1/report.json` değiştirilmedi; eski değer orada `r2_gamma0999` adıyla duruyor.
+> - Düzeltilmiş değerin yerleri:
+>   - `rl_prep_v1/report.json` → `B1_gamma.r2_gamma0999_policy_steps`;
+>   - `nav_pre_rl_report`'un sonraki çalıştırmaları için ayrı alan `r2_gamma0999_policy_steps`;
+>   - [navigasyon-rl-son-hazirlik.md](navigasyon-rl-son-hazirlik.md) §B1.
+> - Öneri değişmez: γ = 1.
+
 Fark küçük ama kuralları gruplamaya bağlıyor ve bütçeyle zaten sınırlı bir oyunda ek bir uzunluk cezası getiriyor.
 **Öneri γ = 1.**
 

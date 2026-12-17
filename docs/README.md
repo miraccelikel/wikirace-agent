@@ -22,6 +22,7 @@ içerir.
 | [navigasyon-rl-oncesi.md](navigasyon-rl-oncesi.md) | RL öncesi üç çalışma (deney notu): aynı ilk 10 içinde Bilge yeniden sıralaması (a0/a1), eğitim hedeflerinde dondurulan tek eşik kuralı ve rastgele geçiş kontrolü, ödül fonksiyonunun matematiksel denetimi; KOŞULLU HAZIR |
 | [navigasyon-rl-son-hazirlik.md](navigasyon-rl-son-hazirlik.md) | RL öncesi son hazırlık: ilk tık sinyalinin kayıtlarla denetimi, yeni özellikler, yalnız ilk tıkta eşik kontrolü, adım adım G1 ortamı ve Gymnasium bağdaştırıcısı, γ düzeltmesi, eğitim taslağı; teknik HAZIR, bilimsel KOŞULLU HAZIR |
 | [navigasyon-ppo-pilot.md](navigasyon-ppo-pilot.md) | Navigasyon PPO pilotu (istem 07): üç tohum × 300.000 adım, ara kayıt seçimi, seçim kümesinde PPO-Full/PPO-First ve kontroller; teyit önerisi (onay bekliyor) |
+| [navigasyon-ppo-teyit.md](navigasyon-ppo-teyit.md) | Navigasyon PPO teyidi (istem 08): dondurulmuş üç PPO-Full modeli ve N4 teyit kümesinde bir kez; TEYİT GEÇTİ (ΔSPL +0,063, başarı +3,93 yp); nihai test ayrı onay bekliyor |
 
 ## Aşamaların durumu
 

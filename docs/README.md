@@ -23,6 +23,7 @@ içerir.
 | [navigasyon-rl-son-hazirlik.md](navigasyon-rl-son-hazirlik.md) | RL öncesi son hazırlık: ilk tık sinyalinin kayıtlarla denetimi, yeni özellikler, yalnız ilk tıkta eşik kontrolü, adım adım G1 ortamı ve Gymnasium bağdaştırıcısı, γ düzeltmesi, eğitim taslağı; teknik HAZIR, bilimsel KOŞULLU HAZIR |
 | [navigasyon-ppo-pilot.md](navigasyon-ppo-pilot.md) | Navigasyon PPO pilotu (istem 07): üç tohum × 300.000 adım, ara kayıt seçimi, seçim kümesinde PPO-Full/PPO-First ve kontroller; teyit önerisi (onay bekliyor) |
 | [navigasyon-ppo-teyit.md](navigasyon-ppo-teyit.md) | Navigasyon PPO teyidi (istem 08): dondurulmuş üç PPO-Full modeli ve N4 teyit kümesinde bir kez; TEYİT GEÇTİ (ΔSPL +0,063, başarı +3,93 yp); nihai test ayrı onay bekliyor |
+| [navigasyon-ppo-nihai-test.md](navigasyon-ppo-nihai-test.md) | Navigasyon PPO nihai testi (sets_v2, 12.000 görev, bir kez): NİHAİ TEST GEÇTİ — PPO-Full − N4 ΔSPL +0,060 [+0,054; +0,067], başarı +3,4 yp [+2,6; +4,0]; uzak etki ve eşik farkı Holm ile reddedildi, H reddedilemedi |
 
 ## Aşamaların durumu
 

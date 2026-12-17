@@ -205,7 +205,7 @@ etkilemedi.
 
 **Yerel commit'ler** (push yok):
 - `013a2b7`: nihai test çalıştırıcısı ve testleri; testten önce;
-- bu rapor ve README bağlantısı ayrı bir commit'te.
+- `ba4249a`: bu rapor ve README bağlantısı.
 
 ## 5. Sonuç
 

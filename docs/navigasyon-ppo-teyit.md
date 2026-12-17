@@ -232,7 +232,7 @@ Gymnasium 1.4.0.
 
 **Yerel commit'ler** (push yok):
 - `9775bed`: teyit çalıştırıcısı ve testleri; teyitten önce;
-- bu rapor ve README bağlantısı ayrı bir commit'te.
+- `ad5f98e`: bu rapor ve README bağlantısı.
 
 **Sapmalar.** Yok. Koşu tek seferde tamamlandı; önceden kaydedilen kapsam ve karar kuralı değişmedi.
 

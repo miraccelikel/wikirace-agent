@@ -21,8 +21,10 @@
 - **İç doğrulama, sabit durumlarda.** Bu bir oyun performansı değildir.
   - **B satırlarında B, her zaman a0'dan görev ağırlıklı olarak +12,5 puan daha doğru** [+7,3, +18,0]: 0,710'a
     karşı 0,585.
-  - **Ham doğrulukta ise B, her zaman a0'nın biraz altında:** 0,674'e karşı 0,678. Ham satırlar uzun ve kaybedilen
-    oyunların d ≥ 3 durumlarından geliyor; orada a0 daha sık doğru.
+  - **Ham doğrulukta ise B, her zaman a0'nın biraz altında:** 0,673'e karşı 0,678 (7.143 / 10.606). Ham
+    satırların çoğu d ≥ 3 durumlarında ve orada a0 daha sık doğru. Çok ziyaretli uzun oyunların ham sonuca katkısı
+    olası bir açıklama; sınanmadı. *20A notu, 18 Aralık 2026:* ham doğruluk 0,674'ten 0,673'e düzeltildi (dört ondalıklı
+    değerin yeniden yuvarlanmasından kalan hata).
   - **B′ ek etiketlerle B'yi geçmiyor.** B satırlarında görev ağırlıklı doğruluk 0,699 (B 0,710).
   - B′'ye özgü ek satırlarda iki model de her zaman a0'nın altında: B′ −5,9, B −3,9 puan; aralıklar sıfırı içeriyor.
   - **C ağaçları kendi öğretmenlerini görev ağırlıklı %88–91 oranında taklit ediyor.** Çoğunluk sınıfı (her zaman
@@ -67,13 +69,12 @@ Değerler puan; parantez içi %95 GA.
 | d = 3, optimum içeren | 799 | 2.724 | 124.667 | −1,51 [−3,11, +0,09] | +3,52 | −0,69 [−2,26, +0,87] | +2,12 |
 
 - Boş bootstrap tekrarı yok.
-- **Tutarsızlık notu.** Promptun d = 3 / optimum içeren / ilk 2 kontrol değeri −1,52. Hesap −1,5147 veriyor, yani −1,51.
-  Diğer bütün sayılar iki ondalığa kadar eşleşiyor: hedef, görev, satır ve aralık.
-  - Bootstrap ortalaması (−1,48), ortancası (−1,46) ve hedef ağırlıklı ortalama (−2,07) da −1,52 vermiyor.
-  - Fark çift yuvarlamadan gelebilir; bu doğrulanmadı. Değer uydurulmadı, açık olarak raporlandı.
-- **Yorum.** 18B'nin "bütün ziyaretlerde d = 3'te giriş kolu daha iyi" sonucu uzun oyunların çok ziyaretinden
-  geliyor. Görevler eşit sayılınca bu avantaj belirsizleşiyor. Uzun oyunlarla ilgili açıklama bir hipotez; ayrıca
-  sınanmadı.
+- **Yuvarlama notu.** d = 3 / optimum içeren / ilk 2 hücresinin kesin değeri −1,514687569; doğru yuvarlaması
+  −1,51. Hedef, görev, satır ve aralık önceki kontrolle birebir eşleşti; ölçüm farkı yok. *20A notu, 18 Aralık 2026:* önceki
+  "tutarsızlık" ifadesi kaldırıldı; −1,52 aynı değerin farklı yuvarlanmış biçimi.
+- **Yorum.** 18B'nin "bütün ziyaretlerde d = 3'te giriş kolu daha iyi" sonucu görevler eşit sayılınca
+  belirsizleşiyor. Çok ziyaretli uzun oyunların ziyaret ağırlıklı sonuca katkısı olası bir açıklama; sınanmadı ve
+  nedensel bir iddia değil.
 
 ### 2.2 İlk sıra yorumu
 
@@ -260,7 +261,7 @@ Bu satırlarda iki öneriden tam olarak biri optimum.
 
 | Seçici | Doğruluk: ham | Doğruluk: görev ağırlıklı | Gerçek a0'da: ham / ağırlıklı | Gerçek a1'de: ham / ağırlıklı | a1 tahmin payı: ham / ağırlıklı | Her zaman a0'a göre (ağırlıklı) |
 |---|---:|---:|---|---|---|---|
-| B | 0,674 | **0,710** | 0,862 / 0,817 | 0,277 / 0,559 | %18,3 / %33,9 | **+12,46 [+7,32, +18,01]** |
+| B | 0,673 | **0,710** | 0,862 / 0,817 | 0,277 / 0,559 | %18,3 / %33,9 | **+12,46 [+7,32, +18,01]** |
 | B′ | 0,673 | 0,699 | 0,894 / 0,842 | 0,208 / 0,496 | %13,9 / %29,8 | +11,37 [+6,39, +16,61] |
 | Her zaman a0 | **0,678** | 0,585 | | | | |
 | Her zaman a1 | 0,322 | 0,415 | | | | |
@@ -285,8 +286,9 @@ Bu satırlarda iki öneriden tam olarak biri optimum.
 
 **Okuma.** Ham ve görev ağırlıklı sonuçlar ters yönde:
 
-- Ham satırların çoğu (%54) d ≥ 4 durumlarından geliyor. Bunlar 13'te gösterildiği gibi büyük oranda kaybedilen ve
-  100 tık süren oyunlar. Orada a0 daha sık doğru ve B her zaman a0'ın altında.
+- Ham satırların çoğu (%54) d ≥ 4 durumlarında. Orada a0 daha sık doğru ve B her zaman a0'ın altında. Bu
+  satırların büyük ölçüde kaybedilen, 100 tık süren oyunlardan gelmesi olası bir açıklama; bu alt kümede
+  sınanmadı (*20A notu, 18 Aralık 2026:* nedensel ifade yumuşatıldı).
 - Görev eşit sayıldığında az durumlu, kısa görevler ağırlık kazanıyor. B bu durumlarda a1'i çok daha sık doğru
   seçiyor: gerçek a1'de ağırlıklı isabet 0,559.
 - Modeller ön kayıt gereği görev ağırlıklı eğitildi. Bu yüzden ağırlıklı ölçüde iyi, ham ölçüde zayıf olmaları
@@ -336,8 +338,8 @@ Ek satırlardaki karışıklık matrisleri:
   - C2, öğretmen 0 ile 0,829, öğretmen 1 ile 0,808.
 
   Her ağaç kendi öğretmenine en yakın.
-- **Zayıf nokta:** öğretmenin a0 seçtiği satırlar, özellikle ham ölçüde. Örneğin C0'da 0,528; bunlar uzun oyunların
-  geç tıkları.
+- **Zayıf nokta:** öğretmenin a0 seçtiği satırlar, özellikle ham ölçüde. Örneğin C0'da 0,528. Bunların uzun oyunların
+  geç tıkları olması olası; sınanmadı (*20A notu, 18 Aralık 2026:* nedensel ifade yumuşatıldı).
 
 ## 7. Testler ve statik denetim
 
@@ -464,7 +466,7 @@ düzeltme eki.
 **En önemli bulgu: B'nin sabit durum doğruluğu ölçüye göre yön değiştiriyor.**
 
 - Görev ağırlıklı ölçüde her zaman a0'dan +12,5 puan iyi [+7,3, +18,0].
-- Ham ölçüde biraz kötü: 0,674'e karşı 0,678. d = 3 ve 4+ katmanlarında ham olarak her zaman a0'ın altında.
+- Ham ölçüde biraz kötü: 0,673'e karşı 0,678. d = 3 ve 4+ katmanlarında ham olarak her zaman a0'ın altında.
 - B′'nin ek etiketleri B'yi geçmiyor; ek satırlarda iki model de her zaman a0'ın altında.
 - 20'nin seçim oyunları bu sabit durum sonuçlarının oyuna taşınıp taşınmadığını gösterecek.
 
@@ -482,7 +484,7 @@ düzeltme eki.
 
 - B′'nin zayıf ek satır sonucu raporda yalnız bulgu olarak duruyor. Ön kayıt gereği B′ seçim oyunlarına yine
   girecek.
-- 19A'daki −1,52 / −1,51 farkının kaynağı açık.
+- 19A'daki −1,52 / −1,51 farkı yalnız yuvarlama: kesin değer −1,514687569 (*20A notu, 18 Aralık 2026:* düzeltildi).
 
 **19 burada bitti.** 20 için kod, veri hazırlığı, deneme oyunu veya toplu değerlendirme başlatılmadı. 20 yalnız
 kullanıcının açık onayı ve ayrı 20 promptuyla başlar.

@@ -2,6 +2,13 @@
 
 17 Aralık 2026 · Araştırma notu
 
+> **Güncelleme, 18 Aralık 2026.** Bu not PPO pilotu sürerken yazıldı. Pilot, teyit ve nihai test o günden sonra
+> tamamlandı: [pilot](navigasyon-ppo-pilot.md), [teyit](navigasyon-ppo-teyit.md) ve
+> [nihai test](navigasyon-ppo-nihai-test.md). Nihai testte PPO-Full (üç tohum ortalaması) başarı %81,33, SPL 0,5008,
+> Optimal@0 %25,67 ve Optimal@1 %40,53 elde etti. Pilot sonrası rota incelemesi
+> [v1 rota tanısında](navigasyon-v1-rota-tanisi.md), sonraki çalışma [P1–P5 planında](navigasyon-v2-calisma-plani.md).
+> Aşağıdaki "devam eden", "onay bekliyor" ve "pilot tamamlandığında" ifadeleri 17 Aralık'taki durumu anlatır.
+
 **Amaç** yerel bilgiyle hareket eden RL ajanının hedefe mümkün olduğunca kısa bir
 rotayla ulaşmasıdır. Bu not, devam eden iki eylemli PPO pilotundan sonraki deney
 önerilerini kaydeder. [Protokol v2.1](navigasyon-protokolu.md), ödül, model
@@ -39,8 +46,8 @@ Boyutlar ondalık birimlerle verildi.
 | Eğitim havuzu | 5.000 | 20.000 | Üç tohumun ortak havuzu, iadeli örnekleme |
 | Ara kayıt | 200 | 800 | Her tohum için model seçimi |
 | Seçim | 800 | 3.200 | Geliştirme karşılaştırması |
-| Teyit | 800 | 3.200 | Ayrı onay bekliyor |
-| Nihai test | 3.000 | 12.000 | Ayrı onay bekliyor |
+| Teyit | 800 | 3.200 | Ayrı onay bekliyor (17 Aralık'ta bir kez oynandı, geçti) |
+| Nihai test | 3.000 | 12.000 | Ayrı onay bekliyor (17 Aralık'ta bir kez oynandı, geçti) |
 
 Eğitim havuzunda 12.417 farklı başlangıç ve 5.000 farklı hedef var. İki rolün
 birleşiminde 15.303 madde yer alıyor. Rotalar oyun grafındaki diğer maddelerden
@@ -71,7 +78,9 @@ paydasında kalır.
 | Yalnız ilk tıkta eşik | %78,34 | 0,4513 | %21,75 | %35,72 |
 | Tam eşik | %78,97 | 0,4599 | %21,31 | %34,41 |
 
-Bu değerler sabit kontrollere ait. Eğitim günlüğündeki değişen politika
+Değerler [pilot raporunun](navigasyon-ppo-pilot.md) seçim kümesi tablosundan alındı. "Aynı ilk 10 içinden
+Bilge" satırı pilottaki **hep a1** kontrolüdür ve yalnız seçim kümesinde ölçüldü. Teyitte ve nihai testte hep
+Bilge oynatılmadı. Bu değerler sabit kontrollere ait. Eğitim günlüğündeki değişen politika
 ortalamalarıyla doğrudan karşılaştırılmamalı. Pilot tamamlandığında PPO-Full ve
 PPO-First için aynı ölçümleri genel ve uzaklık katmanları bazında karşılaştır.
 
@@ -111,6 +120,10 @@ iki önerinin kapsaması %41,75, ilk 10'un kapsaması %67,88.
 %25 ve Optimal@1'de %40. Daha ileri hedefler sırasıyla %90, 0,60, %40 ve %60.
 Bunlar araştırma hedefleridir. Pilotun kayıtlı karar ölçütlerine eklenmez.
 Yeni deneyler ayrıca kararlaştırılacak.
+
+*18 Aralık notu:* Nihai testte SPL, Optimal@0 ve Optimal@1 için ilk hedeflere ulaşıldı, başarı (%81,33) %85'in
+altında kaldı. [P1–P5 planı](navigasyon-v2-calisma-plani.md) yön gösterici hedefleri %85 başarı, 0,55 SPL,
+%32 Optimal@0 ve %50 Optimal@1 olarak güncelledi.
 
 ## Kaynaklar
 

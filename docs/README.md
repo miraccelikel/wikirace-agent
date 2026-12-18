@@ -25,6 +25,11 @@ içerir.
 | [navigasyon-ppo-teyit.md](navigasyon-ppo-teyit.md) | Navigasyon PPO teyidi (istem 08): dondurulmuş üç PPO-Full modeli ve N4 teyit kümesinde bir kez; TEYİT GEÇTİ (ΔSPL +0,063, başarı +3,93 yp); nihai test ayrı onay bekliyor |
 | [navigasyon-ppo-nihai-test.md](navigasyon-ppo-nihai-test.md) | Navigasyon PPO nihai testi (sets_v2, 12.000 görev, bir kez): NİHAİ TEST GEÇTİ — PPO-Full − N4 ΔSPL +0,060 [+0,054; +0,067], başarı +3,4 yp [+2,6; +4,0]; uzak etki ve eşik farkı Holm ile reddedildi, H reddedilemedi |
 | [En kısa yola yaklaşmak](navigasyon-kisa-yol-notlari.md) | Türkçe graf ve PPO veri büyüklükleri, Optimal@0 ve Optimal@1, iki eylemin ilk tıktaki sınırı ve pilot sonrası araştırma önerileri |
+| [navigasyon-v1-tani-plani.md](navigasyon-v1-tani-plani.md) | PPO v1 için seçim kümesi tanı planı (17 Aralık 2026): koşullu doğruluk, ilk hata, iç içe aday kümeleri ve davranış kontrollerinin tanımları |
+| [navigasyon-v1-rota-tanisi.md](navigasyon-v1-rota-tanisi.md) | PPO v1 rota tanısı (seçim kümesi): iki öneriyle tam optimum rota 1.228 / 3.200, ilk hataların %87,87'si iki veya üç tık kala, koşullu doğruluk ve SPL ayrıştırması |
+| [navigasyon-v2-calisma-plani.md](navigasyon-v2-calisma-plani.md) | İkinci nesil P1–P5 çalışma planı (18 Aralık 2026): aday üretimi (H1–H8, N4+), dört ajan karşılaştırması, kaynak ve süre planı |
+| [navigasyon-v2-onkayit.md](navigasyon-v2-onkayit.md) | İkinci nesil çalışmanın ön kayıt taslağı: bilgi rejimleri R0–R2, eşleme kuralları, örneklem, tohumlar, onay bekleyen üç eşik |
+| [navigasyon-v2-oturumlar/](navigasyon-v2-oturumlar/) | P1–P5 oturum devir raporları (09'dan başlayarak) |
 
 ## Aşamaların durumu
 
@@ -35,6 +40,7 @@ içerir.
 | 3. Türkçe veri hattı | Tamamlandı, elle kontrol bekliyor | 20 örnek maddenin linklerinin canlı sayfayla elle onayı |
 | 4. Mesafe modelleri ve sabit kurallı ajanlar | Tamamlandı, karar verildi | — |
 | 5. RL ajanı | 3. turun nihai testinde **kapı sağlandı** (asama5-kapi.md, 9. bölüm); ilk turun testinde sağlanmamıştı | Yön kararı: navigasyonun iyileştirilmesi (Bilge) ya da 6. aşama |
+| Navigasyon araştırması (protokol v2 / Ek v2.1) | v1 tamamlandı: teyit ve nihai test geçti (17 Aralık 2026); ikinci nesil P1–P5 çalışması başladı (18 Aralık, [ön kayıt taslağı](navigasyon-v2-onkayit.md)) | Ön kayıttaki eşiklerin onayı |
 | 6. Uygulama (Oyna, İzle, Canlı) | Başlamadı | — |
 | 7. Değerlendirme (AS1–AS5) | Başlamadı | Bilge özellikli ikinci mesafe modeli takımı: eşik kuralı ve RL'nin kazancı iki ortamda yan yana (asama3-kapi.md, 4.1) |
 

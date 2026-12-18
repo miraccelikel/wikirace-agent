@@ -554,3 +554,53 @@ Veri ve model önerilmiyor.
 
 **18A burada bitti.** 18B kodu yazılmadı, R2 aday girişleri açılmadı, tanı başlatılmadı. Kullanıcı değerlendirmesi,
 açık onayı ve 18B promptu bekleniyor.
+
+## İnceleme eki (18B, 18 Aralık 2026)
+
+Bu ek 18B oturumunda eklendi. Yukarıdaki ana metin ve özgün sonuçlar değiştirilmedi. Sayılar yalnız 12'nin ve 18A'nın
+kayıtlı parçalarındaki sıralardan yeniden hesaplandı; aday girişleri kullanılmadı.
+
+- Parçaların karmaları manifest kayıtlarıyla denetlendi.
+- Satırlar `(tohum, oyun, tık)` anahtarıyla eşlendi.
+- Kayıt: `v2_local/18B/verify_18A.json` (`23c8d2c5…`).
+
+**Kabul edilen kararlar:**
+
+- H8, R1 referansı olarak kabul edildi.
+- H8 − H6 = +57 görev [+10, +102]. Bu, seçim kümesinde tam optimum rota erişilebilirliği sonucudur. Oyun kazanımı veya
+  yeni bir eşik anlamı taşımaz.
+
+**Başlangıç uzaklığına göre fark.**
+
+| Fark | d₀ = 2 | d₀ = 3 | d₀ = 4 | d₀ = 5+ |
+|---|---:|---:|---:|---:|
+| H8 − H1 (görev) | +28 | +34 | +64 | +90 |
+| H8 − H6 (görev) | +12 | +6 | +22 | +17 |
+
+- Uzaklıkla düzenli artış yalnız H1 karşılaştırmasında görülüyor ve yalnız betimseldir. Bundan uzaklıkla artan
+  nedensel bir etki çıkarılmamalı.
+- 8. bölümdeki "alternatif optimum dallar tek adım kaybını telafi ediyor" açıklaması sınanmamış bir hipotezdir.
+
+**İlk sıra başarısı, kalan uzaklığa göre.**
+
+- Tabloya yalnız en az bir geçerli optimum adayı olan durumlar girer.
+- "Ortak" sütunları, H1 ile H8'in ikisinin de ilk 10'da optimum aday bulduğu satırlardır.
+- d = 4+ katmanı yalnız bu tarihsel R0/R1 kontrolü içindir; 18B bu katmanda aday girişi puanlamaz.
+
+| Kapsam | Kalan d | Payda | H1 ilk sıra doğru | H8 ilk sıra doğru | Ortak satır | Ortakta H1 ilk sıra | Ortakta H8 ilk sıra |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Başlangıç | 2 | 800 | 179 (%22,38) | 267 (%33,38) | 495 | 174 (%35,15) | 257 (%51,92) |
+| Başlangıç | 3 | 800 | 440 (%55,00) | 332 (%41,50) | 649 | 437 (%67,33) | 331 (%51,00) |
+| Başlangıç | 4+ | 1.600 | 1.474 (%92,12) | 1.353 (%84,56) | 1.560 | 1.468 (%94,10) | 1.352 (%86,67) |
+| Optimum önek | 2 | 6.039 | 1.988 (%32,92) | 2.407 (%39,86) | 3.881 | 1.957 (%50,43) | 2.279 (%58,72) |
+| Optimum önek | 3 | 6.340 | 3.765 (%59,38) | 2.717 (%42,85) | 4.923 | 3.601 (%73,15) | 2.679 (%54,42) |
+| Optimum önek | 4+ | 7.146 | 6.417 (%89,80) | 5.640 (%78,93) | 6.865 | 6.352 (%92,53) | 5.637 (%82,11) |
+| Bütün ziyaretler | 2 | 41.078 | 6.623 (%16,12) | 8.930 (%21,74) | 14.080 | 6.272 (%44,55) | 7.125 (%50,60) |
+| Bütün ziyaretler | 3 | 125.471 | 24.589 (%19,60) | 16.088 (%12,82) | 50.048 | 21.624 (%43,21) | 14.289 (%28,55) |
+| Bütün ziyaretler | 4+ | 91.993 | 34.874 (%37,91) | 21.296 (%23,15) | 55.212 | 32.061 (%58,07) | 20.615 (%37,34) |
+
+- Bütün ziyaretlerdeki payda ve ilk sıra sayıları, 18B promptundaki kontrol değerleriyle birebir aynı. Uyuşmazlık
+  yok.
+- H6'nın ilk sırası her satırda H1'inkiyle aynı (dönüşümlü seçimde ilk aday N4'ün birincisi).
+- H8'in ilk sıra avantajı kalan d = 2'de görülüyor; zayıflığı d ≥ 3'te. Bu örüntü üç kapsamda da ve ortak satırlarda
+  da aynı yönde. Yani fark yalnız payda farkından gelmiyor.

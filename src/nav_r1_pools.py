@@ -199,10 +199,54 @@ def stage_register() -> None:
     print(f"registered {path} ({sha256(path)[:16]})", flush=True)
 
 
+AUDITED_17 = ("verify.json", "decision.json", "models.json")
+
+
+def check_audit(settings_path: Path, audit_path: Path, d17: Path) -> list[str]:
+    """Errors of the 17 audit chain (session 18B): the audit file is the one registered in settings.json, passed,
+    was read-only and left the three 17 files unchanged, and those files still have the audited hashes. Nothing is
+    written; a new audit is never accepted in place of the registered one."""
+    errors = []
+    try:
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+        registered = settings["audit_sha256"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return [f"settings.json missing, unreadable or without audit_sha256: {settings_path} ({e!r})"]
+    if not audit_path.exists():
+        return [f"audit record missing: {audit_path}"]
+    if sha256(audit_path) != registered:
+        errors.append(f"audit record changed: sha256 {sha256(audit_path)[:16]} != registered {str(registered)[:16]}")
+    try:
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    except ValueError as e:
+        return [*errors, f"audit record unreadable ({e!r})"]
+    if not isinstance(audit, dict):
+        return [*errors, "audit record is not an object"]
+    errors += [f"audit field {k} is not true" for k in ("ok", "read_only", "unchanged") if audit.get(k) is not True]
+    before, after = audit.get("hashes_before"), audit.get("hashes_after")
+    if not isinstance(before, dict) or not isinstance(after, dict) or set(before) != set(AUDITED_17) \
+            or set(after) != set(AUDITED_17):
+        return [*errors, "audit hashes before / after missing or incomplete"]
+    if before != after:
+        errors.append("audit hashes before and after differ")
+    for name in AUDITED_17:
+        file = d17 / name
+        if not file.exists():
+            errors.append(f"17 file missing: {name}")
+        elif sha256(file) != after[name]:
+            errors.append(f"17 file changed since the audit: {name}")
+    return errors
+
+
 def _check_plan() -> None:
     path = out_dir() / "settings.json"
     if not path.exists() or json.loads(path.read_text(encoding="utf-8"))["plan"] != json.loads(json.dumps(plan())):
         raise SystemExit("plan not registered or changed")
+    errors = check_audit(path, out_dir() / "audit_17.json", dir17())
+    if errors:
+        print("18A AUDIT CHECK FAILED; no selection record or R2 data is opened:\n  " + "\n  ".join(errors),
+              file=sys.stderr, flush=True)
+        raise SystemExit(2)
 
 
 # ---------------------------------------------------------------- run (selection data)

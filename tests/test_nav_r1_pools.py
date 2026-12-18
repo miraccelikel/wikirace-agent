@@ -92,3 +92,67 @@ def test_selection_order_uses_coverage_only_on_an_exact_reachability_tie():
     lat = {"A": 1.0, "B": 9.0, "C": 5.0}
     assert r.selection_order(("A", "B", "C"), reach, cov, lat) == ["C", "B", "A"]
     assert r.selection_order(("A", "B"), reach, {"A": 0.5, "B": 0.5}, lat) == ["A", "B"]
+
+
+# ---- 18B: the 17 audit chain checked at the 18A / 18B data entries
+
+def _chain(tmp_path, **audit_changes):
+    import json
+
+    from nav_r0_pools import sha256
+
+    d17 = tmp_path / "17"
+    d17.mkdir()
+    for name in r.AUDITED_17:
+        (d17 / name).write_text(f'{{"{name}": 1}}', encoding="utf-8")
+    hashes = {n: sha256(d17 / n) for n in r.AUDITED_17}
+    audit = {"ok": True, "read_only": True, "unchanged": True, "hashes_before": dict(hashes),
+             "hashes_after": dict(hashes)} | audit_changes
+    a = tmp_path / "audit_17.json"
+    a.write_text(json.dumps(audit), encoding="utf-8")
+    s = tmp_path / "settings.json"
+    s.write_text(json.dumps({"plan": {}, "audit_sha256": sha256(a)}), encoding="utf-8")
+    return s, a, d17
+
+
+def test_audit_chain_valid(tmp_path):
+    assert r.check_audit(*_chain(tmp_path)) == []
+
+
+def test_audit_chain_rejects_a_changed_audit_record(tmp_path):
+    s, a, d17 = _chain(tmp_path)
+    a.write_text(a.read_text(encoding="utf-8").replace('"ok": true', '"ok": true '), encoding="utf-8")
+    assert any("audit record changed" in e for e in r.check_audit(s, a, d17))
+
+
+def test_audit_chain_rejects_a_failed_or_writing_audit(tmp_path):
+    errors = r.check_audit(*_chain(tmp_path, ok=False, read_only=False))
+    assert any("ok" in e for e in errors) and any("read_only" in e for e in errors)
+
+
+def test_audit_chain_rejects_changed_17_files_and_unequal_hashes(tmp_path):
+    s, a, d17 = _chain(tmp_path)
+    (d17 / "decision.json").write_text("{}", encoding="utf-8")
+    assert r.check_audit(s, a, d17) == ["17 file changed since the audit: decision.json"]
+    other = tmp_path / "other"
+    other.mkdir()
+    s2, a2, d2 = _chain(other, hashes_before={n: "0" * 64 for n in r.AUDITED_17})
+    assert "audit hashes before and after differ" in r.check_audit(s2, a2, d2)
+
+
+def test_audit_chain_missing_or_broken_files(tmp_path):
+    s, a, d17 = _chain(tmp_path)
+    a.unlink()
+    assert any("missing" in e for e in r.check_audit(s, a, d17))
+    s.write_text("not json", encoding="utf-8")
+    assert any("settings.json" in e for e in r.check_audit(s, a, d17))
+
+
+def test_check_plan_exits_with_a_failing_code(tmp_path, monkeypatch):
+    s, a, d17 = _chain(tmp_path, unchanged=False)
+    monkeypatch.setattr(r, "out_dir", lambda: tmp_path)
+    monkeypatch.setattr(r, "dir17", lambda: d17)
+    monkeypatch.setattr(r, "plan", lambda: {})
+    with pytest.raises(SystemExit) as e:
+        r._check_plan()
+    assert e.value.code == 2

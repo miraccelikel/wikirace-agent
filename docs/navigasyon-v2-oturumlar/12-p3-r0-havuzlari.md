@@ -8,8 +8,8 @@
 - 3.200 görevde tam optimum rota erişilebilirliği;
 - çözülemeyen görev yok.
 
-**Ön kayıttaki kurala göre en iyi R0 havuzu H6.** Ancak H6 ile H5 arasındaki fark istatistiksel olarak ayırt
-edilemiyor (5. bölüm). Model eğitimi, GPU, R1 ve R2 ölçümü yapılmadı. Seçim sonuçları keşif niteliğinde. Sonraki
+**Ön kayıttaki kurala göre en iyi R0 havuzu H6.** H6'nın H5'e istatistiksel üstünlüğü gösterilemedi (5. bölüm).
+Bu bir eşdeğerlik iddiası değildir. Model eğitimi, GPU, R1 ve R2 ölçümü yapılmadı. Seçim sonuçları keşif niteliğinde. Sonraki
 inceleme: Codex (12 kapısı). **Engel yok.**
 
 ## 1. Başlangıç denetimi ve önkoşullar
@@ -35,8 +35,8 @@ Havuzlar ön kayıttaki 5. bölümle aynı:
 
 - **H1, H2, H3:** N4'ün ilk 10, 20 ve 50 adayı.
 - **H4:** Bilge'nin ilk 10'u.
-- **H5:** N4 ve Bilge sıralarından sırayla, henüz alınmamış en üst aday; 10 benzersiz.
-- **H6:** N4, Bilge ve TF-IDF sıralarından sırayla; 10 benzersiz.
+- **H5:** N4 ve Bilge sıralarından sırayla, her kaynağın henüz seçilmemiş en yüksek adayı; 10 benzersiz.
+- **H6:** N4, Bilge ve TF-IDF sıralarından aynı kuralla sırayla; 10 benzersiz.
 
 Uygulama kuralları:
 
@@ -60,8 +60,13 @@ Kapsamın üç tanımı:
 - **Kapsanan pay:** bütün optimum geçerli bağlantıların havuza giren oranı.
 - **İlk doğru sıra:** havuz içindeki sırası.
 
-Optimum bağlantısı kalmamış durumlar paydaya girmiyor ve ayrıca sayılıyor. Bunlar kayıplarda, bütün optimum
-bağlantılar ziyaret edildiğinde oluşuyor: tüm ziyaretlerde 15.675.
+Optimum bağlantısı kalmamış durumlar paydaya girmiyor ve ayrıca sayılıyor. Bu durumlar sayfanın bütün optimum
+bağlantıları daha önce ziyaret edildiğinde oluşuyor. Tüm ziyaretlerde 15.675 tane var:
+
+- 12.787'si kaybedilen oyunlarda;
+- 2.888'i sonradan kazanılan oyunlarda.
+
+Başlangıçta ve optimum korunurken bu tür durum yok.
 
 Üç kapsam türü:
 
@@ -103,15 +108,18 @@ bağlantılar ziyaret edildiğinde oluşuyor: tüm ziyaretlerde 15.675.
 Okuma:
 
 - **d = 2'de Bilge (H4) birinci sırada N4'ten daha sık doğru** (2.400'e karşı 1.988). Ama genel kapsamı daha düşük.
-- **Dönüşümlü havuzlar 2. sıraya Bilge'nin birincisini koyuyor** ve d = 2 kapsamını H1'e göre 3,7–4,1 puan
+- **Dönüşümlü havuzlarda ikinci aday Bilge'nin henüz seçilmemiş en yüksek adayı.** Bilge'nin birincisi N4'ün
+  birincisiyle aynıysa, Bilge'nin sıradaki adayı alınır. Bu havuzlar d = 2 kapsamını H1'e göre 3,7–4,1 puan
   artırıyor.
 - d = 3'te ve tüm ziyaretlerde H4 belirgin biçimde zayıf. H5 ve H6 bu düzeyde H1'e yakın ya da biraz altında.
 
-**Kısa aday listeleri** (en çok 10 geçerli bağlantı; bütün 10'luk havuzlar aynı):
+**Kısa aday listeleri** (en çok 10 geçerli bağlantı; bütün 10'luk havuzlar aynı). İlk sayı en çok 10 geçerli
+bağlantılı bütün ziyaretler, ikinci sayı bunlardan en az bir optimum bağlantısı kalanlar (kapsam tablolarının
+paydası):
 
-- başlangıçta 869 / 3.200;
-- optimum korunurken 3.251;
-- tüm ziyaretlerde 3.296.
+- başlangıçta 869 / 869 (3.200 başlangıç durumundan);
+- optimum korunurken 3.251 / 3.251 (19.525 durumdan);
+- tüm ziyaretlerde 3.339 / 3.296 (274.217 ziyaretten; 258.542'sinde optimum bağlantı kalıyor).
 
 Bu durumlar çıkarılınca sıralama değişmiyor. Örneğin başlangıçta H1 %83,05, H6 %83,27, H4 %73,66
 (`any_long_lists`).
@@ -159,8 +167,9 @@ sonra düşük işlem süresi. Aynı bütçedeki H1, H4, H5 ve H6 karşılaştı
 
 - Sıralama: **H6 (2.296) > H5 (2.286) > H1 (2.137) > H4 (2.019).**
 - **En iyi R0: H6.**
-- Uyarı: H6 − H5 farkı yalnız 10 görev ve aralık sıfırı içeriyor (−17 ile +39). Kural H6'yı seçiyor, ama iki havuz
-  pratikte ayırt edilemiyor. H5 daha ucuz.
+- Uyarı: H6 − H5 farkı yalnız 10 görev ve %95 aralığı sıfırı içeriyor (−17 ile +39). Kural H6'yı seçiyor, ama
+  H6'nın H5'e istatistiksel üstünlüğü gösterilemedi. Eşdeğerlik iddiası da kurulmuyor. H5, daha düşük maliyetli
+  alternatif olarak raporda kalıyor.
 - Eşitlik bozucunun (d = 2 ve 3 tüm ziyaret kapsamı) bilgi için değerleri: H6 0,508, H1 0,493, H5 0,491, H4 0,372.
 
 **Durum başına aday üretim süresi** (212.837 benzersiz durum; 2 işçi; TF-IDF benzerliği hedef başına önbellekte):
@@ -253,15 +262,29 @@ Veri ve model önerilmiyor.
 
 **En önemli kontrol: en iyi R0'nın H6 olarak seçilmesi.**
 
-- Kural ön kayıttaki gibi uygulandı. Ancak H6 − H5 = +10 görev ve aralığı [−17, +39], yani ayırt edilemiyor.
+- Kural ön kayıttaki gibi uygulandı. H6 − H5 = +10 görev ve aralığı [−17, +39]. H6'nın üstünlüğü gösterilemedi.
 - Codex şunlara bakmalı:
   - `round_robin` uygulamasının ön kayıttaki dönüşüm tanımına uyması;
   - erişilebilirlik aramasının (`reachable`) her adımda havuzu geçmişle yeniden kurması;
   - H2/H3'ün v1 kayıtlarından alınmasının H1 eşleşmesiyle (3.200 / 3.200) doğrulanmış olması.
 
-**Kullanıcı kararı:** Ön kayıt eşitlik için yalnız tam eşitliği tanımlıyor, bu yüzden kural H6'yı seçti. "Aralığı
-sıfırı içeren fark eşitlik sayılsın, H5 seçilsin (daha ucuz)" gibi bir değişiklik ön kayıt değişikliği olur. Bu
-oturumda yapılmadı. Sonraki aşamalarda referans R0 havuzu olarak H6'nın kullanılması ya da bu kararın kullanıcıya
-bırakılması gerekiyor.
+**Kullanıcı kararı (18 Aralık 2026, Codex değerlendirmesinden sonra).** Aşama onaylandı.
+
+- Ön kayıt değiştirilmeden korunuyor.
+- **H6, aynı bütçeli R0 havuzlarının ön kayıtlı kazananı olarak kabul edildi.**
+- H5 daha düşük maliyetli alternatif olarak raporda kalıyor.
+- H6'nın H5'e istatistiksel üstünlüğü gösterilemedi. Eşdeğerlik iddiası kurulmuyor.
+- P4 dört ajan karşılaştırmasında mevcut H1 ve N4 tabanlı iki eylem korunuyor. H6 bu karşılaştırmanın yerine
+  geçmiyor.
+- N4+ geçiş değerlendirmesinde mevcut N4 referansı korunuyor.
+
+**Düzeltmeler (aynı gün, 12 yeniden çalıştırılmadan, mevcut parçalarla doğrulandı):**
+
+1. Optimum bağlantısı kalmayan 15.675 ziyaret yalnız kayıplarda değil. 2.888'i sonradan kazanılan oyunlarda,
+   12.787'si kayıplarda (3. bölüm).
+2. Kısa liste paydaları açık yazıldı. Tüm ziyaretlerde en çok 10 geçerli bağlantılı 3.339 ziyaret var; bunların
+   3.296'sında en az bir optimum bağlantı kalıyor (3. bölüm).
+3. Dönüşümlü seçimde ikinci aday, Bilge'nin henüz seçilmemiş en yüksek adayı (`round_robin` ile uyumlu; 2. ve 3.
+   bölüm).
 
 **12 burada bitti.** Sonraki aşama yalnız kullanıcı 13 numaralı promptu verdiğinde başlar.

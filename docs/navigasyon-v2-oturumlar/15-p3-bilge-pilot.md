@@ -316,3 +316,53 @@ Codex şunlara bakmalı:
 
 **15 burada bitti.** 16 için ayrı onay ve prompt gerekir. 16 atlanacaksa da 17'ye kullanıcı promptu olmadan
 geçilmez.
+
+## İnceleme eki (17 oturumu, 18 Aralık 2026)
+
+Bu ek, Codex'in 15'ten sonra yaptığı kontrolleri ve 17'de yerel kayıtlardan yapılan sayımları ayırır. Yukarıdaki
+metin, tablolar ve süreler değişmedi. Ek için gömme, oyun veya model çıkarımı çalıştırılmadı.
+
+**1. Başlık puanının kapsamı.**
+
+- Başlık puanı, bağlantının geçtiği başlıklı bölümler üzerinden hesaplanır. Başlıksız girişteki bir geçiş tek
+  başına başlık puanı üretmez.
+- Aynı u → v bağlantısı başka bir başlıklı bölümde de geçiyorsa puanını oradan alabilir.
+- Codex fiziksel giriş bölümünü (bölüm 0) denetledi; 17'deki sayım aynı sonucu verdi:
+
+  | Ölçü | Sayı |
+  |---|---:|
+  | Başlıksız giriş **geçişi** | 92.532 |
+  | Bu geçişlerin **benzersiz kenarı** | 68.790 |
+  | Başka bir bölümden başlık alabilen kenar | 30.734 |
+  | Hiç başlığı olmayan kenar | 38.056 |
+
+- Ayrı durum: giriş metni boşken ilk başlıklı bölüm giriş olarak kullanılabiliyor. Pilotun 4.469 sayfasının 14'ünde
+  giriş bölümü 0 değil.
+
+**2. Metin sayıları.**
+
+- 160.117 cümle ve 19.001 başlık, her biri kendi havuzunda tekilleştirildi.
+- 179.118, iki havuzun toplam kayıt sayısıdır; havuzlar arası tekilleştirilmiş sayı değildir.
+- 639 metin iki havuzda da bulunuyor. Havuzlar arasında benzersiz metin sayısı 178.479.
+
+**3. Bootstrap.**
+
+- Ortak çekiliş bütün kolları ve katmanları kapsıyor.
+- Boş çekiliş uyarısı yalnız sentetik birim testinde oluştu.
+- Gerçek iç doğrulamada her katmanda (d = 2, 3, 4+) 160 hedefin hepsi temsil ediliyor; kayıtlı `targets` alanları
+  bunu gösteriyor. Koruma hiç tetiklenmedi.
+
+d = 2 aralıkları, alt ve üst uçlarıyla:
+
+| Fark | ΔMRR [%95] | ΔRecall@10 [%95] |
+|---|---|---|
+| MiniLM − H8-112 | −0,0009 [−0,0269, +0,0242] | −0,0104 [−0,0324, +0,0078] |
+| Bilge − H8-112 | −0,0068 [−0,0297, +0,0162] | −0,0027 [−0,0233, +0,0145] |
+
+**4. Yorum.**
+
+- Bu eşleştirilmiş pilotta ek bağlam gömmeleri ön kayıtlı faydayı göstermedi.
+- İki modelin zararlı veya eşdeğer olduğu ileri sürülmez.
+- MiniLM'in ΔMRR aralığı +0,020'yi içeriyor; Bilge'ninki bu değerin altında kalıyor. Bu gözlem kullanıcı kararını
+  değiştirmez.
+- **16, kullanıcı kararıyla atlandı.**

@@ -9,11 +9,18 @@ N4+ may be set up only if one model M in {H7, H8} has Delta(M) >= 0.020 AND the 
 both on the same model, on unrounded values. The interval is the recorded combined one (d2_d3_equal.paired), never
 one built from the layer intervals. MRR, Recall@2, a d = 2 gain alone or the 18A +64 task rule do not enter.
 
+Verification is kept apart from writing (session 18A fix): the check_* functions return (summary, errors) and write
+nothing. Any error (missing field, non-finite value, wrong target set, failed independent match, inconsistent record,
+missing pilot arm or layer) gives status DOGRULANAMADI: the command prints the broken checks, exits with code 2 and
+publishes no decision or model list; existing files are left untouched. audit_existing() runs the same checks
+read-only on the published records (used at the start of session 18A, without rescoring).
+
     python -m nav_n4_plus_decision verify   # identities of 14, 15 and N4; the 15 threshold re-read (no rerun)
     python -m nav_n4_plus_decision decide   # the rule, an independent recomputation of the interval, records
 """
 import argparse
 import json
+import math
 import re
 import sys
 import time
@@ -29,6 +36,19 @@ THRESHOLD = {"delta_min": 0.020, "ci_low_gt": 0.0, "layers": ("2", "3"), "metric
              "aggregation": "task_weighted"}
 FROZEN = {"n4": ("rankers_v1", "C_lambdarank.txt"), "h7": ("v2_local", "14", "models", "h7.txt"),
           "h8": ("v2_local", "14", "models", "h8.txt")}
+TOL = 1e-12  # absolute; relative tolerance 0
+PILOT_ARMS = ("h8_112", "h8_112_minilm", "h8_112_bilge")
+PILOT_LAYERS = ("2", "3", "4+", "all")
+INNER_TARGETS = 160
+UNVERIFIED = "DOĞRULANAMADI"
+
+
+class VerificationFailed(SystemExit):
+    """Raised (exit code 2) when a check breaks; nothing is published."""
+
+    def __init__(self, errors: list[str]):
+        self.errors = list(errors)
+        super().__init__(2)
 
 
 # ---------------------------------------------------------------- pure helpers
@@ -67,7 +87,208 @@ def model_file_info(text: str) -> dict:
             "categorical": [names[int(i)] for i in cat.group(1).split(",") if i.strip()] if cat else []}
 
 
-# ---------------------------------------------------------------- stages
+def is_finite_number(x) -> bool:
+    return isinstance(x, (int, float, np.floating, np.integer)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def is_sha(x) -> bool:
+    return isinstance(x, str) and re.fullmatch(r"[0-9a-f]{64}", x) is not None
+
+
+def _get(record: dict, path: tuple, errors: list[str], where: str):
+    cur = record
+    for key in path:
+        if not isinstance(cur, dict) or key not in cur:
+            errors.append(f"{where}: missing field {'.'.join(path)}")
+            return None
+        cur = cur[key]
+    return cur
+
+
+def check_decision(v14: dict, independent: dict, layer_targets: dict, inner_targets) -> tuple[dict, list[str]]:
+    """Session 14's combined differences, the independent recomputation and the layer target sets.
+
+    independent: model -> {"delta", "ci95"}; layer_targets: "2" / "3" -> target ids of the layer's tasks;
+    inner_targets: the 13 inner target ids. Returns (per-model summary, errors); writes nothing.
+    """
+    errors: list[str] = []
+    inner = np.asarray(inner_targets)
+    inner_sorted = np.unique(inner)
+    if len(inner_sorted) != INNER_TARGETS or len(inner_sorted) != len(inner):
+        errors.append(f"13 inner targets: {len(inner_sorted)} unique of {len(inner)}, expected {INNER_TARGETS}")
+    for d in THRESHOLD["layers"]:
+        ids = layer_targets.get(d)
+        if ids is None:
+            errors.append(f"layer {d}: target ids missing")
+        elif not np.array_equal(np.unique(np.asarray(ids)), inner_sorted):
+            errors.append(f"layer {d}: sorted target ids differ from the 13 inner targets")
+    agg, metric = THRESHOLD["aggregation"], THRESHOLD["metric"]
+    per_model: dict = {}
+    for m in ("h7", "h8"):
+        n = len(errors)
+        vals = {d: (_get(v14, ("layers", d, agg, m, metric), errors, "14 inner_validation"),
+                    _get(v14, ("layers", d, agg, "n4", metric), errors, "14 inner_validation"))
+                for d in THRESHOLD["layers"]}
+        state = {d: (_get(v14, ("layers", d, "state_mean", m, metric), errors, "14 inner_validation"),
+                     _get(v14, ("layers", d, "state_mean", "n4", metric), errors, "14 inner_validation"))
+                 for d in THRESHOLD["layers"]}
+        file_diff = _get(v14, ("d2_d3_equal", "paired", f"{m}-n4", metric, "diff"), errors, "14 inner_validation")
+        ci = _get(v14, ("d2_d3_equal", "paired", f"{m}-n4", metric, "ci95"), errors, "14 inner_validation")
+        ind = independent.get(m) if isinstance(independent, dict) else None
+        if ind is None or "delta" not in ind or "ci95" not in ind:
+            errors.append(f"{m}: independent recomputation missing")
+        if len(errors) > n:
+            continue
+        numbers = [*[x for v in vals.values() for x in v], *[x for v in state.values() for x in v], file_diff,
+                   *(ci if isinstance(ci, list) else [None, None]), ind["delta"],
+                   *(ind["ci95"] if isinstance(ind["ci95"], list) else [None, None])]
+        if not (isinstance(ci, list) and len(ci) == 2 and isinstance(ind["ci95"], list) and len(ind["ci95"]) == 2):
+            errors.append(f"{m}: interval is not a pair")
+            continue
+        if not all(is_finite_number(x) for x in numbers):
+            errors.append(f"{m}: non-finite or non-numeric value")
+            continue
+        delta = combined_delta(vals["2"][0], vals["2"][1], vals["3"][0], vals["3"][1])
+        if abs(delta - file_diff) > TOL:
+            errors.append(f"{m}: delta from the layers {delta!r} != recorded combined difference {file_diff!r}")
+        if not ci[0] <= file_diff <= ci[1]:
+            errors.append(f"{m}: recorded interval does not contain the recorded difference")
+        if abs(ind["delta"] - file_diff) > TOL:
+            errors.append(f"{m}: independent delta {ind['delta']!r} != recorded {file_diff!r}")
+        for i, end in enumerate(("lower", "upper")):
+            if abs(ind["ci95"][i] - ci[i]) > TOL:
+                errors.append(f"{m}: independent {end} end {ind['ci95'][i]!r} != recorded {ci[i]!r}")
+        per_model[m] = {"layers": {d: {"model": vals[d][0], "n4": vals[d][1], "diff": vals[d][0] - vals[d][1]}
+                                   for d in vals},
+                        "delta_from_layers": delta, "delta_in_file": file_diff, "delta_agrees": abs(delta - file_diff)
+                        <= TOL, "ci95_recorded": ci,
+                        "state_mean_delta_sensitivity": combined_delta(state["2"][0], state["2"][1], state["3"][0],
+                                                                       state["3"][1]),
+                        "independent": ind, "independent_matches": abs(ind["delta"] - file_diff) <= TOL and all(
+                            abs(ind["ci95"][i] - ci[i]) <= TOL for i in range(2)),
+                        **setup_rule(delta, ci[0])}
+    return per_model, errors
+
+
+def check_pilot(v15: dict, tr15: dict, ck15: dict, st15: dict) -> tuple[dict, list[str]]:
+    """Session 15's paired threshold re-read from its records, with the sample and matching checks."""
+    errors: list[str] = []
+    if not isinstance(ck15, dict) or ck15.get("ok") is not True:
+        errors.append("15 check.json: ok is not true")
+    arms = tr15.get("arms") if isinstance(tr15, dict) else None
+    if not isinstance(arms, dict):
+        errors.append("15 training.json: arms missing")
+        arms = {}
+    labels, weights = set(), set()
+    for a in PILOT_ARMS:
+        if a not in arms:
+            errors.append(f"15 training.json: arm {a} missing")
+            continue
+        lab, wt = arms[a].get("labels_sha"), arms[a].get("weights_sha")
+        if not is_sha(lab):
+            errors.append(f"15 arm {a}: label hash missing or invalid")
+        if not is_sha(wt):
+            errors.append(f"15 arm {a}: weight hash missing or invalid")
+        labels.add(lab)
+        weights.add(wt)
+    if len(labels) > 1:
+        errors.append("15 arms: label hashes differ")
+    if len(weights) > 1:
+        errors.append("15 arms: weight hashes differ")
+    layers = v15.get("layers", {}) if isinstance(v15, dict) else {}
+    layer_targets = {}
+    for name in PILOT_LAYERS:
+        t = layers.get(name, {}).get("targets") if isinstance(layers.get(name), dict) else None
+        layer_targets[name] = t
+        if t != INNER_TARGETS:
+            errors.append(f"15 inner_validation layer {name}: targets {t}, expected {INNER_TARGETS}")
+    th = st15.get("threshold") if isinstance(st15, dict) else None
+    pilot: dict = {}
+    for model, arm in (("minilm", "h8_112_minilm"), ("bilge", "h8_112_bilge")):
+        n = len(errors)
+        p = _get(v15, ("layers", "2", "paired", f"{arm}-h8_112"), errors, "15 inner_validation")
+        rec = _get(v15, ("decision", "per_model", model, "passes"), errors, "15 inner_validation")
+        if th is None:
+            errors.append("15 settings: threshold missing")
+        if len(errors) > n:
+            continue
+        try:
+            dm, cm, cr = p["mrr"]["diff"], p["mrr"]["ci95"], p["recall_at_10"]["ci95"]
+            dr = p["recall_at_10"]["diff"]
+        except (KeyError, TypeError):
+            errors.append(f"15 {model}: paired fields missing")
+            continue
+        if not all(is_finite_number(x) for x in (dm, dr, *cm, *cr)):
+            errors.append(f"15 {model}: non-finite value")
+            continue
+        checks = {"delta_mrr_ok": dm >= th["delta_mrr_min"], "mrr_ci_low_ok": cm[0] > th["mrr_ci_low_gt"],
+                  "recall10_ci_low_ok": cr[0] >= th["recall10_ci_low_min"]}
+        pilot[model] = {"base": "h8_112", "delta_mrr": dm, "mrr_ci95": cm, "delta_recall10": dr, "recall10_ci95": cr,
+                        **checks, "passes": all(checks.values()), "recorded_passes": rec}
+        if pilot[model]["passes"] != rec:
+            errors.append(f"15 {model}: recomputed threshold result differs from the record")
+        if pilot[model]["passes"]:
+            errors.append(f"15 {model}: passes the threshold; session 16 was skipped on the record that both fail")
+    summary = {"per_model": pilot, "recommendation": v15.get("decision", {}).get("recommendation")
+               if isinstance(v15, dict) else None, "check_ok": ck15.get("ok") if isinstance(ck15, dict) else None,
+               "same_labels_and_weights": len(labels) == 1 and len(weights) == 1 and len(arms) > 0,
+               "arms": sorted(arms), "layer_targets": layer_targets}
+    return summary, errors
+
+
+def check_models(d14: Path, n4_file: Path, s14: dict, t14: dict, f14: dict, e14: dict,
+                 n4_sha: str) -> tuple[dict, list]:
+    errors: list[str] = []
+    models: dict = {}
+    for m in ("h7_no_tv", "h7", "h8"):
+        file = d14 / "models" / f"{m}.txt"
+        if not file.exists():
+            errors.append(f"14 model {m} missing")
+            continue
+        info = model_file_info(file.read_text(encoding="utf-8"))
+        want_cat = [c for c in s14["settings"]["categorical"] if c in s14["settings"]["models"][m]]
+        models[m] = {"sha256": sha256(file),
+                     "sha_matches_training": sha256(file) == t14.get("models", {}).get(m, {}).get("sha256"),
+                     "features_match_settings": info["feature_names"] == s14["settings"]["models"][m],
+                     "categorical": info["categorical"], "categorical_match_settings": info["categorical"] == want_cat}
+        for k in ("sha_matches_training", "features_match_settings", "categorical_match_settings"):
+            if not models[m][k]:
+                errors.append(f"14 model {m}: {k} failed")
+    info = model_file_info(n4_file.read_text(encoding="utf-8"))
+    models["n4"] = {"sha256": sha256(n4_file), "sha_matches_record": sha256(n4_file) == n4_sha,
+                    "features_match_n4": info["feature_names"] == list(h14.N4_FEATURES)}
+    for k in ("sha_matches_record", "features_match_n4"):
+        if not models["n4"][k]:
+            errors.append(f"N4: {k} failed")
+    feats = {"complete": f14.get("complete"), "checks_total": f14.get("checks_total"),
+             "edge_context_sha_matches": e14.get("sha256") == sha256(d14 / "edge_context.npy"),
+             "settings_sha_matches": f14.get("inputs", {}).get("settings_sha256") == sha256(d14 / "settings.json")}
+    if feats["complete"] is not True or not isinstance(feats["checks_total"], dict) or any(
+            feats["checks_total"].values()):
+        errors.append("14 features.json: incomplete or checks not 0")
+    for k in ("edge_context_sha_matches", "settings_sha_matches"):
+        if not feats[k]:
+            errors.append(f"14 features/edges: {k} failed")
+    return {"models": models, "features_14": feats}, errors
+
+
+def fail(errors: list[str]) -> None:
+    print(f"VERIFICATION FAILED - status {UNVERIFIED}; nothing published:", flush=True)
+    for e in errors:
+        print(f"  - {e}", flush=True)
+    raise VerificationFailed(errors)
+
+
+def publish(out: Path, records: dict, errors: list[str]) -> None:
+    """Write the records only when there is no error; otherwise stop before touching any file."""
+    if errors:
+        fail(errors)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, record in records.items():
+        write_json(out / name, json.loads(json.dumps(record, default=float)))
+
+
+# ---------------------------------------------------------------- record loading
 
 def nav_dir() -> Path:
     return h14.out_dir().parents[1]
@@ -77,72 +298,67 @@ def out_dir() -> Path:
     return h14.out_dir().parent / OUT
 
 
-def stage_verify() -> dict:
+def _load(path: Path, errors: list[str]):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        errors.append(f"cannot read {path.name}: {e}")
+        return {}
+
+
+def inner_target_ids() -> np.ndarray:
+    with np.load(h14.states_dir() / "sample.npz") as z:
+        return z["part_inner"]
+
+
+def layer_target_ids() -> dict:
+    """Target ids of the d = 2 and d = 3 inner tasks (14's inner meta and 13's sample.npz)."""
+    meta = h14.load_meta("inner", fields=("task", "d_current"))
+    with np.load(h14.states_dir() / "sample.npz") as z:
+        task_target = z["targets"]
+    target = task_target[meta["task"].astype(np.int64)]
+    return {d: np.unique(target[meta["d_current"] == int(d)]) for d in THRESHOLD["layers"]}
+
+
+def gather_inputs() -> tuple[dict, list[str]]:
+    """Identities of 14, 15 and N4 and the pilot check (no writing)."""
     from nav_ppo_confirm import N4_MODEL
 
-    started = time.perf_counter()
+    errors: list[str] = []
     d14, d15 = h14.out_dir(), h14.out_dir().parent / "15"
-    h14._check_settings()
-    s14 = json.loads((d14 / "settings.json").read_text(encoding="utf-8"))
-    t14 = json.loads((d14 / "training.json").read_text(encoding="utf-8"))
-    f14 = json.loads((d14 / "features.json").read_text(encoding="utf-8"))
-    e14 = json.loads((d14 / "edges.json").read_text(encoding="utf-8"))
+    try:
+        h14._check_settings()
+    except SystemExit as e:
+        errors.append(f"14 settings: {e}")
+    s14, t14, f14, e14 = (_load(d14 / f, errors) for f in
+                          ("settings.json", "training.json", "features.json", "edges.json"))
     rec: dict = {"inputs": {f"14/{f}": sha256(d14 / f) for f in
                             ("settings.json", "training.json", "features.json", "edges.json", "edge_context.npy",
                              "inner_validation.json")}}
     rec["inputs"].update({f"15/{f}": sha256(d15 / f) for f in
                           ("settings.json", "check.json", "training.json", "inner_validation.json")})
-    models = {}
-    for m in ("h7_no_tv", "h7", "h8"):
-        file = d14 / "models" / f"{m}.txt"
-        info = model_file_info(file.read_text(encoding="utf-8"))
-        models[m] = {"sha256": sha256(file), "sha_matches_training": sha256(file) == t14["models"][m]["sha256"],
-                     "features_match_settings": info["feature_names"] == s14["settings"]["models"][m],
-                     "categorical": info["categorical"],
-                     "categorical_match_settings": info["categorical"] == [
-                         c for c in s14["settings"]["categorical"] if c in s14["settings"]["models"][m]]}
-    n4_file = nav_dir().joinpath(*FROZEN["n4"])
-    n4_info = model_file_info(n4_file.read_text(encoding="utf-8"))
-    models["n4"] = {"sha256": sha256(n4_file), "sha_matches_record": sha256(n4_file) == N4_MODEL[2],
-                    "features_match_n4": n4_info["feature_names"] == list(h14.N4_FEATURES)}
-    rec["models"] = models
-    rec["features_14"] = {"complete": f14["complete"], "checks_total": f14["checks_total"],
-                          "edge_context_sha_matches": e14["sha256"] == sha256(d14 / "edge_context.npy"),
-                          "settings_sha_matches": f14["inputs"]["settings_sha256"] == sha256(d14 / "settings.json")}
-    # session 15: the pilot's paired threshold, re-read from the records (no rerun)
-    v15 = json.loads((d15 / "inner_validation.json").read_text(encoding="utf-8"))
-    st15 = json.loads((d15 / "settings.json").read_text(encoding="utf-8"))["settings"]
-    tr15 = json.loads((d15 / "training.json").read_text(encoding="utf-8"))
-    ck15 = json.loads((d15 / "check.json").read_text(encoding="utf-8"))
-    d2 = v15["layers"]["2"]["paired"]
-    pilot = {}
-    for model, arm in (("minilm", "h8_112_minilm"), ("bilge", "h8_112_bilge")):
-        p = d2[f"{arm}-h8_112"]
-        checks = {"delta_mrr_ok": p["mrr"]["diff"] >= st15["threshold"]["delta_mrr_min"],
-                  "mrr_ci_low_ok": p["mrr"]["ci95"][0] > st15["threshold"]["mrr_ci_low_gt"],
-                  "recall10_ci_low_ok": p["recall_at_10"]["ci95"][0] >= st15["threshold"]["recall10_ci_low_min"]}
-        pilot[model] = {"base": "h8_112", "delta_mrr": p["mrr"]["diff"], "mrr_ci95": p["mrr"]["ci95"],
-                        "delta_recall10": p["recall_at_10"]["diff"], "recall10_ci95": p["recall_at_10"]["ci95"],
-                        **checks, "passes": all(checks.values()),
-                        "recorded_passes": v15["decision"]["per_model"][model]["passes"]}
-    rec["pilot_15"] = {"per_model": pilot, "recommendation": v15["decision"]["recommendation"],
-                       "check_ok": ck15["ok"], "same_labels_and_weights": len(
-                           {(a["labels_sha"], a["weights_sha"]) for a in tr15["arms"].values()}) == 1,
-                       "layer_targets": {k: v["targets"] for k, v in v15["layers"].items()}}
-    ok = (all(v.get("sha_matches_training", True) and v.get("features_match_settings", True)
-              and v.get("categorical_match_settings", True) for v in models.values())
-          and models["n4"]["sha_matches_record"] and models["n4"]["features_match_n4"]
-          and f14["complete"] and not any(f14["checks_total"].values())
-          and rec["features_14"]["edge_context_sha_matches"] and rec["features_14"]["settings_sha_matches"]
-          and ck15["ok"] and not any(p["passes"] for p in pilot.values())
-          and all(p["passes"] == p["recorded_passes"] for p in pilot.values()))
-    rec["ok"] = bool(ok)
+    if errors:
+        return rec, errors
+    ident, err = check_models(d14, nav_dir().joinpath(*FROZEN["n4"]), s14, t14, f14, e14, N4_MODEL[2])
+    rec.update(ident)
+    errors += err
+    v15, tr15, ck15 = (_load(d15 / f, errors) for f in ("inner_validation.json", "training.json", "check.json"))
+    st15 = _load(d15 / "settings.json", errors).get("settings", {})
+    rec["pilot_15"], err = check_pilot(v15, tr15, ck15, st15)
+    errors += err
+    return rec, errors
+
+
+# ---------------------------------------------------------------- stages
+
+def stage_verify() -> dict:
+    started = time.perf_counter()
+    rec, errors = gather_inputs()
+    rec["ok"] = not errors
     rec["seconds"] = round(time.perf_counter() - started, 1)
-    out_dir().mkdir(parents=True, exist_ok=True)
-    write_json(out_dir() / "verify.json", rec)
-    print(json.dumps({"ok": rec["ok"], "models": models, "pilot_15": pilot}, default=str)[:3000], flush=True)
-    if not ok:
-        raise SystemExit("input verification failed: no decision")
+    publish(out_dir(), {"verify.json": rec}, errors)
+    print(json.dumps({"ok": rec["ok"], "models": rec["models"], "pilot_15": rec["pilot_15"]}, default=str)[:3000],
+          flush=True)
     return rec
 
 
@@ -197,34 +413,10 @@ def _independent_interval() -> dict:
     return out
 
 
-def stage_decide() -> None:
-    started = time.perf_counter()
-    ver = stage_verify()
-    v14 = json.loads((h14.out_dir() / "inner_validation.json").read_text(encoding="utf-8"))
-    L, pairs = v14["layers"], v14["d2_d3_equal"]["paired"]
-    agg, metric = THRESHOLD["aggregation"], THRESHOLD["metric"]
-    per_model, recorded = {}, {}
-    for m in ("h7", "h8"):
-        r = {d: (L[d][agg][m][metric], L[d][agg]["n4"][metric]) for d in THRESHOLD["layers"]}
-        delta = combined_delta(r["2"][0], r["2"][1], r["3"][0], r["3"][1])
-        file_diff = pairs[f"{m}-n4"][metric]["diff"]
-        ci = pairs[f"{m}-n4"][metric]["ci95"]
-        state = {d: (L[d]["state_mean"][m][metric], L[d]["state_mean"]["n4"][metric]) for d in THRESHOLD["layers"]}
-        recorded[m] = {"layers": {d: {"model": r[d][0], "n4": r[d][1], "diff": r[d][0] - r[d][1]} for d in r},
-                       "delta_from_layers": delta, "delta_in_file": file_diff,
-                       "delta_agrees": abs(delta - file_diff) < 1e-12, "ci95_recorded": ci,
-                       "state_mean_delta_sensitivity": combined_delta(state["2"][0], state["2"][1],
-                                                                      state["3"][0], state["3"][1])}
-        if not recorded[m]["delta_agrees"]:
-            raise SystemExit(f"{m}: layer values and the recorded combined difference disagree")
-        per_model[m] = setup_rule(delta, ci[0])
+def build_records(ver: dict, v14: dict, per_model: dict, layer_ids: dict, indep_audit: dict) -> dict:
+    """The decision and model-list records (pure; written only by publish)."""
     status = decide(per_model)
-    indep = _independent_interval()
-    for m in ("h7", "h8"):
-        recorded[m]["independent"] = indep["models"][m]
-        recorded[m]["independent_matches"] = bool(
-            abs(indep["models"][m]["delta"] - recorded[m]["delta_from_layers"]) < 1e-12
-            and np.allclose(indep["models"][m]["ci95"], recorded[m]["ci95_recorded"], rtol=0, atol=1e-12))
+    L = v14["layers"]
     layers_14 = {d: {"tasks": L[d]["tasks"], "states": L[d]["states"],
                      "states_without_optimal": L[d]["states_without_optimal"]} for d in ("2", "3", "all")}
     decision = {
@@ -244,13 +436,12 @@ def stage_decide() -> None:
             "code": "14 stage_evaluate: bootstrap_targets(m2, g2) and bootstrap_targets(m3, g3), each "
                     "np.unique(layer targets) + default_rng(0).integers(0, n, n) per rep; the draws are common to "
                     "both layers iff both layers hold the same sorted targets",
-            "layer_targets": indep["layer_targets"],
-            "same_sorted_targets_in_both_layers": indep["same_sorted_targets_in_both_layers"]},
-        "per_model": {m: recorded[m] | per_model[m] for m in per_model},
+            "layer_targets": indep_audit.get("layer_targets"),
+            "same_sorted_targets_in_both_layers": indep_audit.get("same_sorted_targets_in_both_layers"),
+            "layer_target_ids_equal_13_inner": {d: len(v) for d, v in layer_ids.items()}},
+        "per_model": per_model,
         "n4_plus": {"model_path": "", "trained": False,
-                    "note": "N4+ was not set up; no training data, LambdaRank run or alternative search"},
-        "seconds": round(time.perf_counter() - started, 1)}
-    write_json(out_dir() / "decision.json", json.loads(json.dumps(decision, default=float)))
+                    "note": "N4+ was not set up; no training data, LambdaRank run or alternative search"}}
     s14 = json.loads((h14.out_dir() / "settings.json").read_text(encoding="utf-8"))["settings"]
     frozen = {
         "regime": {"n4": "R0", "h7": "R1", "h8": "R1"},
@@ -277,16 +468,84 @@ def stage_decide() -> None:
                                 "never_in_features": ["candidate page text", "v -> t", "BFS distance", "labels",
                                                       "teacher action", "task id"]},
         "source_ids": ver["inputs"]}
-    write_json(out_dir() / "models.json", frozen)
-    print(json.dumps({"status": status, "per_model": decision["per_model"],
-                      "bootstrap_audit": decision["bootstrap_audit"]}, default=float, ensure_ascii=False), flush=True)
+    return {"decision.json": decision, "models.json": frozen}
+
+
+def stage_decide() -> None:
+    started = time.perf_counter()
+    ver, errors = gather_inputs()
+    ver["ok"] = not errors
+    v14 = _load(h14.out_dir() / "inner_validation.json", errors)
+    indep = _independent_interval() if not errors else {"models": {}}
+    layer_ids = layer_target_ids()
+    per_model, err = check_decision(v14, indep["models"], layer_ids, inner_target_ids())
+    errors += err
+    if errors:
+        fail(errors)
+    records = build_records(ver, v14, per_model, layer_ids, indep)
+    records["decision.json"]["seconds"] = round(time.perf_counter() - started, 1)
+    publish(out_dir(), {"verify.json": ver, **records}, errors)
+    d = records["decision.json"]
+    print(json.dumps({"status": d["status_n4_plus"], "per_model": d["per_model"],
+                      "bootstrap_audit": d["bootstrap_audit"]}, default=float, ensure_ascii=False), flush=True)
+
+
+def audit_existing(d17: Path | None = None) -> tuple[dict, list[str]]:
+    """Read-only: the same checks on the published 17 records (no rescoring, no writing)."""
+    errors: list[str] = []
+    d17 = d17 or out_dir()
+    ver, err = gather_inputs()
+    errors += err
+    decision = _load(d17 / "decision.json", errors)
+    models = _load(d17 / "models.json", errors)
+    v14 = _load(h14.out_dir() / "inner_validation.json", errors)
+    recorded = decision.get("per_model", {}) if isinstance(decision, dict) else {}
+    indep = {m: recorded.get(m, {}).get("independent") for m in ("h7", "h8")}
+    indep = {m: v for m, v in indep.items() if v is not None}
+    per_model, err = check_decision(v14, indep, layer_target_ids(), inner_target_ids())
+    errors += err
+    for m, new in per_model.items():
+        old = recorded.get(m, {})
+        for k in ("delta_from_layers", "delta_in_file"):
+            if not is_finite_number(old.get(k)) or abs(old[k] - new[k]) > TOL:
+                errors.append(f"17 decision.json {m}.{k} differs from the recheck")
+        if old.get("ci95_recorded") != new["ci95_recorded"]:
+            errors.append(f"17 decision.json {m}.ci95_recorded differs from 14")
+        if old.get("passes") is not new["passes"]:
+            errors.append(f"17 decision.json {m}.passes differs from the recheck")
+    if len(per_model) == 2 and decision.get("status_n4_plus") != decide(per_model):
+        errors.append("17 decision.json: status differs from the recheck")
+    if decision.get("n4_plus", {}).get("model_path") != "" or decision.get("n4_plus", {}).get("trained") is not False:
+        errors.append("17 decision.json: N4+ path not empty or trained")
+    ms = models.get("models", {}) if isinstance(models, dict) else {}
+    for m in ("n4", "h7", "h8"):
+        entry = ms.get(m, {})
+        want_path = "nav/" + "/".join(FROZEN[m])
+        if entry.get("path") != want_path:
+            errors.append(f"17 models.json {m}: path {entry.get('path')!r} != {want_path!r}")
+        if m in ver.get("models", {}) and entry.get("sha256") != ver["models"][m]["sha256"]:
+            errors.append(f"17 models.json {m}: sha256 differs from the source file")
+    if ms.get("n4_plus", {}).get("path") != "":
+        errors.append("17 models.json: N4+ path not empty")
+    s14 = _load(h14.out_dir() / "settings.json", errors).get("settings", {})
+    for m in ("h7", "h8"):
+        if ms.get(m, {}).get("features") != s14.get("models", {}).get(m):
+            errors.append(f"17 models.json {m}: feature order differs from 14 settings")
+        if m in ver.get("models", {}) and ms.get(m, {}).get("categorical") != ver["models"][m]["categorical"]:
+            errors.append(f"17 models.json {m}: categorical columns differ from the model file")
+    if models.get("inputs_and_rules_14", {}).get("context_rules") != s14.get("context_rules"):
+        errors.append("17 models.json: context rules differ from 14 settings")
+    if models.get("source_ids") != ver.get("inputs"):
+        errors.append("17 models.json: source ids differ from the current 14 / 15 files")
+    summary = {"ok": not errors, "status_n4_plus": decision.get("status_n4_plus"), "per_model": per_model,
+               "pilot_15": ver.get("pilot_15"), "models": ver.get("models")}
+    return summary, errors
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("stage", choices=("verify", "decide"))
     args = parser.parse_args(argv)
-    out_dir().mkdir(parents=True, exist_ok=True)
     {"verify": stage_verify, "decide": stage_decide}[args.stage]()
 
 

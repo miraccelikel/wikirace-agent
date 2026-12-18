@@ -1,13 +1,14 @@
 # İkinci nesil navigasyon çalışması · Ön kayıt taslağı
 
-18 Aralık 2026 · **TASLAK. Kullanıcı onayı bekliyor.** Henüz yeni bir sonuç görülmedi.
+18 Aralık 2026 · **ONAYLANDI (18 Aralık 2026, 11:22), bitiş tarihi hariç.** Kullanıcı 10. bölümdeki önerilerin
+hepsini kabul etti. Onay anında P1 dışında yeni bir sonuç görülmemişti.
 
 [Çalışma planı](navigasyon-v2-calisma-plani.md) · [v1 rota tanısı](navigasyon-v1-rota-tanisi.md) ·
 [v1 nihai testi](navigasyon-ppo-nihai-test.md) · [P1 oturum raporu](navigasyon-v2-oturumlar/09-p1-v1-kapanis.md)
 
-Bu belge P1–P5 için karşılaştırma kurallarını sonuçlardan önce sabitlemek için hazırlandı. 7. bölümdeki üç eşik
-ve 10. bölümdeki açık maddeler **öneridir, onaylanmış değildir.** Onaylanan maddeler kullanıcının yazılı kararıyla
-tarihli olarak bu belgeye işlenecek. Onaydan sonra yapılan her değişiklik gerekçesiyle ayrı bir satırda kaydedilir.
+Bu belge P1–P5 için karşılaştırma kurallarını sonuçlardan önce sabitler. 7. bölümdeki üç eşik ve 10. bölümdeki
+maddeler kullanıcının 18 Aralık 2026 tarihli yazılı kararıyla ("Önerilerini kabul ediyorum") onaylandı. Onaydan
+sonra yapılan her değişiklik gerekçesiyle değişiklik kaydına yazılır.
 
 **Adlandırma.** Bu belgede "v1", protokol v2 / Ek v2.1 altında eğitilip test edilen birinci nesil ajanlardır
 (N4 ve PPO-Full). Mevcut "protokol v2" ile karışmaması için P5'te yazılacak yeni protokole
@@ -82,8 +83,8 @@ P2'deki dizin mevcut çıkarıcıyla (`src/data/wikitext.py`) uyumlu olmalı. Ö
 8. **Eksik bağlam:** bağlamı bulunamayan graf bağlantısı adaylardan silinmez. Eksiklik ayrı bir gösterge olarak
    kodlanır.
 9. **t → v göstergesi (R1):** hedefin giriş bölümünde, şablon dışında, kural 2 ile adaya çözülen en az bir bağlantı
-   varsa 1. Giriş içindeki bilgi kutusu bağlantılarının bu göstergeye girip girmeyeceği açık karardır
-   (10. bölüm, madde 4).
+   varsa 1. Giriş içindeki bilgi kutusu ve diğer şablon içi bağlantılar göstergeye **girmez**, ayrı bir sayı olarak raporlanır
+   (10. bölüm, madde 4; onaylandı).
 
 Dizin, görev, hedef etiketi, gerçek uzaklık veya ters bağlantı listesi içermez. Döküm kimliği:
 `trwiki-20261001-pages-articles.xml.bz2`, SHA-1 `ddad2845…` (Wikimedia listesiyle aynı), SHA-256 `0c77ec62…`.
@@ -104,8 +105,7 @@ Dizin, görev, hedef etiketi, gerçek uzaklık veya ters bağlantı listesi içe
 
 ## 4. Örneklem ve tohumlar
 
-**Eğitim örneklemi.** 800 eğitim hedefi × 4 katman (d₀ = 2, 3, 4, 5+) = 3.200 görev. Hedef kaynağı açık
-karardır (10. bölüm, madde 2):
+**Eğitim örneklemi.** 800 eğitim hedefi × 4 katman (d₀ = 2, 3, 4, 5+) = 3.200 görev. Hedef kaynağı **B seçeneği olarak onaylandı** (10. bölüm, madde 2):
 
 - **A seçeneği (plan):** PPO eğitim havuzundaki 5.000 hedeften 800'ü. Havuzdaki katmanlı başlangıçlar hazır.
   Ancak PPO bu görevleri eğitimde gördü. C ağacının taklit ettiği davranış ve B'nin durum dağılımı görülmemiş
@@ -170,7 +170,7 @@ Bütün modeller aynı bölmeyi kullanır.
 - **İç doğrulama ölçütleri:** ilk doğru adayın ortalama ters sırası (doğru aday yoksa 0), ilk 2 ve ilk 10 kapsamı,
   kalan uzaklık 2, 3 ve 4+ katmanları. Aralıklar hedef bazlı bootstrap ile.
 
-## 7. Karar eşikleri (öneri, **kullanıcı kararı bekliyor**)
+## 7. Karar eşikleri (**18 Aralık 2026'da onaylandı**)
 
 | Eşik | Aşama | Önerilen kural |
 |---|---|---|
@@ -210,20 +210,23 @@ ilk hata oranı %58,42 (3.528 / 6.039 adım). +2 yüzde puan seçimde hedef baş
 | 20A–20D | Seçim oyunları | Seçiciler 19'da dondurulur |
 | 21 | Bütün raporlar | Yeni PPO, teyit ve nihai test yok |
 
-## 10. Karara bağlanması gereken maddeler
+## 10. Kararlar (18 Aralık 2026)
 
-1. Yeni protokolün adı: "ikinci nesil protokol" (önerim) mi, başka bir ad mı?
-2. Eğitim örnekleminin kaynağı: A (PPO havuzu) mı, B (görülmemiş eğitim hedefleri, önerim) mi?
-3. 7. bölümdeki üç eşik: önerildiği gibi mi, değiştirilerek mi?
-4. t → v göstergesine hedef girişindeki bilgi kutusu ve diğer şablon içi bağlantılar girsin mi? Önerim: girmesin,
-   ayrı bir sayı olarak raporlansın. Böylece gösterge düz metin girişinde görünen bağlantılarla sınırlı kalır.
-5. Bölme oranları (%70 / %10 / %20) ve bootstrap tekrar sayısı (2.000).
-6. Bitiş tarihi: `00-OKU.md`'de boş. 20A'ya yetişilmezse 20C ve 20D atlanır.
-7. GPU bütçesi: 15'teki küçük Bilge örneklemi için bir saatin altında kalınması bekleniyor. 16 (tam gömme)
-   ayrıca onay ister.
+Kullanıcı 1–5 ve 7. maddelerde önerileri kabul etti. Madde 6 açık kaldı.
+
+1. **Ad:** yeni protokol "ikinci nesil protokol" diye anılır.
+2. **Eğitim örneklemi:** B seçeneği (PPO havuzunda, N4 eğitim çiftlerinde ve kalibrasyon kümesinde olmayan eğitim
+   hedefleri).
+3. **Eşikler:** 7. bölümdeki üç eşik önerildiği gibi.
+4. **t → v göstergesi:** hedef girişindeki bilgi kutusu ve diğer şablon içi bağlantılar göstergeye girmez, ayrı bir
+   sayı olarak raporlanır.
+5. **Bölme ve bootstrap:** %70 eğitim / %10 durdurma / %20 iç doğrulama; 2.000 bootstrap tekrarı.
+6. **Bitiş tarihi:** açık. `00-OKU.md`'de boş. 20A'ya yetişilmezse 20C ve 20D atlanır.
+7. **GPU bütçesi:** 15'teki küçük Bilge örneklemi bir saatin altında kalmalı. 16 (tam gömme) ayrıca onay ister.
 
 ## Değişiklik kaydı
 
 | Tarih | Değişiklik |
 |---|---|
 | 18 Aralık 2026 | İlk taslak (oturum 09). |
+| 18 Aralık 2026 | Kullanıcı önerileri kabul etti: ad "ikinci nesil protokol", eğitim örneklemi B seçeneği, üç eşik önerildiği gibi, t → v göstergesine şablon içi bağlantılar girmez, bölme %70/%10/%20 ve 2.000 bootstrap tekrarı, GPU kuralı. Bitiş tarihi açık. Kayıt oturum 10'un başında yapıldı. |

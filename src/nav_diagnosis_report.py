@@ -1,4 +1,4 @@
-"""Summaries of the navigation diagnosis (the outputs of nav_diagnosis) for docs/navigasyon-tani.md.
+"""Summaries of the navigation diagnosis (the outputs of nav_diagnosis) for docs/2-navigasyon-v1/navigasyon-tani.md.
 
     python -m nav_diagnosis_report      # writes nav/diagnosis_v1/report.json
 

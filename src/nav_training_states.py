@@ -1,6 +1,6 @@
 """Shared training-state records for P3 (H7, H8) and P4 (B, B', C), session 13.
 
-See docs/navigasyon-v2-onkayit.md, sections 3, 4 and 6.
+See docs/3-ikinci-nesil/navigasyon-v2-onkayit.md, sections 3, 4 and 6.
 
 Sample (preregistration option B, approved 18 December 2026):
 - 800 targets of the Phase 4 training split that are in none of the PPO training pool, the targets of N4's

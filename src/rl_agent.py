@@ -25,7 +25,8 @@ Training, for each c:
 Rewards are divided by reward_scale during training only (as in learning step 4). The first round used
 gamma = 0.999 (the default, so that its commands reproduce); with every peek a step of its own, that discount
 makes a peek cheaper during training than in the measured cost, by about (1 - gamma) times one plus the expected
-remaining cost. The second round (docs/asama5-kapi.md, section 9) uses --gamma 1: the game is finite, and an
+remaining cost. The second round (docs/1-bilgi-maliyetli/asama5-kapi.md, section 9) uses --gamma 1: the game is
+finite, and an
 undiscounted return is exactly minus the penalized cost. The thread count is fixed because PPO results depend
 on it.
 
@@ -33,7 +34,8 @@ on it.
 the first round's validation pairs. Every training also keeps the cloned policy it started from as
 ppo_c{c}_seed{seed}_bc.zip, so that what PPO added to it can be measured.
 
---privileged is a diagnostic only (the positive control of docs/asama5-kapi.md, section 9): the observation gets
+--privileged is a diagnostic only (the positive control of docs/1-bilgi-maliyetli/asama5-kapi.md, section 9): the
+observation gets
 the BFS label "peeking at every candidate helps on this page". If PPO learns to peek where the label is set and
 not elsewhere, the training setup can learn selective peeking and the bottleneck is the observation's signal; if
 not, the setup itself is the problem. After training it reports the cost of the fixed rule that peeks exactly on

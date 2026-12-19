@@ -19,7 +19,7 @@ SIZES = {"train": 4000, "validation": 1000, "test": 2000}  # number of pairs
 TAUS = (0.0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, math.inf)
 # Peek costs. The plan specified 0.05 / 0.2 / 0.5; at the Phase 4 decision point peeking paid off
 # only for c ≲ 0.03, so the costs were moved into the range where the trade-off exists (decision of
-# 23 Oct 2026, docs/asama4-kapi.md). 0.03 is where the threshold rule stops peeking.
+# 23 Oct 2026, docs/1-bilgi-maliyetli/asama4-kapi.md). 0.03 is where the threshold rule stops peeking.
 COSTS = (0.005, 0.01, 0.02, 0.03)
 MAX_CLICKS = 100
 

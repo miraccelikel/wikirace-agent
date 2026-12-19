@@ -1,4 +1,5 @@
-"""Limited pilot for the sample-size analysis of the navigation research (draft protocol, docs/navigasyon-protokolu.md).
+"""Limited pilot for the sample-size analysis of the navigation research (draft protocol,
+docs/2-navigasyon-v1/navigasyon-protokolu.md).
 
 Proxy agents (no RL, no training) play stratified pairs on validation half A targets, the targets the second and
 third rounds already used for selection; the pairs themselves are new (earlier validation pairs are excluded). The

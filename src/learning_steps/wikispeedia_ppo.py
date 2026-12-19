@@ -10,12 +10,13 @@ with never peeking, always peeking and the oracle (agents.OracleAgent) on the sa
 
 Two policies can be trained: "mlp", SB3's default MLP over the flat observation, and "candidate"
 (candidate_policy.CandidatePolicy), which scores every candidate with the same small network. The first
-trial with "mlp" and unscaled rewards never learned to use intro scores (docs/ogrenme-basamaklari.md).
+trial with "mlp" and unscaled rewards never learned to use intro scores (docs/1-bilgi-maliyetli/ogrenme-basamaklari.md).
 The candidate policy's inputs are standardised with peek_env.feature_scaling, measured on games of random
 actions before training. Rewards are divided by reward_scale during training only: a lost game can cost up
 to 100, and returns of that size make the critic's errors, and with them the policy updates, large.
 
-On Wikispeedia the break-even cost of always peeking is c* ≈ 0.056 (docs/asama2-kapi.md), so c = 0.01 favours
+On Wikispeedia the break-even cost of always peeking is c* ≈ 0.056 (docs/1-bilgi-maliyetli/asama2-kapi.md), so c =
+0.01 favours
 peeking, c = 0.05 is close to the break-even point and c = 0.2 favours never peeking.
 
 Usage: python -m learning_steps.wikispeedia_ppo [--timesteps 300000] [--costs 0.01,0.05,0.2] [--seed 0]

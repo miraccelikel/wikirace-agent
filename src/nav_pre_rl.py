@@ -1,4 +1,5 @@
-"""Three studies before any RL experiment on the N4 reference (prompt 05; report docs/navigasyon-rl-oncesi.md).
+"""Three studies before any RL experiment on the N4 reference (prompt 05; report
+docs/2-navigasyon-v1/navigasyon-rl-oncesi.md).
 
 The game is G1 of nav_game (no back move, 100 clicks, no peeking, the visible target clicked automatically) with the
 frozen N4 reference C_lambdarank as the ranking: its top min(10, valid links) unvisited links are the candidates.

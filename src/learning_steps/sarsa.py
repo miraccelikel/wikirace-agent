@@ -34,7 +34,7 @@ import numpy as np
 from graph import Graph
 
 POSITIONS = 6  # path positions with their own weights; later positions share the last vector
-ALPHA = 0.01  # chosen from 0.001, 0.003, 0.01 and 0.03 (docs/ogrenme-basamaklari.md)
+ALPHA = 0.01  # chosen from 0.001, 0.003, 0.01 and 0.03 (docs/1-bilgi-maliyetli/ogrenme-basamaklari.md)
 GOAL_REWARD = 1.0
 STEP_REWARD = -1.0
 LOG_EPS = 0.01  # cosines can be 0; log(LOG_EPS + x) keeps them finite

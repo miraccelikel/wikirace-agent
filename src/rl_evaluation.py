@@ -27,7 +27,8 @@ Every table shows, besides the penalized cost, success rate, clicks in won games
 decision metrics of peek_metrics, and splits each agent's difference from the reference into peek cost, clicks
 in games both won and games where at least one lost.
 
-Second round (docs/asama5-kapi.md, section 9, fixed before its first training), with its own pair sets so that
+Second round (docs/1-bilgi-maliyetli/asama5-kapi.md, section 9, fixed before its first training), with its own pair
+sets so that
 neither the first round's validation nor its test pairs are reused:
 
 - pairs2: draws the selection set (validation targets, half A, generator [pair_seed, 6]), the confirmation set
@@ -93,7 +94,7 @@ def final_pairs(graph, splits: dict[str, np.ndarray], n_pairs: int, seed: int, m
     return fresh_pairs(graph, splits["test"], n_pairs, np.random.default_rng([seed, 5]), max_distance, [exclude])
 
 
-# --- Second round (docs/asama5-kapi.md, section 9) ------------------------------------------------------------
+# --- Second round (docs/1-bilgi-maliyetli/asama5-kapi.md, section 9)
 ROUND2 = {"selection": 2000, "confirmation": 8000, "test": 20000}  # enlarged before use: section 9
 ROUND2_DIR = "rl2"
 ROUND3_DIR = "rl3"  # third round: page-level peeking, no cloning (section 9)

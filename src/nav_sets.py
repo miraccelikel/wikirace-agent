@@ -1,4 +1,5 @@
-"""The navigation research's selection, confirmation and test sets (docs/navigasyon-protokolu.md, section 5).
+"""The navigation research's selection, confirmation and test sets (docs/2-navigasyon-v1/navigasyon-protokolu.md,
+section 5).
 
 Each set has 800 targets x 4 main strata (2, 3, 4, 5+) x 1 pair, drawn by nav_pairs.stratified_draw:
 

@@ -1,100 +1,136 @@
-# Belgeler
+# Documentation · Reading guide
 
-Bilgi maliyetli Wikirace Ajanı'nın aşama belgeleri. Her aşama, Geliştirme Planı'ndaki (Bilgi
-Maliyetli, 21 Ekim 2026; 24 Ekim güncellemesi ve 4 Kasım birleşik sürümü) bir kapıyla biter. Her belge kapı koşullarını, yapılanları,
-ölçülen sonuçları, o aşamayı doğrulayan testleri ve sonuçları yeniden üretmek için gereken komutları
-içerir.
+*[Türkçe](README.tr.md)*
 
-| Belge | İçerik |
+This folder holds the full research record of a Wikirace agent for Turkish Wikipedia. Documents marked **EN** are
+in English. The detailed reports are in Turkish (**TR**): they are the original records, and many of them were
+written before their results were known.
+
+## Where to start
+
+**Quick read (about 20 minutes, English):**
+
+1. [Project overview](overview.md) **EN**: the whole story on one page.
+2. [Final test](2-navigasyon-v1/navigasyon-ppo-nihai-test.en.md) **EN**: the main result. PPO-Full v1 beats N4 by
+   +0.060 SPL [+0.054, +0.067] and +3.4 points of success.
+3. [What the agent does in its games](2-navigasyon-v1/navigasyon-v1-ajan-davranisi.en.md) **EN**: won and lost
+   games. The agent gets close to the target but misses the last link.
+4. [Second-generation decision report](3-ikinci-nesil/navigasyon-v2-karar.en.md) **EN**: why no new PPO was
+   trained; separating the effects.
+
+## A few terms
+
+| Term | Meaning |
 |---|---|
-| [asama1-kapi.md](asama1-kapi.md) | Hazırlık: Wikispeedia ve Türkçe Vikipedi verisi, döküm ayrıştırıcı, fizibilite denemesi |
-| [asama2-kapi.md](asama2-kapi.md) | Wikispeedia prototipi: graf, TF-IDF, oyun, değerlendirme aracı, ilk göz atma değeri sinyali, West–Leskovec karşılaştırması |
-| [asama3-kapi.md](asama3-kapi.md) | Türkçe veri hattı: görüntülenme verisi, 29.178 maddelik alt graf, giriş metinleri, gömmeler, Türkçe grafta açgözlü ajanlar; ek deneme: Bilge-embedding-1B ve aday seçimi analizi |
-| [asama4-kapi.md](asama4-kapi.md) | Mesafe modelleri, sabit kurallı ajanlar ve göz atma değeri karar noktası |
-| [asama5-kapi.md](asama5-kapi.md) | Türkçe grafta RL ajanı: taklit + PPO, kapılı ajan, ilk nihai test (kapı sağlanmadı), 3. tur: sayfa düzeyinde göz atma, taklitsiz PPO, 20.000 çiftte nihai test (kapı sağlandı) |
-| [ogrenme-basamaklari.md](ogrenme-basamaklari.md) | RL öğrenme basamakları: CartPole, küçük grafta Q-learning, West–Leskovec SARSA, Wikispeedia'da maskeli PPO |
-| [RL öncesi dört deney](rl-oncesi-deneyler.md) | Eşleştirilmiş SARSA karşılaştırması, Türkçe gömmeler, göz atmanın öğrenilebilirliği ve canlı maliyet ölçümü |
-| [Wikispeedia’da bağlantı sıralaması](wikispeedia-siralama.md) | LambdaRank, MiniLM ve E5 karşılaştırması ile SARSA’nın uzun rotalarının incelenmesi |
-| [Wikispeedia’da tekrarsız arama](wikispeedia-tekrarsiz-arama.md) | Aynı görevlerde orijinal SARSA, tekrarsız SARSA ve LambdaRank + MiniLM karşılaştırması |
-| [navigasyon-protokolu.md](navigasyon-protokolu.md) | Türkçe grafta yerel navigasyon araştırmasının protokolü (v2, 16 Aralık 2026'da onaylandı); ekinde 5. aşama kayıt denetimi, navigasyon altyapısı ve güç analizi pilotu |
-| [navigasyon-tani.md](navigasyon-tani.md) | Navigasyon tanısı (protokol v2, ikinci paket): mevcut ajanların seçim kümesinde nerede tık kaybettiği, karşıolgusal dallanma, G1/G2a/G2b, aday havuzu kâhinleri; üçüncü paket için üç karar önerisi |
-| [navigasyon-karar.md](navigasyon-karar.md) | Sıralayıcı değerlendirmesi ve RL kararı (üçüncü paket): dokuz adayın seçim kümesinde karşılaştırılması, N4 referansı (C_lambdarank), 2×2 deney, son yaklaşma analizleri, kâğıt üzerinde RL tasarımı ve KOŞULLU HAZIR kararı |
-| [navigasyon-rl-oncesi.md](navigasyon-rl-oncesi.md) | RL öncesi üç çalışma (deney notu): aynı ilk 10 içinde Bilge yeniden sıralaması (a0/a1), eğitim hedeflerinde dondurulan tek eşik kuralı ve rastgele geçiş kontrolü, ödül fonksiyonunun matematiksel denetimi; KOŞULLU HAZIR |
-| [navigasyon-rl-son-hazirlik.md](navigasyon-rl-son-hazirlik.md) | RL öncesi son hazırlık: ilk tık sinyalinin kayıtlarla denetimi, yeni özellikler, yalnız ilk tıkta eşik kontrolü, adım adım G1 ortamı ve Gymnasium bağdaştırıcısı, γ düzeltmesi, eğitim taslağı; teknik HAZIR, bilimsel KOŞULLU HAZIR |
-| [navigasyon-ppo-pilot.md](navigasyon-ppo-pilot.md) | Navigasyon PPO pilotu (istem 07): üç tohum × 300.000 adım, ara kayıt seçimi, seçim kümesinde PPO-Full/PPO-First ve kontroller; teyit önerisi (onay bekliyor) |
-| [navigasyon-ppo-teyit.md](navigasyon-ppo-teyit.md) | Navigasyon PPO teyidi (istem 08): dondurulmuş üç PPO-Full modeli ve N4 teyit kümesinde bir kez; TEYİT GEÇTİ (ΔSPL +0,063, başarı +3,93 yp); nihai test ayrı onay bekliyor |
-| [navigasyon-ppo-nihai-test.md](navigasyon-ppo-nihai-test.md) | Navigasyon PPO nihai testi (sets_v2, 12.000 görev, bir kez): NİHAİ TEST GEÇTİ — PPO-Full − N4 ΔSPL +0,060 [+0,054; +0,067], başarı +3,4 yp [+2,6; +4,0]; uzak etki ve eşik farkı Holm ile reddedildi, H reddedilemedi |
-| [En kısa yola yaklaşmak](navigasyon-kisa-yol-notlari.md) | Türkçe graf ve PPO veri büyüklükleri, Optimal@0 ve Optimal@1, iki eylemin ilk tıktaki sınırı ve pilot sonrası araştırma önerileri |
-| [navigasyon-v1-tani-plani.md](navigasyon-v1-tani-plani.md) | PPO v1 için seçim kümesi tanı planı (17 Aralık 2026): koşullu doğruluk, ilk hata, iç içe aday kümeleri ve davranış kontrollerinin tanımları |
-| [navigasyon-v1-rota-tanisi.md](navigasyon-v1-rota-tanisi.md) | PPO v1 rota tanısı (seçim kümesi): iki öneriyle tam optimum rota 1.228 / 3.200, ilk hataların %87,87'si iki veya üç tık kala, koşullu doğruluk ve SPL ayrıştırması |
-| [navigasyon-v2-calisma-plani.md](navigasyon-v2-calisma-plani.md) | İkinci nesil P1–P5 çalışma planı (18 Aralık 2026): aday üretimi (H1–H8, N4+), dört ajan karşılaştırması, kaynak ve süre planı |
-| [navigasyon-v2-onkayit.md](navigasyon-v2-onkayit.md) | İkinci nesil çalışmanın ön kayıt taslağı: bilgi rejimleri R0–R2, eşleme kuralları, örneklem, tohumlar, onay bekleyen üç eşik |
-| [navigasyon-v2-oturumlar/](navigasyon-v2-oturumlar/) | P1–P5 oturum devir raporları (09'dan başlayarak) |
+| d | Shortest-path length from start to target, in clicks. Tasks are split evenly into d = 2, 3, 4, 5+. |
+| SPL | Success × d / max(d, route length). Winning by the shortest path scores 1, losing scores 0. |
+| G1 | The main game: no going back, at most 100 clicks; the target is clicked automatically when visible. |
+| N4 | Reference ranker (`C_lambdarank`): LambdaRank on TF-IDF, two multilingual embeddings and Bilge features. |
+| a0, a1 | The agent's two options: N4's first candidate, and Bilge's best within the top 10. |
+| PPO-Full v1 | The RL agent that chooses between a0 and a1 and passed the final test. Used in the application. |
+| Selection / confirmation / test | Development set, a one-time confirmation set and a final test set opened once. |
+| H1–H8, N4+ | Candidate pools and the stronger ranker tried in the second generation. |
+| R0, R1, R2 | Information regimes: v1's information; full page text plus the target's links; candidate intros (diagnosis only). |
+| A, B, C, D | The four second-generation agents: N4, supervised selector, tree imitating PPO, PPO. |
 
-## Aşamaların durumu
+**Level of evidence.** Results on preregistered sets opened once (stage 5 final test, navigation confirmation and
+final test) are confirmatory. Every result on the selection set, including the whole second generation, is
+exploratory.
 
-| Aşama | Durum | Açık iş |
+## Folder layout
+
+| Folder | Contents |
+|---|---|
+| [1-bilgi-maliyetli/](1-bilgi-maliyetli/) | Information-cost agent: stage 1–5 gate reports and side experiments |
+| [2-navigasyon-v1/](2-navigasyon-v1/) | Navigation v1: protocol, diagnosis, PPO pilot, confirmation, final test, agent behaviour |
+| [3-ikinci-nesil/](3-ikinci-nesil/) | Second generation: preregistration, decision report and [step reports](3-ikinci-nesil/raporlar/) |
+| [arsiv/](arsiv/) | Plans and working notes that later documents replaced |
+
+## 1. Information-cost agent (stages 1–5)
+
+| # | Document | What it covers |
 |---|---|---|
-| 1. Hazırlık | Tamamlandı | Literatür taraması (kapı koşulu değil) |
-| 2. Wikispeedia prototipi | Tamamlandı | — |
-| 3. Türkçe veri hattı | Tamamlandı, elle kontrol bekliyor | 20 örnek maddenin linklerinin canlı sayfayla elle onayı |
-| 4. Mesafe modelleri ve sabit kurallı ajanlar | Tamamlandı, karar verildi | — |
-| 5. RL ajanı | 3. turun nihai testinde **kapı sağlandı** (asama5-kapi.md, 9. bölüm); ilk turun testinde sağlanmamıştı | Yön kararı: navigasyonun iyileştirilmesi (Bilge) ya da 6. aşama |
-| Navigasyon araştırması (protokol v2 / Ek v2.1) | v1 tamamlandı: teyit ve nihai test geçti (17 Aralık 2026); ikinci nesil P1–P5 çalışması başladı (18 Aralık, [ön kayıt taslağı](navigasyon-v2-onkayit.md)) | Ön kayıttaki eşiklerin onayı |
-| 6. Uygulama (Oyna, İzle, Canlı) | Başlamadı | — |
-| 7. Değerlendirme (AS1–AS5) | Başlamadı | Bilge özellikli ikinci mesafe modeli takımı: eşik kuralı ve RL'nin kazancı iki ortamda yan yana (asama3-kapi.md, 4.1) |
+| 1 | [Stage 1: preparation](1-bilgi-maliyetli/asama1-kapi.md) TR | Wikispeedia and Turkish Wikipedia data, dump parser, feasibility. |
+| 2 | [Stage 2: Wikispeedia prototype](1-bilgi-maliyetli/asama2-kapi.md) TR | Graph, TF-IDF, game, evaluation tool; first sign of the value of peeking; comparison with West and Leskovec. |
+| 3 | [Stage 3: Turkish data pipeline](1-bilgi-maliyetli/asama3-kapi.md) TR | Page views, the 29,178-article subgraph, intros, embeddings (including Bilge). |
+| 4 | [Stage 4: distance models](1-bilgi-maliyetli/asama4-kapi.md) TR | Distance models, fixed-rule agents and the decision point on the value of peeking. |
+| 4a | [RL learning steps](1-bilgi-maliyetli/ogrenme-basamaklari.md) TR | CartPole, Q-learning on a small graph, West–Leskovec SARSA, masked PPO on Wikispeedia. |
+| 4b | [Four experiments before RL](1-bilgi-maliyetli/rl-oncesi-deneyler.md) TR | Paired SARSA, Turkish embeddings, learnability of peeking, live cost measurement. |
+| 4c | [Link ranking on Wikispeedia](1-bilgi-maliyetli/wikispeedia-siralama.md) TR | LambdaRank, MiniLM and E5; SARSA's long routes. |
+| 4d | [Search without revisits on Wikispeedia](1-bilgi-maliyetli/wikispeedia-tekrarsiz-arama.md) TR | The effect of revisiting pages. |
+| 5 | [Stage 5: information-cost RL agent](1-bilgi-maliyetli/asama5-kapi.md) TR | Imitation + PPO, gated agent; first final test (gate not met), third round and final test on 20,000 pairs (gate met). |
 
-Göz atma maliyetleri 4. aşamadaki danışman onaylı kararla c = 0,005 / 0,01 / 0,02 / 0,03'tür. Plan
-belgelerinde hâlâ planın ilk değerleri (0,05 / 0,2 / 0,5) yazıyor; geçerli olan onaylı değerlerdir. Daraltma
-gerekirse c taraması tek değere 0,2 yerine 0,01 ile iner.
+## 2. Navigation v1
 
-## Testler
+| # | Document | What it covers |
+|---|---|---|
+| 6 | [Protocol](2-navigasyon-v1/navigasyon-protokolu.md) TR | The new question, game rules (G1/G2), SPL, sets, power analysis; approved 16 December 2026. |
+| 7 | [Diagnosis](2-navigasyon-v1/navigasyon-tani.md) TR | Where agents lose clicks; counterfactual branching, games with going back, candidate-pool oracles. |
+| 8 | [Rankers and the RL decision](2-navigasyon-v1/navigasyon-karar.md) TR | Nine ranker candidates, choosing N4, last-approach analyses, RL design. |
+| 9 | [Three studies before RL](2-navigasyon-v1/navigasyon-rl-oncesi.md) TR | The a0/a1 actions, a single threshold rule, an audit of the reward function. |
+| 10 | [Final preparation before RL](2-navigasyon-v1/navigasyon-rl-son-hazirlik.md) TR | First-click signal, the G1 environment, the γ fix, training draft. |
+| 11 | [PPO pilot](2-navigasyon-v1/navigasyon-ppo-pilot.md) TR | Three seeds × 300,000 steps; PPO-Full and controls on the selection set. |
+| 12 | [PPO confirmation](2-navigasyon-v1/navigasyon-ppo-teyit.md) TR | Frozen models on the confirmation set, once: ΔSPL +0.063, passed. |
+| 13 | [**PPO final test**](2-navigasyon-v1/navigasyon-ppo-nihai-test.en.md) EN · [TR](2-navigasyon-v1/navigasyon-ppo-nihai-test.md) | 12,000 tasks, once: ΔSPL +0.060 [+0.054, +0.067], success +3.4 pp; passed. |
+| 14 | [**What the agent does**](2-navigasyon-v1/navigasyon-v1-ajan-davranisi.en.md) EN · [TR](2-navigasyon-v1/navigasyon-v1-ajan-davranisi.md) | Win rate, closeness to the shortest path, long routes, and what happens near the target in lost games. |
+| 15 | [Route diagnosis](2-navigasyon-v1/navigasyon-v1-rota-tanisi.md) TR | At which step the agent loses the shortest route; with two options the full route is reachable in 1,228 / 3,200 tasks. |
 
-Projede 174 test var. CI iş akışı (`.github/workflows/ci.yml`) bunları ruff denetimiyle birlikte
-GitHub'a her gönderimde çalıştırır. Testlerin çoğu küçük, elle kurulmuş ya
-da rastgele üretilmiş graflar ve gerçek döküm biçimini taklit eden sahte dosyalarla çalışır; veri
-gerektirmez. Gerçek Wikispeedia verisini kullanan 13 test `data` işaretlidir ve veri indirilmemişse
-atlanır. BFS'i bütün kaynaklarda doğrulayan test ve komut satırından eğitimi deneyen test `slow` işaretlidir.
+## 3. Second generation (v2)
 
-| Test dosyası | Aşama | Test | Veri gerekir mi | Kapsadığı |
-|---|---|---|---|---|
-| `test_trwiki.py` | 1 | 7 | Hayır | SQL döküm ayrıştırıcı, fizibilite hattı, madde metni XML'i |
-| `test_wikispeedia_data.py` | 1 ve 2 | 8 | Evet | İnsan yolları, okunur başlıklar, giriş metni çıkarma |
-| `test_graph.py` | 2 | 19 | Hayır | Graf, BFS, en kısa yol, güçlü bağlı bileşen (networkx ile karşılaştırma) |
-| `test_graph_wikispeedia.py` | 2 | 5 | Evet | BFS'in veri setinin mesafe matrisiyle karşılaştırılması, 4.051'lik bileşen |
-| `test_tfidf.py` | 2 ve 3 | 11 | Hayır | TF-IDF ağırlıkları ve benzerlik, Türkçe harf kuralları, gömme puanları |
-| `test_game.py` | 2 ve 4 | 14 | Hayır | Bilgi maliyetli oyunun kuralları, West–Leskovec Algoritma 1 sayımı, kâhin ajan |
-| `test_pairs_and_evaluate.py` | 2, 4 ve 5 | 11 | Hayır | Test çiftleri (en kısa yol sınırlı çiftler dahil), ölçütler, tekrarlanabilirlik, eşleştirilmiş karşılaştırma ve c\*, eşleştirilmiş cezalı maliyet farkı |
-| `test_trwiki_pipeline.py` | 3 | 13 | Hayır | Vikimetin temizleme, bzip2 dosyasının ortasından okuma, alt graf seçimi, gömme modeli ayarları (Bilge) |
-| `test_candidate_analysis.py` | 3 (ek deneme) | 6 | Hayır | Eşitliklerin rastgele bozulması ve eşitlik oranı, tüm linklerden seçen rastgele ajan, aday oranlarının ölçülmesi, düğüm sırasına göre gelen link |
-| `test_distance_models.py` | 4 | 11 | Hayır | Hedefe göre bölme, özellikler, mesafe modelleri, recall@10, eşik kuralı ve eşik seçimi |
-| `test_cli.py` | 2 ve 4 | 3 | Hayır | Çıktı kodlaması; `wikirace eval` ve `wikirace train` sentetik grafta uçtan uca |
-| `test_learning_steps.py` | RL öğrenme basamakları | 16 | Hayır (`rl` paketleri yoksa atlanır) | CartPole'un tekrarlanabilirliği; küçük ortamın `game.py` kurallarına uyması, eylem maskesi, Q güncellemesi ve c arttıkça göz atmanın azalması; SARSA'nın Algoritma 1'e uyması, TD güncellemesi ve özellikler; PPO değerlendirmesinin değerlendirme aracıyla aynı maliyeti vermesi, aday ağının boş yuvaları yok sayması ve girdileri ölçeklemesi, eğitimin tekrarlanabilirliği |
-| `test_peek_env.py` | RL öğrenme basamağı 4 ve 5 | 5 | Hayır (`rl` paketleri yoksa atlanır) | Gymnasium ortamının `game.play` oyunlarını birebir oynaması ve getirinin eksi cezalı maliyet olması, potansiyel tabanlı ödül şekillendirme, eylem maskesi ve gözlem, eğitim çiftlerinin örnekleyiciden gelmesi, özellik ölçekleme |
-| `test_navigation_measurements.py` | RL öncesi deneyler | 6 | Hayır | Mesafe öncelikli arama, canlı ölçümde bayt sayımı, sıralama grupları, tekrar ziyaret süzgeci |
-| `test_learnability.py` | 5 | 5 | Hayır | AUC hesabı, eksik adayların doldurulması, etiket tutarlılığı, durumların kaydedilip okunması, önyükleme |
-| `test_peek_gate.py` | 5 | 3 | Hayır | Kapılı ajanın kapalıyken hiç göz atmayan, açıkken hep göz atan ajan gibi oynaması; “top3” kipi; eşleştirilmiş fark |
-| `test_rl_agent.py` | 5 | 21 | Hayır (`rl` paketleri yoksa atlanır) | Eşik uzmanı, gösterimler, taklit, göreli başlık girdisi, paralel oyun ve ölçümün tek süreçle aynı olması, çift önbelleği, γ = 1 iken getirinin eksi cezalı maliyet olması, taklit modelinin saklanması, pozitif kontrol etiketi, sayfa düzeyinde göz atma, üçüncü turun değerlendirme kuralları |
-| `test_peek_metrics.py` | 5 | 10 | Hayır (4'ü `rl` paketleri yoksa atlanır) | Ajanların ortamda `game.py` ile aynı oyunları oynaması, karar metrikleri, eşleştirilmiş fark dökümü, nihai test çiftleri, eşik dosyası denetimi, tohum ortalamalı kapı kararı, ikinci turun kümelerinin kesişmezliği |
-| `test_navigation_protocol.py` | Navigasyon protokolü | 32 | Hayır (2'si `rl` paketleri yoksa atlanır) | G1/G2a/G2b kuralları (zorunlu ve isteğe bağlı geri dönüş, peş peşe geri dönüş, otomatik hedef tıklaması, son tıkta başarı, kayıp nedenleri), G1 açgözlüsünün `game.py` oyunlarını birebir oynaması, kâhinler, SPL ve paydalar, ortak kazanılan tıklamalar, kayıtların saklanması, hedef bootstrap'ı, ilk adayla ve mevcut sayfayla karşılaştırmanın ayrı sayılması, katmanlı çift üreticisinde tekrarsızlık ve yetersiz havuzda hata, parmak izi kesişim denetimi, üç kümenin birbirinden, eski çiftlerden ve pilot hedeflerinden ayrıklığı, sıralayıcı etiketleri ve iki amacın (regresyon, LambdaRank) sinyali öğrenmesi, güç simülasyonu ve SPL ile başarıyı birlikte sınayan ortak güç, yeni test kümesinin dışlama ve uygunluk denetimi ile korunan kümelerin geliştirme kodundan reddedilmesi, N4 referans seçiminin dokuz adayı ve eşitlik sırası, değerlendirme kaydının tıklama kararını değiştirmemesi ve tam sıralamayı doğru özetlemesi, eksik ya da uyuşmayan oyunlarda referans seçiminin reddedilmesi |
-| `test_nav_pre_rl.py` | RL öncesi çalışmalar | 4 | Hayır | a0/a1 eylemleri ve Bilge eşitliğinde sıranın korunması, eşikte eşitliğin a1'e gitmesi, rastgele kontrolün yeniden üretilebilirliği ve yalnız anlaşmazlıkta geçmesi, a0'ın açgözlü oyunu birebir oynaması ve gerçek uzaklık kaydı, eşik adayları ve seçim kuralı |
-| `test_nav_pre_rl_report.py` | RL öncesi çalışmalar | 4 | Hayır | Aynı başlangıçta dört hücre, karar durumlarının durum ve oyun ağırlıkları, ağırlıklı AUC ve yakınlık göstergesi, son adım seçimi, iyimser karşılaştırma, ödül sıralaması |
-| `test_nav_reward.py` | RL öncesi çalışmalar | 5 | Hayır | R1 ile SPL'nin farklı politika seçmesi, başarı ödünleşimi, elle doğrulanabilir oyunlar, zorunlu tıkların politika adımı ve ek ödül üretmemesi, γ < 1'in gruplamaya bağlılığı, R2 = d₀·R3 |
-| `test_nav_rankers_report.py` | Navigasyon kararı | 5 | Hayır | Aday tablosunda hedef ve giriş derecesi sayımı, hedef kümeli karşıtlıklar, tamamlayıcılık ve kayıp oyunların üç ayrık gruba bölünmesi, karşıolgusal kayıtların uzaklığa ve ilk karara göre ayrılması, AUC, aynı başlangıç karşılaştırması ve geriye dönük tavan |
-| `test_nav_diagnosis.py` | Navigasyon tanısı | 10 | Hayır (`rl` paketleri yoksa atlanır) | PageRank, sıralama önbelleği, kaydedilen oyunların ortamla aynı olması ve karar türlerinin ayrışması, karşıolgusal dallanmanın oyunu yeniden üretmesi ve ilk adayı zorlaması, durum kopyası, G2b karar günlüğü, bütün bağlantıları gören kâhinin en kısa yolu bulması, oranların paydaları, hedef kümeli bootstrap, hedef başına kayıp sayımı |
+The study began with a plan ([archived](arsiv/navigasyon-v2-calisma-plani.md)) and a preregistration written
+before any results were seen. It then ran in 15 steps and closed with a decision report.
 
-Aşamalara göre: 1. aşama 9, 2. aşama 58, 3. aşama 23, 4. aşama 17 test (5'i kâhin ajan ölçümü için), RL öğrenme basamakları ve ortam 21 test, RL öncesi deneyler 6 test, 5. aşama 31 test (1'i kısa yol çiftleri), navigasyon protokolü 32 test, navigasyon tanısı 10 test, navigasyon kararı 5 test, RL öncesi çalışmalar 13 test. Her testin ne doğruladığı ilgili
-aşama belgesinin (öğrenme basamakları için ogrenme-basamaklari.md) "Testler" bölümündedir.
+| Document | What it covers |
+|---|---|
+| [Preregistration](3-ikinci-nesil/navigasyon-v2-onkayit.md) TR | Information regimes, sample, thresholds; approved 18 December 2026. |
+| [**Decision report**](3-ikinci-nesil/navigasyon-v2-karar.en.md) EN · [TR](3-ikinci-nesil/navigasyon-v2-karar.md) | Separating the effects, power analysis and the conclusion. Read this first. |
 
-```bash
-pytest                    # hepsi (234)
-pytest -m "not slow"      # yavaş testler hariç (232)
-pytest -m "not data"      # veri gerektirmeyenler (221); CI'de rl paketleri kurulmadığı için 163 (yerel hesap)
-ruff check src tests
-```
+<a id="v2-raporlar"></a>
 
-**Testlerin genel olarak kapsamadıkları.** Ağ gerektiren kısımlar (döküm indirme, canlı sayfa
-karşılaştırması) ve gömme modellerinin çalıştırılması birim testinde yoktur; gerçek verilerle
-çalıştırılarak doğrulandı. Gerçek veriyle yapılan ölçümler (görüntülenme verisinin 1.000/1.000
-doğrulaması, model eğitimi, değerlendirme tabloları) testlerin değil, aşama belgelerindeki komutların
-ürünüdür. Ayrıntılar her belgenin "Testlerin kapsamadıkları" kısmındadır.
+### Step reports (TR)
+
+| Step | Report | Result |
+|---|---|---|
+| P1 | [09 · v1 audit and preregistration](3-ikinci-nesil/raporlar/09-p1-v1-kapanis.md) | v1 records and identities verified; preregistration drafted. |
+| P2 | [10 · Text and link index](3-ikinci-nesil/raporlar/10-p2-metin-dizini.md) | All 29,178 articles indexed with text and link context. |
+| P2 | [11 · Last-approach errors](3-ikinci-nesil/raporlar/11-p2-son-yaklasma.md) | First errors by remaining distance; context of right and wrong candidates at d = 2. |
+| P3 | [12 · R0 candidate pools](3-ikinci-nesil/raporlar/12-p3-r0-havuzlari.md) | H1–H6 compared; by the preregistered rule the best R0 pool is H6. |
+| P3 | [13 · Training-state records](3-ikinci-nesil/raporlar/13-p3-egitim-durumlari.md) | 9,600 games, 277,201 decision states; shared training data for later steps. |
+| P3 | [14 · H7 and embedding-free H8](3-ikinci-nesil/raporlar/14-p3-h7-h8.md) | H7 beats N4 at d = 2 and falls behind at d ≥ 3. |
+| P3 | [15 · MiniLM and Bilge pilot](3-ikinci-nesil/raporlar/15-p3-bilge-pilot.md) | Context embeddings did not pass the preregistered benefit threshold. |
+| P3 | [17 · N4+ set-up decision](3-ikinci-nesil/raporlar/17-p3-n4-arti.md) | Condition not met: H7 +0.58, H8 +0.04 points; threshold +2 points. N4+ not trained. |
+| P3 | [18A · Measuring the R1 pools](3-ikinci-nesil/raporlar/18A-p3-r1-olcum.md) | Full-route reachability 2,353 / 3,200 with H8, 2,137 with H1. |
+| P3 | [18B · Candidate-intro diagnosis (AS6)](3-ikinci-nesil/raporlar/18B-p3-as6.md) | Seeing candidate intros gives no consistent gain over titles. |
+| P4 | [19 · Selectors B, B′, C](3-ikinci-nesil/raporlar/19-p4-seciciler.md) | Supervised selectors and trees imitating PPO trained. |
+| P4 | [20A · Four agents](3-ikinci-nesil/raporlar/20A-p4-dort-ajan.md) | PPO − supervised selector: SPL +0.0014 [−0.0061, +0.0088]. RL ≈ supervised selection. |
+| P4 | [20B · Action space](3-ikinci-nesil/raporlar/20B-p4-eylem-alani.md) | More options raise reachability (4→10: +643 tasks) but cannot be learned with R0 features. |
+| P4 | [20C · DAgger selector](3-ikinci-nesil/raporlar/20C-p4-dagger.md) | DAgger did not change SPL: G − B −0.0002. |
+| P5 | [21 · Final evaluation](3-ikinci-nesil/raporlar/21-p5-karar.md) | No new v2 PPO recommended; power analysis. |
+
+Steps 16 (Bilge with H8) and 20D (CMA-ES) were skipped by decision.
+
+## Archive (TR)
+
+Plans and working notes written along the way. Their content moved into later reports; they are kept unchanged as
+a historical record.
+
+| Document | What it covers | Replaced by |
+|---|---|---|
+| [Route diagnosis plan](arsiv/navigasyon-v1-tani-plani.md) | The route diagnosis measures, written before the study. | [Route diagnosis](2-navigasyon-v1/navigasyon-v1-rota-tanisi.md) |
+| [Approaching the shortest path](arsiv/navigasyon-kisa-yol-notlari.md) | Data sizes, Optimal@0 and Optimal@1, the limit of two actions, research ideas. | [Preregistration](3-ikinci-nesil/navigasyon-v2-onkayit.md) |
+| [Second-generation work plan](arsiv/navigasyon-v2-calisma-plani.md) | Steps P1–P5, four-agent comparison, time and resource plan. | [Step reports](3-ikinci-nesil/raporlar/) and [decision report](3-ikinci-nesil/navigasyon-v2-karar.en.md) |
+
+## Project status
+
+| Part | Status |
+|---|---|
+| Stages 1–4 | Done. In stage 3, a manual check of 20 sample articles' links against the live pages is still open. |
+| Stage 5: information-cost RL agent | Gate met in the third-round final test. |
+| Navigation v1 | Done: confirmation and final test passed (17 December 2026). |
+| Second generation | Done (19 December 2026). The preregistered N4+ condition was not met, so the change in RL's contribution could not be measured. |
+| Application | Starting: a static site in `app/` (Watch and Play) that reads only exported game records. |
+
+## Other
+
+- [Tests](testler.md) TR: list of test files and how to run them.
+- Setup and data download: the repository [README](../README.md).

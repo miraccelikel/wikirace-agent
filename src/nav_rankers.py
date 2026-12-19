@@ -1,6 +1,6 @@
 """N1 and N2 of the navigation protocol (AS1, AS2 in its first draft): representations and ranking objectives.
 
-Representations (docs/navigasyon-protokolu.md, section 7):
+Representations (docs/2-navigasyon-v1/navigasyon-protokolu.md, section 7):
 
 - A: TF-IDF
 - B: TF-IDF + multilingual + BERTurk (the Phase 4 features)

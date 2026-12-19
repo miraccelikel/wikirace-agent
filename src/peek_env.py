@@ -41,7 +41,8 @@ class PeekEnv(gym.Env):
     def __init__(self, graph: Graph, information: Information, c: float, sample_pair: PairSampler,
                  max_clicks: int = 100, n_candidates: int = N_CANDIDATES, potential: Potential | None = None,
                  seed: int = 0, privileged: bool = False, peek_mode: str = "single"):
-        """privileged: a diagnostic only (docs/asama5-kapi.md, section 9, positive control). The observation gets
+        """privileged: a diagnostic only (docs/1-bilgi-maliyetli/asama5-kapi.md, section 9, positive control). The
+        observation gets
         one more page feature, 1 where peeking at every candidate would lead to a click strictly closer to the
         target than the title ranking's first candidate (the learnability test's "helps" label, from BFS
         distances), else 0. An agent with it is not playable and is never compared at the gate.

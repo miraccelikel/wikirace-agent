@@ -1,32 +1,48 @@
-# Wikirace Ajanı (Bilgi Maliyetli)
+# Wikirace Agent · Turkish Wikipedia
 
-Türkçe Vikipedi'de bir başlangıç maddesinden hedef maddeye en düşük toplam maliyetle ulaşmayı öğrenen
-ajan (bitirme projesi). Ajan sayfadaki linklerin yalnızca başlıklarını bedavaya görür; bir adayın giriş
-metnini öğrenmek için ona göz atar ve bunun bedeli c'dir. Toplam maliyet = tıklama + c × göz atma.
-Sistem önce Wikispeedia veri setinde kurulup doğrulanır, ardından Türkçe Vikipedi'ye taşınır.
+*[Türkçe](README.tr.md)*
 
-Gerçek dünyadaki karşılığı: Vikipedi'de göz atma, sayfa önizlemelerinin de dayandığı hafif özet
-isteğine; tıklama ise tam sayfa isteğine karşılık gelir. Ajan dökümde eğitilir. Ardından canlı Türkçe
-Vikipedi'de, her sayfayı okuyan saf bir ajana göre kaç istek ve bayt tasarruf ettiği ölçülür (AS5).
-Proje üç ekranlı bir uygulamayla teslim edilir: Oyna (insan ajana karşı aynı kurallarla oynar), İzle
-(ajanın oyunları adım adım) ve Canlı (canlı Vikipedi'de okuma tasarrufu).
+An agent that gets from one Turkish Wikipedia article to a target article by clicking links only (graduation
+project in Software Engineering). The project measures, with preregistered experiments, what reinforcement learning
+(RL) actually adds to this game.
 
-Dayanak belgeler: *Wikirace Agent (Bilgi Maliyetli)* ve *Wikirace Ajanı — Geliştirme Planı (Bilgi
-Maliyetli)*, 21 Ekim 2026; 24 Ekim güncellemesi ve 4 Kasım birleşik sürümü. Göz atma maliyetleri 4.
-aşamadaki danışman onaylı kararla c = 0,005 / 0,01 / 0,02 / 0,03'tür. Aşamaların durumu:
-[docs/README.md](docs/README.md).
+**Main results**
 
-## Kurulum
+- **Final test (12,000 tasks, run once):** the PPO-Full v1 agent beat the best supervised ranker, N4, by +0.060 SPL
+  [+0.054, +0.067] and +3.4 points of success.
+- **What the agent does:** it wins 81% of its games, and in about half of its wins it finds the shortest path or
+  one a single click longer. In most losses it gets within two clicks of the target, but the right link never
+  enters its options.
+- **Second generation:** on the same options, a simple supervised selector matches PPO in SPL. The bottleneck is
+  candidate generation and local information, not the decision algorithm.
+
+The project started as an information-cost agent (a game where peeking at a link's intro has a price; stages 1–5)
+and evolved into the navigation question. The full story: [project overview](docs/overview.md) · all documents:
+[reading guide](docs/README.md). The detailed reports are in Turkish; the overview, the guide and the headline
+reports have English versions.
+
+## Repository layout
+
+| Folder | Contents |
+|---|---|
+| `src/` | Data pipeline, games, rankers, RL agents and the runner of every experiment |
+| `tests/` | Unit tests (mostly on synthetic data; `pytest`) |
+| `docs/` | Stage reports, protocols, preregistrations and decision reports |
+| `app/` | Presentation app: watch the agent's games and play the same tasks (in progress) |
+
+Data and models live locally under `data/` and are not part of the repository.
+
+## Setup
 
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"
 ```
 
-`src` kaynak köküdür; modüller doğrudan içe aktarılır (`from graph import Graph`,
+`src` is the source root; modules are imported directly (`from graph import Graph`,
 `from data import wikispeedia`).
 
-## Veri
+## Data
 
 ```bash
 python src/data/download.py wikispeedia
@@ -34,8 +50,8 @@ python -m data.extract
 python -m data.wikispeedia
 ```
 
-Türkçe Vikipedi dökümü (2026-10-01 anlık görüntüsü: graf tabloları yaklaşık 567 MB, madde metinleri
-yaklaşık 1.058 MB) `data/raw/trwiki/20261001/` altına iner ve resmî SHA-1 özetleriyle doğrulanır.
+The Turkish Wikipedia dump (snapshot of 2026-10-01: graph tables about 567 MB, article texts about 1,058 MB) is
+downloaded to `data/raw/trwiki/20261001/` and verified against the official SHA-1 digests.
 
 ```bash
 python src/data/download.py trwiki --date 20261001
@@ -43,13 +59,11 @@ python -m data.inspect_trwiki
 python -m data.trwiki_feasibility
 ```
 
-Veriler `data/` altına iner ve depoya girmez.
+All requests to Wikimedia identify themselves with a User-Agent, run at a low rate and, on a rate limit (429), wait
+as long as they are told. The contact information in the User-Agent comes from the `WIKIRACE_CONTACT` environment
+variable, as Wikimedia's User-Agent policy requires.
 
-Wikimedia'ya giden bütün istekler kendini tanıtan bir User-Agent ile, düşük hızla yapılır ve hız
-sınırına (429) takılınca söylenen süre kadar beklenir. User-Agent'taki iletişim bilgisi
-`WIKIRACE_CONTACT` ortam değişkeniyle verilir; Wikimedia'nın User-Agent politikası bunu ister.
-
-### Türkçe alt graf ve metin özellikleri (3. aşama)
+### Turkish subgraph and text features (stage 3)
 
 ```bash
 python -m data.pageviews
@@ -59,56 +73,73 @@ python -m data.trwiki_texts
 python -m data.embeddings
 ```
 
-- `data.pageviews`: Eylül 2026 görüntülenmeleri. 6 GB'lık aylık dosyanın yalnızca tr.wikipedia
-  aralığı (~36 MB) indirilir ve Wikimedia'nın en çok okunan 1000 sayfa listesiyle doğrulanır.
-  Ana sunucu yavaşsa `WIKIRACE_OTHER_MIRROR=https://ftp.acc.umu.se/mirror/wikimedia.org/other`.
-- `data.trwiki_graph`: tam link grafı ve en çok okunan 30.000 maddenin en büyük güçlü bağlı
-  bileşeni (29.178 madde).
-- `data.trwiki_texts`: madde metni dökümünden giriş bölümleri; başlık ve giriş TF-IDF'i.
-- `data.embeddings`: çok dilli ve BERTurk tabanlı modellerle başlık ve giriş gömmeleri.
+- `data.pageviews`: September 2026 page views. Only the tr.wikipedia range (~36 MB) of the 6 GB monthly file is
+  downloaded, and it is checked against Wikimedia's list of the 1,000 most-read pages. If the main server is slow:
+  `WIKIRACE_OTHER_MIRROR=https://ftp.acc.umu.se/mirror/wikimedia.org/other`.
+- `data.trwiki_graph`: the full link graph and the largest strongly connected component of the 30,000 most-read
+  articles (29,178 articles).
+- `data.trwiki_texts`: intro sections from the article-text dump; title and intro TF-IDF.
+- `data.embeddings`: title and intro embeddings with multilingual and BERTurk-based models.
 
-Canlı sayfayla karşılaştırılacak 20 rastgele madde:
+20 random articles to compare with the live pages:
 
 ```bash
 python -m data.trwiki_samples
 python -m data.compare_live data/interim/trwiki/20261001/samples
 ```
 
-## Değerlendirme
+## Evaluation (information-cost game)
 
 ```bash
 wikirace eval --graph wikispeedia --agents random,title-greedy,intro-greedy,bfs --cost 0.005,0.01,0.02,0.03
 ```
 
-Ajanlar: `random`, `title-greedy` (hiç göz atmaz), `intro-greedy` (10 adayın hepsine göz atar),
-`threshold` (eşik kuralı), `bfs` (tıklama için alt sınır) ve `oracle` (yalnızca analiz: hep göz atan ajanın
-tıklamalarını sayfa başına en fazla bir göz atmayla yapar; gerçekte oynanamaz). Test setleri: `random` (en büyük güçlü bağlı bileşenden rastgele çiftler),
-`stratified` (her en kısa yol uzunluğundan eşit sayıda çift), `human` (insanların en az 4 kez oynadığı
-görevler; insanlarla yalnızca tıklama karşılaştırılır). Aynı tohum (`--seed`) aynı sonucu verir.
-Bütün seçenekler: `wikirace eval --help`.
+Agents: `random`, `title-greedy` (never peeks), `intro-greedy` (peeks at all 10 candidates), `threshold` (threshold
+rule), `bfs` (lower bound for clicks) and `oracle` (analysis only: makes the always-peeking agent's clicks with at
+most one peek per page; not playable in reality). Test sets: `random` (random pairs from the largest strongly
+connected component), `stratified` (equal numbers of pairs per shortest-path length), `human` (tasks people played
+at least 4 times; only clicks are compared with people). The same seed (`--seed`) gives the same result. All
+options: `wikirace eval --help`.
 
-Türkçe alt graf için `--graph trwiki`; başlık ve giriş puanlarının metin temsili `--text tfidf`,
-`--text multilingual` ya da `--text berturk`. Başlık ve giriş açgözlüsü birlikte çalıştırıldığında
-ikisinin de kazandığı oyunlardaki tıklama farkı ve her şeye göz atmanın kendini amorti ettiği c*
-de yazdırılır.
+For the Turkish subgraph use `--graph trwiki`; the text representation for title and intro scores is
+`--text tfidf`, `--text multilingual` or `--text berturk`. When the title and intro greedy agents run together,
+the click difference on games both won and the break-even cost c* of peeking at everything are also printed.
 
-### Mesafe modelleri (4. aşama)
+### Distance models (stage 4)
 
 ```bash
 wikirace train --graph trwiki
 wikirace eval --graph trwiki --text models --pairs 2000 --agents random,title-greedy,intro-greedy,threshold,bfs
 ```
 
-`train` hedef maddeleri eğitim, doğrulama ve test olarak böler. Ardından başlık ve giriş LightGBM mesafe
-modellerini eğitir, test hedeflerinde ölçer (MAE, recall@10) ve eşik kuralının τ'sunu her c için
-doğrulama setinde ayarlar. `--text models` ajanları bu modellerle ve yalnızca test hedefli çiftlerde oynatır.
+`train` splits the target articles into training, validation and test. It then trains LightGBM distance models
+for titles and intros, measures them on the test targets (MAE, recall@10), and tunes the threshold rule's τ for
+each c on the validation set. `--text models` plays the agents with these models, on test-target pairs only.
 
-West ve Leskovec (2012) ile karşılaştırma `--rules west-leskovec` ile yapılır (makalenin Algoritma 1'i,
-göz atma maliyeti olmadan). Kapı ölçümleri: [docs/asama2-kapi.md](docs/asama2-kapi.md),
-[docs/asama3-kapi.md](docs/asama3-kapi.md),
-[docs/asama4-kapi.md](docs/asama4-kapi.md).
+The comparison with West and Leskovec (2012) uses `--rules west-leskovec` (Algorithm 1 of the paper, without a
+peek cost). Gate measurements of stages 2–4 (Turkish): [stage 2](docs/1-bilgi-maliyetli/asama2-kapi.md),
+[stage 3](docs/1-bilgi-maliyetli/asama3-kapi.md), [stage 4](docs/1-bilgi-maliyetli/asama4-kapi.md).
 
-## Testler
+## Navigation results
+
+The RL components need the `rl` extras:
+
+```bash
+.venv/Scripts/python -m pip install -e ".[rl]"
+```
+
+Each navigation experiment runs through its own module in `src/`; the commands, hashes and timings are in the
+"reproduction" section of the corresponding report. For example (from `src/`):
+
+```bash
+python -m nav_ppo_final report      # recomputes the final-test decision from the records
+python nav_v1_behaviour.py          # agent-behaviour breakdown (reads existing records only)
+```
+
+The protected confirmation and test sets are opened only if their recorded hash matches, and only once; details
+in the [final test report](docs/2-navigasyon-v1/navigasyon-ppo-nihai-test.en.md).
+
+## Tests
 
 ```bash
 pytest
@@ -116,4 +147,4 @@ pytest -m "not slow"
 ruff check src tests
 ```
 
-Veri gerektiren testler, veri indirilmemişse atlanır.
+Tests that need data are skipped if the data has not been downloaded.

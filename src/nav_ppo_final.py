@@ -4,7 +4,8 @@
     python -m nav_ppo_final run        # the only stage that opens sets_v2/test.npz; plays every game once
     python -m nav_ppo_final report     # decision and summaries from the saved records only; plays nothing
 
-Approved by the user after the confirmation passed (docs/navigasyon-ppo-teyit.md). The test set (3,000 test
+Approved by the user after the confirmation passed (docs/2-navigasyon-v1/navigasyon-ppo-teyit.md). The test set
+(3,000 test
 targets x strata 2/3/4/5+) is opened once, by `run`, after its resolved path and SHA-256 match the registration and
 nav/active_sets.json; there is no option for another set, data path or model. Five frozen policies play the same
 12,000 tasks with the pilot's deterministic engine (nav_env.NavCore): N4 (always a0), the three PPO-Full models

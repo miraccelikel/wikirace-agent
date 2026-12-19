@@ -3,7 +3,7 @@
 Question: does adding the semantic similarity of the current page's link sentence and section title to the target's
 intro, on top of the embedding-free H8 trained on the same data, raise the rank of the correct candidate two clicks
 before the target? Every setting is fixed by `register` before any pilot model is trained or any inner-validation
-result is seen (docs/navigasyon-v2-onkayit.md sections 6-7 and 10; the session 15 prompt):
+result is seen (docs/3-ikinci-nesil/navigasyon-v2-onkayit.md sections 6-7 and 10; the session 15 prompt):
 
 - Sample: the 112 train targets of session 14's bilge_proposal (default_rng([20261218, 4]) over the 560 sorted
   train targets), all their tasks, all recorded states of the three PPO seeds and all valid candidates in the

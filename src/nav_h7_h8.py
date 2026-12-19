@@ -1,7 +1,7 @@
 """H7 and embedding-free H8 on the session 13 training states (P3.1, session 14). R1; no GPU, no N4+, no selection.
 
 Every setting below is fixed by `register` before any model is trained or any inner-validation result is seen
-(docs/navigasyon-v2-onkayit.md, section 6; the user's addendum of 18 December 2026, items 15-20):
+(docs/3-ikinci-nesil/navigasyon-v2-onkayit.md, section 6; the user's addendum of 18 December 2026, items 15-20):
 
 - Label y = 1[d(v, t) = 1] for every valid candidate of every recorded state. States with d >= 3 have no positive
   and stay in training. No class weight.

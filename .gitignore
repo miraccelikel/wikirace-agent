@@ -7,3 +7,9 @@ build/
 
 # Veri: indirilen dökümler ve üretilen ara dosyalar depoya girmez
 /data/
+
+# Local workspace and generated outputs
+.idea/
+.pytest_cache/
+.ruff_cache/
+/dist/

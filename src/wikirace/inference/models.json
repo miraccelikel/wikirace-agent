@@ -1,0 +1,38 @@
+{
+  "n4": {
+    "path": "nav/rankers_v1/C_lambdarank.txt",
+    "sha256": "f02cecbb109fdc7168a9720a8faf23c0fdd72d76dc9aefa032925a6a6e1cb094"
+  },
+  "b": {
+    "path": "nav/v2_local/19/models/B.txt",
+    "sha256": "1e57afb94da75534d5f3548cdea6325c2aa6d94e5c0b203d71a5f1a17f15703a"
+  },
+  "title": {
+    "path": "models/title.txt",
+    "sha256": "824569a8f3ca3f0fa6df4f1443702be1f96af424be2502f06cd6eda35b0f3223"
+  },
+  "intro": {
+    "path": "models/intro.txt",
+    "sha256": "4d414015487d77c7e8a0f7f656dd0b71784b02707c1112a7e6dd5487516285e0"
+  },
+  "meta": {
+    "path": "models/meta.json",
+    "sha256": "d2957614a0a09fb05b00aa79a76ab43d0b4513a95cb0f213a1a550d0fb6d2932"
+  },
+  "graph": {
+    "path": "subgraph.npz",
+    "sha256": "32a7ffc2d00aa8bbcaab99bb856179598f3179fab37fdf4e270ae8dfd113493d"
+  },
+  "ppo_v1_0": {
+    "path": "nav/ppo_pilot_v1/seeds/seed0/checkpoint_200k.zip",
+    "sha256": "3bcf3f77cd992998a3bc3097a6e26b8862e6147db4f8ec5839308b0cf8e224e6"
+  },
+  "ppo_v1_1": {
+    "path": "nav/ppo_pilot_v1/seeds/seed1/checkpoint_300k.zip",
+    "sha256": "9d5f88dd726d4d68cfd6d858d28de7613cfe5077509eae4fadb1f26473e86d17"
+  },
+  "ppo_v1_2": {
+    "path": "nav/ppo_pilot_v1/seeds/seed2/checkpoint_300k.zip",
+    "sha256": "ba03b7c1ac3ca77216772ff56012ba2c567e09a4e2f2962192dad10be1e1d517"
+  }
+}

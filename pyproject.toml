@@ -29,6 +29,7 @@ embeddings = [
 # Reinforcement learning (RL learning steps and Phase 5)
 rl = [
     "gymnasium>=1.0",
+    "scikit-learn>=1.4",
     "sb3-contrib>=2.3",
     "stable-baselines3>=2.3",
     "tensorboard>=2.15",
@@ -41,12 +42,83 @@ wikirace = "cli:main"
 # src is the source root: modules are imported directly (from graph import Graph, from data import wikispeedia)
 [tool.setuptools]
 package-dir = {"" = "src"}
-packages = ["data", "learning_steps"]
 py-modules = [
-    "agents", "candidate_analysis", "candidate_policy", "cli", "datasets", "distance", "evaluate", "features", "game", "graph", "information", "pairs",
-    "learnability", "nav_game", "nav_metrics", "nav_pairs", "nav_pilot", "nav_power", "nav_rankers", "nav_sets", "paths", "peek_env", "peek_gate", "peek_metrics", "rl_agent", "rl_evaluation", "splits", "tfidf",
-    "training", "westleskovec",
+    "agents",
+    "candidate_analysis",
+    "candidate_policy",
+    "cli",
+    "datasets",
+    "distance",
+    "evaluate",
+    "features",
+    "game",
+    "graph",
+    "information",
+    "learnability",
+    "nav_action_space",
+    "nav_as6",
+    "nav_as6_task",
+    "nav_dagger",
+    "nav_diagnosis",
+    "nav_diagnosis_report",
+    "nav_embed_pilot",
+    "nav_env",
+    "nav_four_agents",
+    "nav_game",
+    "nav_gym",
+    "nav_h7_h8",
+    "nav_last_approach",
+    "nav_last_approach_report",
+    "nav_metrics",
+    "nav_n4_plus_decision",
+    "nav_pairs",
+    "nav_pilot",
+    "nav_power",
+    "nav_ppo",
+    "nav_ppo_confirm",
+    "nav_ppo_final",
+    "nav_ppo_report",
+    "nav_pre_rl",
+    "nav_pre_rl_report",
+    "nav_r0_pools",
+    "nav_r0_pools_report",
+    "nav_r1_pools",
+    "nav_rankers",
+    "nav_rankers_report",
+    "nav_reward",
+    "nav_rl_prep",
+    "nav_rl_prep_report",
+    "nav_route_audit",
+    "nav_route_limits",
+    "nav_route_report",
+    "nav_selectors",
+    "nav_sets",
+    "nav_text_index",
+    "nav_training_states",
+    "nav_training_states_report",
+    "nav_v1_behaviour",
+    "nav_v2_behaviour",
+    "nav_v2_checks",
+    "nav_v2_decision",
+    "pairs",
+    "paths",
+    "peek_env",
+    "peek_gate",
+    "peek_metrics",
+    "rl_agent",
+    "rl_evaluation",
+    "splits",
+    "tfidf",
+    "training",
+    "westleskovec",
 ]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"wikirace.inference" = ["models.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

@@ -13,7 +13,7 @@ from conftest import random_graph
 from information import TfidfInformation
 from tfidf import TfidfModel
 
-SRC = Path(__file__).resolve().parents[1] / "src"
+SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 def test_help_survives_a_legacy_code_page():

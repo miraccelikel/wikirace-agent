@@ -77,7 +77,7 @@
 
   <div class="actions">
     <a class="btn" href={href('karsilastir', task.id)}>Haritada karşılaştır</a>
-    <a class="btn" href={href('izle', task.id)}>PPO'nun kararlarını izle</a>
+    <a class="btn" href={href('izle', task.id, { run: 'ppo0' })}>PPO'nun kararlarını izle</a>
     <a class="btn primary" href={href('oyna')}>Yeni görev</a>
   </div>
 </section>

@@ -1,8 +1,10 @@
 <script lang="ts">
   import type { Group, Task } from '../lib/data/types';
-  import { href } from '../lib/router.svelte';
+  import { href, type Screen } from '../lib/router.svelte';
 
-  let { tasks, titles }: { tasks: Task[]; titles: string[] } = $props();
+  let { tasks, titles, screen = 'oyna', params, title = 'Bir görev seç', lead }: {
+    tasks: Task[]; titles: string[]; screen?: Screen; params?: Record<string, string>; title?: string; lead?: string;
+  } = $props();
 
   const groups: { id: Group; label: string }[] = [
     { id: '2', label: '2 tık' },
@@ -21,15 +23,15 @@
 
   function random(): void {
     const t = tasks[Math.floor(Math.random() * tasks.length)];
-    location.hash = href('oyna', t.id);
+    location.hash = href(screen, t.id, params);
   }
 </script>
 
 <section class="card picker">
   <div class="head">
     <div>
-      <h1>Bir görev seç</h1>
-      <p class="lead">Başlangıç sayfasından yalnız bağlantılara tıklayarak hedefe ulaş. Görevler seçim kümesinden
+      <h1>{title}</h1>
+      <p class="lead">{lead ?? 'Başlangıç sayfasından yalnız bağlantılara tıklayarak hedefe ulaş.'} Görevler seçim kümesinden
         ({tasks.length.toLocaleString('tr-TR')} görev); gruplar en kısa yolun uzunluğunu gösterir.</p>
     </div>
     <button class="btn primary" onclick={random}>Rastgele görev</button>
@@ -53,7 +55,7 @@
   <ol class="list">
     {#each shown as t (t.id)}
       <li>
-        <a href={href('oyna', t.id)}>
+        <a href={href(screen, t.id, params)}>
           <span class="num">#{t.id}</span>
           <span class="start">{titles[t.start]}</span>
           <span class="arrow" aria-hidden="true">→</span>

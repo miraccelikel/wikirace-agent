@@ -66,3 +66,35 @@ export interface Trace {
   clicks: number;
   pts: TracePoint[];
 }
+
+/** Shares over all games of an agent (all_games in the behaviour summaries); within1 includes optimal. */
+export interface AllGames {
+  optimal: number;
+  within1: number;
+  plus11: number;
+  lost: number;
+}
+
+export interface SelectionAgent {
+  games: number;
+  won: number;
+  win_rate: number;
+  spl: number;
+  all_games: AllGames;
+}
+
+export interface FinalPolicy {
+  runs: number;
+  spl: number;
+  success: number;
+  optimal: number;
+  within1: number;
+}
+
+/** results/summary.json.gz: copied verbatim from the reports' summary files, with their paths and hashes. */
+export interface Summary {
+  selection: { set: 'selection'; tasks: number; families: Record<string, string>; agents: Record<string, SelectionAgent> };
+  final_test: { set: 'final_test'; tasks: number; policies: { ranker: FinalPolicy; ppo: FinalPolicy } };
+  sources: Record<string, { path: string; sha256: string }>;
+  documents: { selection: string; final_test: string };
+}

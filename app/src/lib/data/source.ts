@@ -2,7 +2,7 @@
 // live service can implement the same interface (trace() would then come from POST /play).
 import { gunzip, readJson, type Fetcher } from './gz';
 import { parseCsr, type Csr } from '../graph';
-import type { Group, Page, Route, RunId, Routes, Section, Task, Trace } from './types';
+import type { Group, Page, Route, RunId, Routes, Section, Summary, Task, Trace } from './types';
 
 export interface GameData {
   /** Display titles of all nodes. */
@@ -16,6 +16,8 @@ export interface GameData {
   reverseGraph(): Promise<Csr>;
   /** A run's decision trace on a task, with true distances (Watch and Compare only). */
   trace(run: RunId, task: number): Promise<Trace>;
+  /** Recorded result summaries of the selection set and the final test (Compare only). */
+  results(): Promise<Summary>;
 }
 
 interface PlayFile {
@@ -88,6 +90,10 @@ export class StaticFiles implements GameData {
     const shard = Math.floor(task / SHARD_TASKS);
     const f = await this.json<ShardFile<Trace>>(`watch/${run}/t${pad(shard, 3)}.json.gz`);
     return f.tasks[task - f.first];
+  }
+
+  results(): Promise<Summary> {
+    return this.json<Summary>('results/summary.json.gz');
   }
 }
 

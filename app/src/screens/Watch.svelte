@@ -193,7 +193,7 @@
               </li>
             {/each}
           </ul>
-          <a class="btn" href={href('karsilastir', current.id)}>Haritada karşılaştır</a>
+          <a class="btn" href={href('karsilastir', current.id, { ajanlar: run === 'n4' ? 'n4,ppo0' : `${run},n4` })}>Haritada karşılaştır</a>
         </aside>
       {/if}
     </div>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { href, router, type Screen } from './lib/router.svelte';
   import Play from './screens/Play.svelte';
-  import Placeholder from './screens/Placeholder.svelte';
+  import Compare from './screens/Compare.svelte';
   import Watch from './screens/Watch.svelte';
 
   const tabs: { screen: Screen; label: string }[] = [
@@ -31,7 +31,7 @@
   {:else if route.screen === 'izle'}
     <Watch task={route.task} run={route.params.get('run')} step={route.params.get('adim')} />
   {:else}
-    <Placeholder title="Karşılaştır" text="Harita ve sonuç ekranı sonraki aşamada eklenecek." />
+    <Compare task={route.task} agents={route.params.get('ajanlar')} />
   {/if}
 </main>
 

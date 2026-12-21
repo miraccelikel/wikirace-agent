@@ -141,7 +141,7 @@
         <h2>Kurallar</h2>
         <ul>
           <li>Yalnız sayfadaki bağlantılara tıkla; geri dönüş yok.</li>
-          <li>Ziyaret ettiğin sayfalara giden bağlantılar üstü çizili ve kapalı.</li>
+          <li>Ziyaret ettiğin sayfalara giden bağlantılar Vikipedi'deki gibi mor ve kapalı.</li>
           <li>En çok {BUDGET} tık. Bağlantısı kalmayan sayfada oyun biter.</li>
           <li>Gri bağlantılar oyun grafında yok, tıklanamaz.</li>
           <li>Oyun boyunca uzaklık, harita ya da ajan bilgisi gösterilmez.</li>

@@ -3,6 +3,7 @@
   import { paragraphs } from '../lib/article';
   import type { Page, TracePoint } from '../lib/data/types';
   import { chosenIndex } from '../lib/watch';
+  import Infobox from './Infobox.svelte';
 
   let { page, titles, point, stepLabel, ranker, target = null }: {
     page: Page; titles: string[]; point: TracePoint | null; stepLabel: string; ranker: boolean; target?: number | null;
@@ -30,31 +31,38 @@
   const inText = $derived.by(() => {
     const seen = new Set<number>();
     for (const b of blocks) for (const para of b.paras) for (const x of para) if (x.node !== undefined && (rank.has(x.node) || x.node === target)) seen.add(x.node);
+    if (full) for (const r of page.infobox?.rows ?? []) if ('links' in r) for (const [, , v] of r.links) if (rank.has(v)) seen.add(v);
     return seen;
   });
 </script>
 
-<article class="card wa">
+<article class="mw wa">
   <div class="eyebrow step">{stepLabel}</div>
-  <h1>{titles[page.node]}</h1>
+  <h1 class="mw-title">{titles[page.node]}</h1>
+  <p class="mw-sitesub">Vikipedi, özgür ansiklopedi · 1 Ekim 2026 sürümü</p>
 
+{#snippet link(node: number, text: string)}
+  {#if rank.has(node)}
+    <mark class={kind(rank.get(node)!)}>{text}<sup>{rank.get(node)! + 1}</sup></mark>
+  {:else if target !== null && node === target}
+    <mark class="chosen">{text}<sup>hedef</sup></mark>
+  {:else}<span class={node < 0 ? 'mw-nolink' : 'mw-link'}>{text}</span>{/if}
+{/snippet}
+
+  <div class="mw-content">
+  {#if full && page.infobox}<Infobox box={page.infobox} title={titles[page.node]} {link} />{/if}
   {#each blocks as s (s.i)}
-    {#if s.i > 0 && s.title}<h2 class={`h${Math.min(s.level, 4)}`}>{s.title}</h2>{/if}
+    {#if s.i > 0 && s.title}{#if s.level <= 2}<h2>{s.title}</h2>{:else if s.level === 3}<h3>{s.title}</h3>{:else}<h4>{s.title}</h4>{/if}{/if}
     {#each s.paras as para, pi (pi)}
       <p>
-        {#each para as piece, j (j)}
-          {#if piece.node !== undefined && rank.has(piece.node)}
-            <mark class={kind(rank.get(piece.node)!)}>{piece.text}<sup>{rank.get(piece.node)! + 1}</sup></mark>
-          {:else if target !== null && piece.node === target}
-            <mark class="chosen">{piece.text}<sup>hedef</sup></mark>
-          {:else}{piece.text}{/if}
-        {/each}
+        {#each para as piece, j (j)}{#if piece.node === undefined}{piece.text}{:else}{@render link(piece.node, piece.text)}{/if}{/each}
       </p>
     {/each}
   {/each}
-  {#if total > 1}
+  </div>
+  {#if total > 1 || page.infobox}
     <button class="more" onclick={() => (full = !full)} aria-expanded={full}>
-      {full ? 'Yalnız ilk paragrafı göster' : 'Makalenin tamamını göster'}
+      {full ? 'Yalnız ilk paragrafı göster' : page.infobox ? 'Makalenin tamamını ve bilgi kutusunu göster' : 'Makalenin tamamını göster'}
     </button>
   {/if}
 
@@ -95,18 +103,15 @@
 </article>
 
 <style>
-  .wa { padding: 1.6rem 1.9rem; min-width: 0; }
-  .step { color: var(--teal); }
-  h1 { margin: 0.3rem 0 0.8rem; font-size: 2rem; line-height: 1.15; }
-  h2 { font-size: 1.15rem; margin: 1.2rem 0 0.4rem; }
-  h2.h3, h2.h4 { font-size: 1rem; }
-  p { font-family: var(--serif); font-size: 1.05rem; line-height: 1.75; margin: 0 0 0.9rem; }
+  .wa { padding: 1.4rem 1.6rem; min-width: 0; container-type: inline-size; }
+  .step { color: var(--teal); margin-bottom: 0.3rem; }
   mark { padding: 1px 4px; border-radius: 4px; color: var(--navy); background: #eef3f5; box-shadow: inset 0 -2px 0 #8fa6b1; }
   mark.proposal { background: var(--teal-soft); box-shadow: inset 0 -2px 0 var(--teal); }
   mark.chosen { background: var(--teal); color: #fff; box-shadow: none; }
   sup { font-family: var(--sans); font-size: 0.65rem; font-weight: 700; margin-left: 2px; }
-  .more { border: none; background: none; color: var(--teal); font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
-  .looked { border-top: 1px solid var(--line); margin-top: 0.8rem; padding-top: 1rem; }
+  .mw-content p { line-height: 1.75; }
+  .more { font-family: var(--sans); border: none; background: none; color: var(--teal); font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
+  .looked { font-family: var(--sans); color: var(--ink); border-top: 1px solid var(--line); margin-top: 0.8rem; padding-top: 1rem; }
   .lh { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
   .lh h3 { margin: 0; font-family: var(--sans); font-size: 0.95rem; font-weight: 600; }
   .lh span { color: var(--muted); font-size: 0.84rem; }

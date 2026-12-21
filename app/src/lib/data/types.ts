@@ -27,10 +27,21 @@ export interface Section {
 /** Kind of place a graph link not visible in the text was found in (index into OTHER_KINDS on the Python side). */
 export type OtherKind = 0 | 1 | 2 | 3 | 4;
 
+/** A row of the infobox: a group heading, or a label with its value (plain text, line breaks, link spans). */
+export type InfoRow = { heading: string } | { label: string; text: string; breaks: number[]; links: LinkSpan[] };
+
+/** The lead's infobox rebuilt from the raw template call of the dump (no images, labels from parameter names). */
+export interface Infobox {
+  template: string;
+  header: string;
+  rows: InfoRow[];
+}
+
 export interface Page {
   node: number;
   sections: Section[];
   other: [number, OtherKind][];
+  infobox: Infobox | null;
 }
 
 export type Reason = 'reached' | 'budget' | 'dead_end' | 'no_options';

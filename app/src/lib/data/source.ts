@@ -2,7 +2,7 @@
 // live service can implement the same interface (trace() would then come from POST /play).
 import { gunzip, readJson, type Fetcher } from './gz';
 import { parseCsr, type Csr } from '../graph';
-import type { Group, Page, Route, RunId, Routes, Section, Summary, Task, Trace } from './types';
+import type { Group, Infobox, InfoRow, Page, Route, RunId, Routes, Section, Summary, Task, Trace } from './types';
 
 export interface GameData {
   /** Display titles of all nodes. */
@@ -28,6 +28,13 @@ interface PlayFile {
 interface ContentFile {
   first: number;
   pages: { s: [number, string, string, number[], [number, number, number][]][]; x: [number, number][] }[];
+}
+
+type InfoRecord = { t: string; h: string; r: ([string] | [string, string, number[], [number, number, number][]])[] } | null;
+
+interface InfoboxFile {
+  first: number;
+  pages: InfoRecord[];
 }
 
 interface ShardFile<T> {
@@ -66,11 +73,14 @@ export class StaticFiles implements GameData {
 
   async page(node: number): Promise<Page> {
     const shard = Math.floor(node / PAGES_PER_SHARD);
-    const f = await this.json<ContentFile>(`content/p${pad(shard, 4)}.json.gz`);
+    const [f, b] = await Promise.all([
+      this.json<ContentFile>(`content/p${pad(shard, 4)}.json.gz`),
+      this.json<InfoboxFile>(`infobox/b${pad(shard, 4)}.json.gz`),
+    ]);
     const rec = f.pages[node - f.first];
     if (!rec) throw new Error(`page ${node} missing from its shard`);
     const sections: Section[] = rec.s.map(([level, title, text, breaks, links]) => ({ level, title, text, breaks, links }));
-    return { node, sections, other: rec.x as Page['other'] };
+    return { node, sections, other: rec.x as Page['other'], infobox: infoboxOf(b.pages[node - b.first] ?? null) };
   }
 
   async routes(task: number): Promise<Routes> {
@@ -103,4 +113,11 @@ export function pageLinks(page: Page): Set<number> {
   for (const s of page.sections) for (const [, , v] of s.links) if (v >= 0) out.add(v);
   for (const [v] of page.other) out.add(v);
   return out;
+}
+
+function infoboxOf(rec: InfoRecord): Infobox | null {
+  if (!rec) return null;
+  const rows: InfoRow[] = rec.r.map((r) =>
+    r.length === 1 ? { heading: r[0] } : { label: r[0], text: r[1], breaks: r[2], links: r[3] });
+  return { template: rec.t, header: rec.h, rows };
 }

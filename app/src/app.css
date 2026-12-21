@@ -46,3 +46,32 @@ a { color: var(--link); }
 .btn.primary:hover { background: #005e57; }
 .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Wikipedia (Vector 2022) reading view, shared by the play and watch articles. System fonts only. */
+.mw {
+  --mw-text: #202122;
+  --mw-subtle: #54595d;
+  --mw-border: #a2a9b1;
+  --mw-link: #3366cc;
+  --mw-visited: #795cb2;
+  --mw-serif: 'Linux Libertine', 'Georgia', 'Times', 'Source Serif 4', serif;
+  --mw-sans: -apple-system, 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Lato', 'Helvetica', 'Arial', sans-serif;
+  background: #fff;
+  color: var(--mw-text);
+  font-family: var(--mw-sans);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #c8ccd1;
+}
+.mw .mw-title { font-family: var(--mw-serif); font-weight: 400; font-size: 1.8rem; line-height: 1.375; color: var(--mw-text);
+  margin: 0 0 0.25rem; padding: 0; border-bottom: 1px solid var(--mw-border); }
+.mw .mw-sitesub { font-size: 0.82rem; color: var(--mw-subtle); margin: 0.4rem 0 1rem; }
+.mw .mw-content { font-size: 1rem; line-height: 1.6; }
+.mw .mw-content p { font-family: var(--mw-sans); font-size: 1rem; line-height: 1.6; margin: 0.5em 0 1em; overflow-wrap: anywhere; }
+.mw .mw-content h2 { font-family: var(--mw-serif); font-weight: 400; font-size: 1.5rem; line-height: 1.375; color: var(--mw-text);
+  margin: 1em 0 0.25em; padding: 0; border-bottom: 1px solid var(--mw-border); overflow: hidden; }
+.mw .mw-content h3 { font-family: var(--mw-sans); font-weight: 700; font-size: 1.2rem; line-height: 1.6; color: var(--mw-text); margin: 0.3em 0 0; }
+.mw .mw-content h4 { font-family: var(--mw-sans); font-weight: 700; font-size: 1rem; line-height: 1.6; color: var(--mw-text); margin: 0.3em 0 0; }
+.mw .mw-link { color: var(--mw-link); }
+.mw .mw-visited { color: var(--mw-visited); }
+.mw .mw-nolink { color: var(--mw-subtle); }
+.mw .mw-footer { margin-top: 2rem; padding-top: 0.75rem; border-top: 1px solid var(--mw-border); font-size: 0.75rem; color: var(--mw-subtle); }

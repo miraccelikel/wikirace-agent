@@ -64,14 +64,17 @@ Eski `python -m` komutlarında modül adları korunur. Eski test yolları için 
 
 Uygulama sunucusuz çalışır; tarayıcı yalnız `app/public/data` altındaki gzip'li dosyaları okur.
 Bu dosyalar `python -m wikirace.export <aşama>` ile yerel kayıtlardan üretilir (`PYTHONPATH=src`).
-Aşamalar `graph`, `tasks`, `content`, `replay`, `validate`, `agents`, `results` ve `manifest` sırasıyla çalışır.
+Aşamalar `graph`, `tasks`, `content`, `infobox`, `replay`, `validate`, `agents`, `results` ve `manifest` sırasıyla çalışır.
 Bütün görevler seçim kümesinden gelir; teyit, test ve arşiv kümeleri açılmaz.
 
 - **Yeniden oynatma ve doğrulama.** Sıralayıcıya uyan ajan, denetimli seçici ve PPO'nun üç tohumu `Navigator` ile
   yeniden oynatılır. Sonuçları mevcut seçim kayıtlarıyla birebir karşılaştırılır; tek uyuşmazlık dışa aktarmayı durdurur.
   Ek etiketli seçici, taklit ağacı ve DAgger seçicisi kendi kayıt dosyalarından alınır.
-- **Uzaklık ayrımı.** Oyna ekranının yüklediği dosyalarda (`tasks/play`, `routes`, `content`, `graph`) gerçek
+- **Uzaklık ayrımı.** Oyna ekranının yüklediği dosyalarda (`tasks/play`, `routes`, `content`, `infobox`, `graph`) gerçek
   uzaklık yoktur. Uzaklıklar yalnız `watch/` altında durur.
+- **Bilgi kutusu.** Girişteki ilk bilgi kutusu şablonu dökümün ham metninden satır satır yeniden kurulur.
+  MediaWiki çalıştırılmadığı için görseller yoktur, alan adları parametre adlarıdır; sık kullanılan tarih, bayrak,
+  liste ve evlilik şablonları açılır, diğer iç içe şablonlar makale metnindeki gibi düşer.
 - **Belirlenimlilik.** Aynı girdiden bayt düzeyinde aynı dosyalar çıkar. `manifest.json` her dosyanın karmasını,
   her aşamanın kaynak dosyalarını ve karmalarını listeler.
 - **Veri katmanı.** Ön yüz görev ve oyun verisini yalnız `app/src/lib/data` üzerinden okur (`GameData`).

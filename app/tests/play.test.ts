@@ -22,7 +22,7 @@ describe('paragraphs', () => {
     expect(paragraphs('  ', [], [])).toEqual([]);
   });
   it('finds the first sentence of the lead', () => {
-    const page: Page = { node: 0, other: [], sections: [{ level: 0, title: '', text: 'Bir köpek ırkıdır. İskoçya kökenli.', breaks: [], links: [] }] };
+    const page: Page = { node: 0, other: [], infobox: null, sections: [{ level: 0, title: '', text: 'Bir köpek ırkıdır. İskoçya kökenli.', breaks: [], links: [] }] };
     expect(firstSentence(page)).toBe('Bir köpek ırkıdır.');
   });
 });
@@ -91,5 +91,17 @@ describe('static data layer on the exported files', () => {
     expect(titles[start.node]).toBe('Aile (dizi)');
     expect(pageLinks(start).has(30)).toBe(true); // Türkiye
     expect(pageLinks(start).size).toBe(43); // the recorded number of links on the first decision
+  });
+
+  it('reads the infobox of a page, with links only to graph links of the page', async () => {
+    const page = await data.page(27284); // Aile (dizi)
+    const box = page.infobox!;
+    expect(box.template).toBe('Televizyon bilgi kutusu');
+    const rows = new Map(box.rows.flatMap((r) => ('label' in r ? [[r.label, r]] as const : [])));
+    expect(rows.get('İlk yayın')?.text).toBe('7 Mart 2023');
+    expect(rows.get('Kanal')?.text).toBe('Show TV');
+    const links = pageLinks(page);
+    for (const r of rows.values()) for (const [, , v] of r.links) if (v >= 0) expect(links.has(v)).toBe(true);
+    expect((await data.page(30)).infobox?.template).toBe('Ülke bilgi kutusu'); // Türkiye
   });
 });

@@ -14,7 +14,9 @@ from urllib.parse import unquote, urlparse
 import requests
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RAW_DIR = PROJECT_ROOT / "data" / "raw"
+if not (PROJECT_ROOT / "src" / "wikirace").is_dir():
+    PROJECT_ROOT = Path.cwd()
+RAW_DIR = Path(os.environ.get("WIKIRACE_DATA_DIR", PROJECT_ROOT / "data")) / "raw"
 
 CONTACT = os.environ.get("WIKIRACE_CONTACT", "iletisim-belirtilmedi")
 USER_AGENT = f"WikiraceAgent/0.1 ({CONTACT})"

@@ -1,0 +1,50 @@
+<script lang="ts">
+  import { href, router, type Screen } from './lib/router.svelte';
+  import Play from './screens/Play.svelte';
+  import Placeholder from './screens/Placeholder.svelte';
+  import Watch from './screens/Watch.svelte';
+
+  const tabs: { screen: Screen; label: string }[] = [
+    { screen: 'oyna', label: 'Oyna' },
+    { screen: 'izle', label: 'İzle' },
+    { screen: 'karsilastir', label: 'Karşılaştır' },
+  ];
+  const route = $derived(router.current);
+</script>
+
+<header class="bar">
+  <a class="brand" href={href('oyna')}>
+    <span class="name">Wikirace</span>
+    <span class="sub">Türkçe Vikipedi</span>
+  </a>
+  <nav aria-label="Ekranlar">
+    {#each tabs as t (t.screen)}
+      <a class={['tab', { active: route.screen === t.screen }]} aria-current={route.screen === t.screen ? 'page' : undefined}
+        href={href(t.screen, t.screen === 'oyna' ? null : route.task)}>{t.label}</a>
+    {/each}
+  </nav>
+</header>
+
+<main>
+  {#if route.screen === 'oyna'}
+    <Play task={route.task} />
+  {:else if route.screen === 'izle'}
+    <Watch task={route.task} run={route.params.get('run')} step={route.params.get('adim')} />
+  {:else}
+    <Placeholder title="Karşılaştır" text="Harita ve sonuç ekranı sonraki aşamada eklenecek." />
+  {/if}
+</main>
+
+<style>
+  .bar { background: var(--navy); color: #fff; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2rem; padding: 0 1.5rem; min-height: 56px; }
+  .brand { color: #fff; text-decoration: none; display: flex; align-items: baseline; gap: 0.6rem; }
+  .name { font-family: var(--serif); font-weight: 700; font-size: 1.3rem; }
+  .sub { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #b8cad4; }
+  nav { display: flex; gap: 0.25rem; align-self: stretch; }
+  .tab { color: #d5e2e8; text-decoration: none; padding: 0 1rem; display: flex; align-items: center; font-weight: 500;
+    border-bottom: 3px solid transparent; }
+  .tab:hover { color: #fff; }
+  .tab.active { color: #fff; border-bottom-color: #3fb8ac; }
+  main { max-width: 1360px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
+  @media (max-width: 600px) { .sub { display: none; } .bar { column-gap: 1rem; padding: 0 0.8rem; } .tab { padding: 0 0.6rem; } main { padding: 1rem 0.75rem 2rem; } }
+</style>

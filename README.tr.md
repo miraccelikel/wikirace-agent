@@ -24,7 +24,8 @@ ve navigasyon sorusuna evrildi. Hikâyenin tamamı: [proje özeti](docs/proje-oz
 | Klasör | İçerik |
 |---|---|
 | `src/` | Veri hattı, oyunlar, sıralayıcılar, RL ajanları ve her deneyin çalıştırıcısı |
-| `tests/` | Birim testleri (çoğu sentetik veriyle; `pytest`) |
+| `src/wikirace/` | [Uygulama arayüzü ve mimari](docs/architecture/README.md) · N4, B ve PPO v1 |
+| `tests/` | Birim, entegrasyon ve deney testleri |
 | `docs/` | Aşama raporları, protokoller, ön kayıtlar ve karar raporları |
 | `app/` | Sunum uygulaması: ajanın oyunlarını izleme ve aynı görevleri oynama (hazırlanıyor) |
 

@@ -26,7 +26,8 @@ reports have English versions.
 | Folder | Contents |
 |---|---|
 | `src/` | Data pipeline, games, rankers, RL agents and the runner of every experiment |
-| `tests/` | Unit tests (mostly on synthetic data; `pytest`) |
+| `src/wikirace/` | [Application API and architecture (Turkish)](docs/architecture/README.md) · N4, B and PPO v1 |
+| `tests/` | Unit, integration and experiment tests |
 | `docs/` | Stage reports, protocols, preregistrations and decision reports |
 | `app/` | Presentation app: watch the agent's games and play the same tasks (in progress) |
 

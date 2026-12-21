@@ -1,0 +1,184 @@
+<script lang="ts">
+  import Article from '../components/Article.svelte';
+  import EndCard from '../components/EndCard.svelte';
+  import TaskPicker from '../components/TaskPicker.svelte';
+  import { firstSentence } from '../lib/article';
+  import { data } from '../lib/data';
+  import { pageLinks } from '../lib/data/source';
+  import type { Page, Task } from '../lib/data/types';
+  import { BUDGET, PlayerGame, type Status } from '../lib/game';
+  import { href } from '../lib/router.svelte';
+  import { untrack } from 'svelte';
+
+  let { task }: { task: number | null } = $props();
+
+  let titles = $state<string[] | null>(null);
+  let tasks = $state<Task[] | null>(null);
+  let error = $state<string | null>(null);
+
+  $effect(() => {
+    Promise.all([data.titles(), data.tasks()])
+      .then(([t, ts]) => {
+        titles = t;
+        tasks = ts;
+      })
+      .catch((e) => (error = String(e)));
+  });
+
+  const current = $derived(tasks && task !== null ? (tasks[task] ?? null) : null);
+
+  let game: PlayerGame | null = null;
+  let path = $state<number[]>([]);
+  let status = $state<Status>('playing');
+  let page = $state<Page | null>(null);
+  let description = $state('');
+  let seconds = $state(0);
+  let loading = $state(false);
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  function stopTimer(): void {
+    clearInterval(timer);
+    timer = undefined;
+  }
+
+  async function open(node: number): Promise<void> {
+    loading = true;
+    try {
+      const p = await data.page(node);
+      if (!game || game.current !== node) return;
+      page = p;
+      game.opened(pageLinks(p));
+      status = game.status;
+      if (status !== 'playing') stopTimer();
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      error = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  function begin(t: Task): void {
+    stopTimer();
+    game = new PlayerGame(t.start, t.target);
+    path = [...game.path];
+    status = game.status;
+    page = null;
+    seconds = 0;
+    description = '';
+    data.page(t.target).then((p) => (description = firstSentence(p))).catch(() => (description = ''));
+    timer = setInterval(() => (seconds += 1), 1000);
+    open(t.start);
+  }
+
+  $effect(() => {
+    const t = current;
+    if (t) untrack(() => begin(t));
+    return stopTimer;
+  });
+
+  function follow(node: number): void {
+    if (!game || !game.canClick(node) || loading) return;
+    game.click(node);
+    path = [...game.path];
+    status = game.status;
+    if (status !== 'playing') {
+      stopTimer();
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    open(node);
+  }
+
+  const visited = $derived(new Set(path));
+  const time = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+</script>
+
+{#if error}
+  <p class="card error" role="alert">Veri yüklenemedi: {error}</p>
+{:else if !titles || !tasks}
+  <p class="loading">Yükleniyor…</p>
+{:else if task === null || !current}
+  {#if task !== null}<p class="card error" role="alert">#{task} numaralı görev seçim kümesinde yok.</p>{/if}
+  <TaskPicker {tasks} {titles} />
+{:else}
+  <section class="card taskbar" aria-label="Görev">
+    <div class="pair">
+      <div><span class="eyebrow">Başlangıç</span><strong>{titles[current.start]}</strong></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div><span class="eyebrow target">Hedef</span><strong class="target">{titles[current.target]}</strong></div>
+    </div>
+    <p class="desc">{description}</p>
+    <div class="meters">
+      <div class="meter"><span class="eyebrow">Tık</span><strong>{path.length - 1} / {BUDGET}</strong></div>
+      <div class="meter"><span class="eyebrow">Süre</span><strong>{time}</strong></div>
+      <button class="btn" onclick={() => current && begin(current)}>Baştan başla</button>
+    </div>
+  </section>
+
+  <div class="layout">
+    <div class="main">
+      {#if status !== 'playing'}
+        <EndCard task={current} {path} {status} {titles} {seconds} />
+      {/if}
+      {#if page}
+        <Article {page} {titles} {visited} playing={status === 'playing' && !loading} onfollow={follow} />
+      {:else}
+        <p class="loading">Sayfa yükleniyor…</p>
+      {/if}
+    </div>
+
+    <aside class="side">
+      <section class="card panel">
+        <h2>Rotan</h2>
+        <ol class="route">
+          {#each path as v, i (i)}
+            <li class={{ now: i === path.length - 1 }}><span class="i">{i}</span>{titles[v]}</li>
+          {/each}
+        </ol>
+      </section>
+      <section class="card panel rules">
+        <h2>Kurallar</h2>
+        <ul>
+          <li>Yalnız sayfadaki bağlantılara tıkla; geri dönüş yok.</li>
+          <li>Ziyaret ettiğin sayfalara giden bağlantılar üstü çizili ve kapalı.</li>
+          <li>En çok {BUDGET} tık. Bağlantısı kalmayan sayfada oyun biter.</li>
+          <li>Gri bağlantılar oyun grafında yok, tıklanamaz.</li>
+          <li>Oyun boyunca uzaklık, harita ya da ajan bilgisi gösterilmez.</li>
+        </ul>
+        <a href={href('oyna')}>Başka görev seç</a>
+      </section>
+    </aside>
+  </div>
+{/if}
+
+<style>
+  .loading { color: var(--muted); }
+  .error { padding: 1rem 1.2rem; color: var(--brick); }
+  .taskbar { display: grid; grid-template-columns: auto 1fr auto; gap: 1.5rem; align-items: center; padding: 0.9rem 1.4rem; margin-bottom: 1rem; }
+  .pair { display: flex; align-items: center; gap: 0.9rem; }
+  .pair div { display: flex; flex-direction: column; }
+  .pair strong { font-family: var(--serif); font-size: 1.2rem; }
+  .eyebrow.target, .target { color: var(--brick); }
+  .arrow { font-size: 1.3rem; color: var(--muted); }
+  .desc { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  .meters { display: flex; gap: 1rem; align-items: center; }
+  .meter { display: flex; flex-direction: column; min-width: 4.5rem; }
+  .meter strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1rem; align-items: start; }
+  .main { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+  .side { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }
+  .panel { padding: 1rem 1.2rem; }
+  .panel h2 { font-size: 1.1rem; margin: 0 0 0.6rem; }
+  .route { list-style: none; margin: 0; padding: 0; max-height: 45vh; overflow: auto; }
+  .route li { display: flex; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+  .route li.now { font-weight: 600; color: var(--teal); }
+  .route .i { color: var(--muted); min-width: 1.6rem; font-variant-numeric: tabular-nums; }
+  .rules ul { margin: 0 0 0.6rem; padding-left: 1.1rem; font-size: 0.88rem; }
+  .rules li { margin-bottom: 0.3rem; }
+  @media (max-width: 1023px) {
+    .taskbar { grid-template-columns: 1fr; gap: 0.6rem; }
+    .layout { grid-template-columns: 1fr; }
+    .side { position: static; }
+  }
+</style>

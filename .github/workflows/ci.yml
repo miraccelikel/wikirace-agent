@@ -8,8 +8,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -20,3 +20,39 @@ jobs:
       - name: Testler
         # The datasets are not downloaded in CI; tests that need data are skipped automatically
         run: pytest -q
+      - name: Kurulu paket denetimi
+        run: |
+          python -m pip wheel --no-cache-dir --no-deps . -w dist
+          python -m pip install --no-deps --force-reinstall dist/*.whl
+          cd "$RUNNER_TEMP"
+          python -m nav_ppo --help
+          python - <<'PY'
+          import json
+          from importlib.resources import files
+          from wikirace.inference import Navigator
+          assert Navigator.load
+          assert "ppo_v1_0" in json.loads(files("wikirace.inference").joinpath("models.json").read_text())
+          PY
+
+  app:
+    # The presentation app: unit tests (the browser BFS against the Python BFS, no distance in the play files),
+    # type check and build, on the committed data under app/public/data
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Bağımlılıklar
+        run: npm ci
+      - name: Testler
+        run: npm test
+      - name: Tip denetimi
+        run: npm run check
+      - name: Derleme
+        run: npm run build

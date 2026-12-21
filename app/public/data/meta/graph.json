@@ -1,0 +1,1 @@
+{"n_edges":1660743,"n_nodes":29178,"sizes":{"forward":{"gzip":2547756,"raw":3438214},"reverse":{"gzip":2686126,"raw":3438214},"titles":{"gzip":241285,"raw":570570}},"sources":{"subgraph":{"path":"data/interim/trwiki/20261001/subgraph.npz","sha256":"32a7ffc2d00aa8bbcaab99bb856179598f3179fab37fdf4e270ae8dfd113493d"}}}

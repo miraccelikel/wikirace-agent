@@ -1,13 +1,17 @@
 # Testler
 
-Bu sayfa eskiden belge dizininin içindeydi; okuma rehberi sade kalsın diye buraya taşındı.
+Eski raporlarda `tests/test_*.py` olarak geçen dosyalar artık aynı adla üç dizinde bulunuyor.
+`tests/unit/` temel bileşenleri, `tests/integration/` komut satırını, veriyi ve oyun arayüzünü,
+`tests/experiments/` ise deney protokollerini sınar. Ortak test verileri `tests/conftest.py` içinde.
+Örneğin eski `pytest tests/test_nav_env.py` komutunun karşılığı `pytest tests/experiments/test_nav_env.py`.
+[Kurulu paket denetimi ve oyun örneği](architecture/README.md) ayrıca belgelenmiştir.
 
 **Güncel durum (19 Aralık 2026):** depoda 440'tan fazla test var (`pytest --collect-only`; `rl` ve `lightgbm`
 paketleri kurulu değilse bazı dosyalar toplanmadan atlanır). CI iş akışı (`.github/workflows/ci.yml`) testleri
 ruff denetimiyle birlikte her gönderimde çalıştırır.
 
 Aşağıdaki tablo ve sayılar 5. aşamadan navigasyon tanısına kadar olan dönemi kapsar. Sonraki navigasyon
-modüllerinin testleri `tests/test_nav_*.py` dosyalarındadır; her birinin neyi doğruladığı ilgili raporun
+modüllerinin testleri `tests/experiments/test_nav_*.py` dosyalarındadır; her birinin neyi doğruladığı ilgili raporun
 "Testler" bölümünde anlatılır.
 
 ## 5. aşama ve navigasyon tanısına kadar

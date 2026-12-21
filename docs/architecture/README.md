@@ -48,6 +48,9 @@ Kayıpta da yol korunur. Arayüz en kısa yolu hesaplamaz.
 | `src/wikirace/navigation` | Ortak modellerden her çağrı için yeni G1 oyunu |
 | `src/wikirace/agents` | N4, B ve PPO kararları |
 | `src/wikirace/inference` | Uygulamanın kullandığı Navigator, Result ve model kayıtları |
+| `src/wikirace/trace.py` | Bir oyunun karar izi: her kararda 10 aday, puanlar, iki öneri ve seçim. Dışa aktarma ve ileride canlı oyun servisi aynı işlevi çağırır |
+| `src/wikirace/export` | Sunum uygulamasının verisi: graf, makale metni, seçim görevleri, ajan oyunları, özet sonuçlar ve doğrulama |
+| `app/` | Statik sunum uygulaması (Vite, TypeScript, Svelte): Oyna, İzle, Karşılaştır |
 | `src/data` ve `src/learning_steps` | Veri hazırlama ve öğretici deneyler |
 | `src/nav_env.py`, `graph.py`, `nav_rankers.py` | Sürümlenmiş motor ve sıralama kodu |
 | `src/nav_gym.py`, `nav_ppo.py`, `training.py` | Eğitim ortamı, PPO ve mesafe modelleri |
@@ -56,6 +59,28 @@ Kayıpta da yol korunur. Arayüz en kısa yolu hesaplamaz.
 Deneyler kaynak kimliğini dosya adı ve SHA-256 ile denetlediği için mevcut modüller yerinde kalır.
 Yeni arayüz aynı `NavCore` motorunu kullanır. Eğitim havuzu, seçim, teyit ve test kayıtları yüklenmez.
 Eski `python -m` komutlarında modül adları korunur. Eski test yolları için [test dizinine](../testler.md) bakın.
+
+## Sunum uygulaması
+
+Uygulama sunucusuz çalışır; tarayıcı yalnız `app/public/data` altındaki gzip'li dosyaları okur.
+Bu dosyalar `python -m wikirace.export <aşama>` ile yerel kayıtlardan üretilir (`PYTHONPATH=src`).
+Aşamalar `graph`, `tasks`, `content`, `replay`, `validate`, `agents`, `results` ve `manifest` sırasıyla çalışır.
+Bütün görevler seçim kümesinden gelir; teyit, test ve arşiv kümeleri açılmaz.
+
+- **Yeniden oynatma ve doğrulama.** Sıralayıcıya uyan ajan, denetimli seçici ve PPO'nun üç tohumu `Navigator` ile
+  yeniden oynatılır. Sonuçları mevcut seçim kayıtlarıyla birebir karşılaştırılır; tek uyuşmazlık dışa aktarmayı durdurur.
+  Ek etiketli seçici, taklit ağacı ve DAgger seçicisi kendi kayıt dosyalarından alınır.
+- **Uzaklık ayrımı.** Oyna ekranının yüklediği dosyalarda (`tasks/play`, `routes`, `content`, `graph`) gerçek
+  uzaklık yoktur. Uzaklıklar yalnız `watch/` altında durur.
+- **Belirlenimlilik.** Aynı girdiden bayt düzeyinde aynı dosyalar çıkar. `manifest.json` her dosyanın karmasını,
+  her aşamanın kaynak dosyalarını ve karmalarını listeler.
+- **Veri katmanı.** Ön yüz görev ve oyun verisini yalnız `app/src/lib/data` üzerinden okur (`GameData`).
+  İleride bir canlı oyun servisi aynı arayüzü uygulayabilir.
+
+```bash
+cd app && npm ci && npm run dev      # http://localhost:5173
+npm test && npm run check && npm run build
+```
 
 ## Model kimliği ve bakım
 
@@ -71,6 +96,7 @@ Yeni bir model eklerken kayıtla uyumu denetleyin ve ayrı ad verin.
 python -m pytest -q -m "not slow and not data"
 python -m ruff check src tests
 python -m pip wheel --no-cache-dir --no-deps . -w dist
+cd app && npm ci && npm test && npm run check && npm run build
 ```
 
 Kurulu paket denetiminde wheel dosyasını ayrı bir ortama kurup depo dışında

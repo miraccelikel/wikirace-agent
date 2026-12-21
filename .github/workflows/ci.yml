@@ -33,3 +33,26 @@ jobs:
           assert Navigator.load
           assert "ppo_v1_0" in json.loads(files("wikirace.inference").joinpath("models.json").read_text())
           PY
+
+  app:
+    # The presentation app: unit tests (the browser BFS against the Python BFS, no distance in the play files),
+    # type check and build, on the committed data under app/public/data
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Bağımlılıklar
+        run: npm ci
+      - name: Testler
+        run: npm test
+      - name: Tip denetimi
+        run: npm run check
+      - name: Derleme
+        run: npm run build

@@ -1,0 +1,29 @@
+{
+ "targets": {
+  "10561": {
+   "max": 6,
+   "reachable": 29178,
+   "sha256": "61eaf9f99b6ee8ca000eeb10e8eaaeb85c58cfbb761ad481f5f64a18605c7a41"
+  },
+  "18140": {
+   "max": 7,
+   "reachable": 29178,
+   "sha256": "8a591678bce73a35b9ca567e7c22e1422525269156628314d2653c115a39a9d6"
+  },
+  "20476": {
+   "max": 6,
+   "reachable": 29178,
+   "sha256": "465e4d68bb20a70af413c6bac0a9dbe99ef835206d408319455434a60ccda16c"
+  },
+  "7743": {
+   "max": 6,
+   "reachable": 29178,
+   "sha256": "9b807093265030f3c49d4f5136fbe5f60cbc7463e6b558376421dce3eb0f6d2f"
+  },
+  "9783": {
+   "max": 6,
+   "reachable": 29178,
+   "sha256": "fd0a76e0bbe8a1fe207fd665e93b4c0c468710db755bedcdc694b2364d1f155c"
+  }
+ }
+}

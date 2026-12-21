@@ -1,0 +1,1 @@
+{"groups":{"2":800,"3":800,"4":800,"5+":800},"set":"selection","shard_tasks":32,"sources":{"selection":{"path":"data/interim/trwiki/20261001/nav/sets_v1/selection.npz","sha256":"5cfd7ce3510ea5268bfab3667a8978320110efa9d23ed2a14100f45b415e4600"}},"tasks":3200}

@@ -30,6 +30,12 @@ export function runName(run: RunId): string {
   return seed === null ? FAMILY_NAMES[family] : `${FAMILY_NAMES[family]} · tohum ${seed}`;
 }
 
+/** Name of several runs of one agent together: "PPO ajanı · tohum 0, 1, 2". */
+export function runsName(runs: RunId[]): string {
+  if (runs.length === 1) return runName(runs[0]);
+  return `${FAMILY_NAMES[RUNS[runs[0]].family]} · tohum ${runs.map((r) => RUNS[r].seed).join(', ')}`;
+}
+
 export const RANKER = 'Sıralayıcı';
 export const PROPOSALS = { ranker: 'Sıralayıcının önerisi', bilge: "Bilge'nin önerisi" } as const;
 

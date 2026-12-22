@@ -42,7 +42,7 @@
         <tr class={{ chosen: i === chosen, proposal: i !== chosen && (i === 0 || i === point.a1) }}>
           <td class="rank">{i + 1}</td>
           <td class="title">
-            <span class="t">{titles[v]}</span>
+            <span class="t">{titles[v]}</span>{#if i === chosen}<span class="sr-only"> (seçilen)</span>{/if}
             {#if i === 0}<span class="tag ranker">{RANKER}</span>{/if}
             {#if i === point.a1}<span class="tag bilge">Bilge</span>{/if}
           </td>
@@ -99,7 +99,7 @@
   .bar { display: inline-block; height: 8px; border-radius: 4px; background: #8fa6b1; margin-right: 0.35rem; vertical-align: middle; }
   .sim.best { font-weight: 700; }
   .d { font-weight: 700; text-align: center; }
-  .d.hidden { color: #a9b8bf; }
+  .d.hidden { color: var(--muted); }
   .d.closer { color: var(--teal); }
   .d.farther { color: var(--brick); }
   .d.same { color: var(--muted); }

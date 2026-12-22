@@ -29,7 +29,7 @@ reports have English versions.
 | `src/wikirace/` | [Application API and architecture (Turkish)](docs/architecture/README.md) · N4, B and PPO v1 |
 | `tests/` | Unit, integration and experiment tests |
 | `docs/` | Stage reports, protocols, preregistrations and decision reports |
-| `app/` | Presentation app: watch the agent's games and play the same tasks (in progress) |
+| `app/` | Presentation app: play the tasks, watch the agents' games and compare them ([guide](app/README.md)) |
 
 Data and models live locally under `data/` and are not part of the repository.
 

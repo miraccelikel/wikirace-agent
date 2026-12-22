@@ -2,8 +2,8 @@
   import type { Group, Task } from '../lib/data/types';
   import { href, type Screen } from '../lib/router.svelte';
 
-  let { tasks, titles, screen = 'oyna', params, title = 'Bir görev seç', lead }: {
-    tasks: Task[]; titles: string[]; screen?: Screen; params?: Record<string, string>; title?: string; lead?: string;
+  let { tasks, titles, screen = 'oyna', params, title = 'Bir görev seç', lead, level = 1 }: {
+    tasks: Task[]; titles: string[]; screen?: Screen; params?: Record<string, string>; title?: string; lead?: string; level?: 1 | 2;
   } = $props();
 
   const groups: { id: Group; label: string }[] = [
@@ -30,7 +30,7 @@
 <section class="card picker">
   <div class="head">
     <div>
-      <h1>{title}</h1>
+      <svelte:element this={level === 1 ? 'h1' : 'h2'} class="title">{title}</svelte:element>
       <p class="lead">{lead ?? 'Başlangıç sayfasından yalnız bağlantılara tıklayarak hedefe ulaş.'} Görevler seçim kümesinden
         ({tasks.length.toLocaleString('tr-TR')} görev); gruplar en kısa yolun uzunluğunu gösterir.</p>
     </div>
@@ -38,9 +38,9 @@
   </div>
 
   <div class="controls">
-    <div class="groups" role="tablist" aria-label="En kısa yol uzunluğu">
+    <div class="groups" role="group" aria-label="En kısa yol uzunluğu">
       {#each groups as g (g.id)}
-        <button role="tab" aria-selected={group === g.id} class={{ active: group === g.id }} onclick={() => (group = g.id)}>
+        <button aria-pressed={group === g.id} class={{ active: group === g.id }} onclick={() => (group = g.id)}>
           {g.label}
         </button>
       {/each}
@@ -51,7 +51,7 @@
     </label>
   </div>
 
-  <p class="count">{shown.length.toLocaleString('tr-TR')} görev</p>
+  <p class="count" role="status">{shown.length.toLocaleString('tr-TR')} görev</p>
   <ol class="list">
     {#each shown as t (t.id)}
       <li>
@@ -69,7 +69,7 @@
 <style>
   .picker { padding: 1.5rem 1.75rem; }
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-  h1 { margin: 0 0 0.3rem; font-size: 1.6rem; }
+  .title { margin: 0 0 0.3rem; font-size: 1.6rem; }
   .lead { margin: 0; color: var(--muted); max-width: 60ch; }
   .controls { display: flex; gap: 1rem; align-items: center; margin-top: 1.25rem; flex-wrap: wrap; }
   .groups { display: flex; gap: 0.35rem; }

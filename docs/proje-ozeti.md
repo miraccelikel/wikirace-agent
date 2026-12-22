@@ -63,5 +63,5 @@ ajanlarıyla (Claude Code ve GPT Codex) yürütüldü; bağımsız denetimler ik
 ## Sonra nereye?
 
 - [Okuma rehberi](README.tr.md): bütün belgeler, sırasıyla.
-- Uygulama: `app/` altında ajanın oyunlarını yeniden oynatan ve aynı görevleri oynamanı sağlayan statik site
-  (hazırlanıyor).
+- Uygulama: `app/` altında ajanların oyunlarını yeniden oynatan, karşılaştıran ve aynı görevleri oynamanı sağlayan
+  statik site ([kılavuz](../app/README.md)).

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Article from '../components/Article.svelte';
   import EndCard from '../components/EndCard.svelte';
+  import Intro from '../components/Intro.svelte';
   import TaskPicker from '../components/TaskPicker.svelte';
   import { firstSentence } from '../lib/article';
   import { data } from '../lib/data';
@@ -90,6 +91,24 @@
     open(node);
   }
 
+  /** Loads the page behind a link the player is about to click; a failure shows only if it is really opened. */
+  function prefetch(node: number): void {
+    if (status === 'playing' && game?.canClick(node)) data.page(node).catch(() => {});
+  }
+
+  // The slim bar with the target and the clicks, shown while the task card is scrolled out of view.
+  let taskbar: HTMLElement | undefined = $state();
+  let away = $state(false);
+  $effect(() => {
+    if (!taskbar) return;
+    const seen = new IntersectionObserver(([e]) => (away = !e.isIntersecting));
+    seen.observe(taskbar);
+    return () => {
+      seen.disconnect();
+      away = false;
+    };
+  });
+
   const visited = $derived(new Set(path));
   const time = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
 </script>
@@ -97,12 +116,17 @@
 {#if error}
   <p class="card error" role="alert">Veri yüklenemedi: {error}</p>
 {:else if !titles || !tasks}
-  <p class="loading">Yükleniyor…</p>
+  <p class="loading" role="status">Yükleniyor…</p>
 {:else if task === null || !current}
   {#if task !== null}<p class="card error" role="alert">#{task} numaralı görev seçim kümesinde yok.</p>{/if}
-  <TaskPicker {tasks} {titles} />
+  <Intro {tasks} {titles} />
+  <TaskPicker {tasks} {titles} level={2} />
 {:else}
-  <section class="card taskbar" aria-label="Görev">
+  {#if away && status === 'playing'}
+    <!-- a visual reminder; screen readers already have the task card -->
+    <div class="slim" aria-hidden="true"><span>Hedef</span><strong>{titles[current.target]}</strong><span class="n">{path.length - 1} / {BUDGET} tık</span></div>
+  {/if}
+  <section class="card taskbar" aria-label="Görev" bind:this={taskbar}>
     <div class="pair">
       <div><span class="eyebrow">Başlangıç</span><strong>{titles[current.start]}</strong></div>
       <span class="arrow" aria-hidden="true">→</span>
@@ -122,9 +146,9 @@
         <EndCard task={current} {path} {status} {titles} {seconds} />
       {/if}
       {#if page}
-        <Article {page} {titles} {visited} playing={status === 'playing' && !loading} onfollow={follow} />
+        <Article {page} {titles} {visited} playing={status === 'playing' && !loading} onfollow={follow} onintent={prefetch} />
       {:else}
-        <p class="loading">Sayfa yükleniyor…</p>
+        <p class="loading" role="status">Sayfa yükleniyor…</p>
       {/if}
     </div>
 
@@ -167,7 +191,11 @@
   .meter strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1rem; align-items: start; }
   .main { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
-  .side { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }
+  .side { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 3.75rem; }
+  .slim { position: fixed; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 0.6rem; height: 2.75rem;
+    padding: 0 1rem; background: var(--navy); color: #d5e2e8; font-size: 0.88rem; }
+  .slim strong { color: #fff; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slim .n { margin-left: 0.8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .panel { padding: 1rem 1.2rem; }
   .panel h2 { font-size: 1.1rem; margin: 0 0 0.6rem; }
   .route { list-style: none; margin: 0; padding: 0; max-height: 45vh; overflow: auto; }

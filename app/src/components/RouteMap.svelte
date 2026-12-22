@@ -67,11 +67,18 @@
     const out = n.outside ? ` · +${n.outside} yaklaştıran bağlantı ilk 10'un dışında` : '';
     return `${titles[n.page!]} · hedefe uzaklık ${n.d} · ${who}${out}`;
   };
+  // Text equivalent of the map: the boxes of each column, nearest-to-start first.
+  const columns = $derived(Array.from({ length: map.cols }, (_, c) => ({
+    label: colLabel(c),
+    nodes: map.nodes.filter((n) => n.col === c).sort((a, b) => a.row - b.row),
+  })));
 </script>
 
-<div class="scroll">
+<!-- focusable so that keyboard users can scroll a map wider than the card (WCAG 2.1.1, scrollable region) -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="scroll" role="region" aria-label="Görev haritası, yatay kaydırılabilir" tabindex="0">
   <svg {width} {height} viewBox={`0 0 ${width} ${height}`} role="img"
-    aria-label="Görev haritası: sütunlar hedefe uzaklık; ajanların rotaları ve reddedilen öneriler">
+    aria-label="Görev haritası: sütunlar hedefe uzaklık; ajanların rotaları ve reddedilen öneriler. Metin karşılığı haritanın altında.">
     <defs>
       {#each [...colors.values(), '#8a9aa3'] as c (c)}
         <marker id={markerId(c)} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -112,9 +119,22 @@
     {/each}
   </svg>
 </div>
+<details class="text">
+  <summary>Haritayı metin olarak göster</summary>
+  <dl>
+    {#each columns as col (col.label)}
+      <dt>{col.label}</dt>
+      {#each col.nodes as n (n.key)}<dd>{nodeTitle(n)}</dd>{/each}
+    {/each}
+  </dl>
+</details>
 
 <style>
   .scroll { overflow-x: auto; }
+  .text { font-size: 0.85rem; margin-top: 0.5rem; }
+  .text summary { cursor: pointer; color: var(--teal); font-weight: 600; }
+  .text dt { font-weight: 700; margin-top: 0.5rem; }
+  .text dd { margin: 0.1rem 0 0 1rem; }
   svg { display: block; font-family: var(--sans); }
   .colbg { fill: #f4f7f8; }
   .colbg.target { fill: var(--brick-soft); }

@@ -85,6 +85,9 @@ cd app && npm ci && npm run dev      # http://localhost:5173
 npm test && npm run check && npm run build
 ```
 
+Ayrıntılar ve dışa aktarma sırası [uygulama rehberinde](../../app/README.md). GitHub Pages iş akışı
+(`.github/workflows/pages.yml`) yalnız elle çalıştırılır.
+
 ## Model kimliği ve bakım
 
 [Model listesi](../../src/wikirace/inference/models.json) kurulu pakete dahildir.

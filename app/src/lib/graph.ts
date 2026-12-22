@@ -41,6 +41,27 @@ export function bfs(g: Csr, source: number): Int32Array {
   return dist;
 }
 
+/** One shortest route from start to target, walked on the reverse graph's distances; null when unreachable. */
+export function shortestPath(reverse: Csr, start: number, target: number): number[] | null {
+  const next = new Int32Array(reverse.n).fill(-1); // the following page on a shortest route to the target
+  const queue = [target];
+  next[target] = target;
+  for (let head = 0; head < queue.length && next[start] < 0; head++) {
+    const u = queue[head];
+    for (let i = reverse.indptr[u]; i < reverse.indptr[u + 1]; i++) {
+      const v = reverse.indices[i];
+      if (next[v] < 0) {
+        next[v] = u;
+        queue.push(v);
+      }
+    }
+  }
+  if (next[start] < 0) return null;
+  const path = [start];
+  while (path[path.length - 1] !== target) path.push(next[path[path.length - 1]]);
+  return path;
+}
+
 /** Success weighted by path length: d0 / max(clicks, d0) for a win, 0 for a loss. */
 export function spl(reached: boolean, clicks: number, d0: number): number {
   return reached && d0 > 0 ? d0 / Math.max(clicks, d0) : 0;

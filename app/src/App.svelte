@@ -10,7 +10,13 @@
     { screen: 'karsilastir', label: 'Karşılaştır' },
   ];
   const route = $derived(router.current);
+  const NAMES: Record<Screen, string> = { oyna: 'Oyna', izle: 'İzle', karsilastir: 'Karşılaştır' };
+  $effect(() => {
+    document.title = `${NAMES[route.screen]}${route.task === null ? '' : ` · görev #${route.task}`} · Wikirace`;
+  });
 </script>
+
+<a class="skip" href="#icerik" onclick={(e) => { e.preventDefault(); document.getElementById('icerik')?.focus(); }}>İçeriğe geç</a>
 
 <header class="bar">
   <a class="brand" href={href('oyna')}>
@@ -25,7 +31,7 @@
   </nav>
 </header>
 
-<main>
+<main id="icerik" tabindex="-1">
   {#if route.screen === 'oyna'}
     <Play task={route.task} />
   {:else if route.screen === 'izle'}
@@ -45,6 +51,11 @@
     border-bottom: 3px solid transparent; }
   .tab:hover { color: #fff; }
   .tab.active { color: #fff; border-bottom-color: #3fb8ac; }
+  .skip { position: absolute; left: 0.5rem; top: -3rem; background: #fff; color: var(--navy); padding: 0.5rem 0.9rem; border-radius: 8px;
+    font-weight: 600; z-index: 10; }
+  .skip:focus { top: 0.5rem; }
+  .bar :focus-visible { outline-color: #fff; }
+  main:focus { outline: none; }
   main { max-width: 1360px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
   @media (max-width: 600px) { .sub { display: none; } .bar { column-gap: 1rem; padding: 0 0.8rem; } .tab { padding: 0 0.6rem; } main { padding: 1rem 0.75rem 2rem; } }
 </style>

@@ -117,7 +117,7 @@
   .lh span { color: var(--muted); font-size: 0.84rem; }
   .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.45rem; }
   .chips li { font-size: 0.9rem; padding: 0.35rem 0.75rem; border-radius: 999px; background: #f1f4f6; }
-  .chips b { font-size: 0.72rem; margin-right: 0.4rem; opacity: 0.75; }
+  .chips b { font-size: 0.72rem; margin-right: 0.4rem; }
   .chips li.proposal { background: var(--teal-soft); color: var(--navy); font-weight: 600; }
   .chips li.chosen { background: var(--teal); color: #fff; font-weight: 600; }
   .chips li.rest { background: none; border: 1px dashed var(--line); color: var(--muted); }

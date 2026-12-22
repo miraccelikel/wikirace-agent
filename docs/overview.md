@@ -64,5 +64,5 @@ AI coding agents (Claude Code and GPT Codex), and independent checks were run wi
 ## Where to go next
 
 - [Reading guide](README.md): every document, in order.
-- Application: a static site in `app/` that replays the agent's games and lets you play the same tasks (in
-  progress).
+- Application: a static site in `app/` that replays the agent's games and lets you play the same tasks
+  ([guide](../app/README.md)).

@@ -1,6 +1,6 @@
 import { gunzip } from '../src/lib/data/gz';
 import { describe, expect, it } from 'vitest';
-import { firstSentence, paragraphs } from '../src/lib/article';
+import { firstSentence, isEmptySection, paragraphs } from '../src/lib/article';
 import { pageLinks, StaticFiles } from '../src/lib/data/source';
 import type { Page } from '../src/lib/data/types';
 import { BUDGET, PlayerGame } from '../src/lib/game';
@@ -20,6 +20,11 @@ describe('paragraphs', () => {
   it('skips overlapping links and empty paragraphs', () => {
     expect(paragraphs('abcdef', [0, 6], [[0, 4, 1], [2, 5, 2]])).toEqual([[{ text: 'abcd', node: 1 }, { text: 'ef' }]]);
     expect(paragraphs('  ', [], [])).toEqual([]);
+  });
+  it('tells a heading left without content from one that only holds subsections', () => {
+    const sec = (level: number, text = '') => ({ level, title: 'x', text, breaks: [], links: [] });
+    const s = [sec(0), sec(2), sec(3, 'metin'), sec(2), sec(2, 'metin'), sec(2)];
+    expect(s.map((_, i) => isEmptySection(s, i))).toEqual([false, false, false, true, false, true]);
   });
   it('finds the first sentence of the lead', () => {
     const page: Page = { node: 0, other: [], infobox: null, sections: [{ level: 0, title: '', text: 'Bir köpek ırkıdır. İskoçya kökenli.', breaks: [], links: [] }] };

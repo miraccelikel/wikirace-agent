@@ -46,6 +46,7 @@
     trace = null;
     traceError = null;
     step = 0;
+    playing = false;
     if (!t) return;
     data.trace(r, t.id)
       .then((tr) => {
@@ -86,7 +87,25 @@
   const spl = $derived(trace && d0 !== null ? splOf(trace.ok, d0, trace.clicks) : null);
 
   function go(to: number): void {
+    playing = false;
     step = Math.max(0, Math.min(last, to));
+  }
+
+  // Automatic playback: one step every STEP_MS once the page is on screen; any manual step, key or new game stops it.
+  const STEP_MS = 3500;
+  let playing = $state(false);
+  $effect(() => {
+    if (!playing || !trace || page?.node !== node) return;
+    if (done) {
+      playing = false;
+      return;
+    }
+    const next = setTimeout(() => (step = Math.min(last, step + 1)), STEP_MS);
+    return () => clearTimeout(next);
+  });
+  function togglePlay(): void {
+    if (!playing && done) step = 0;
+    playing = !playing;
   }
   function onkey(e: KeyboardEvent): void {
     const el = e.target as HTMLElement;
@@ -112,7 +131,7 @@
 {#if error}
   <p class="card error" role="alert">Veri yüklenemedi: {error}</p>
 {:else if !titles || !tasks}
-  <p class="loading">Yükleniyor…</p>
+  <p class="loading" role="status">Yükleniyor…</p>
 {:else if task === null || !current}
   {#if task !== null}<p class="card error" role="alert">#{task} numaralı görev seçim kümesinde yok.</p>{/if}
   <p class="card example">Örnek: <a href={href('izle', 1522, { run: 'ppo1' })}>görev #1522 · Aile (dizi) → Golden Retriever,
@@ -156,7 +175,7 @@
   {#if traceError}
     <p class="card error" role="alert">{traceError}</p>
   {:else if !trace || !page}
-    <p class="loading">Kayıt yükleniyor…</p>
+    <p class="loading" role="status">Kayıt yükleniyor…</p>
   {:else}
     <div class="layout">
       <WatchArticle {page} {titles} {point} {stepLabel} ranker={family === 'ranker'}
@@ -200,8 +219,10 @@
 
     <section class="card strip" aria-label="Rota ve oynatma">
       <div class="nav">
-        <button class="btn" onclick={() => go(step - 1)} disabled={step === 0} aria-label="Önceki adım">←</button>
-        <button class="btn primary" onclick={() => go(step + 1)} disabled={done}>Sonraki adım →</button>
+        <!-- aria-disabled keeps the focus on the button at either end of the game -->
+        <button class="btn" onclick={() => go(step - 1)} aria-disabled={step === 0} aria-label="Önceki adım">←</button>
+        <button class="btn primary" onclick={() => go(step + 1)} aria-disabled={done}>Sonraki adım →</button>
+        <button class="btn" onclick={togglePlay}>{playing ? 'Duraklat' : done ? 'Baştan oynat' : 'Oynat'}</button>
       </div>
       <ol class="chain">
         {#each routeWindow(trace.path.length, step) as i, j (j)}
@@ -224,7 +245,7 @@
         </label>
       {/if}
     </section>
-    <p class="hint">Klavyede ← ve → ile adım değiştirilebilir. Bütün sayılar kayıtlı oyundan gelir; açıklama cümleleri bu sayılardan
+    <p class="hint">Klavyede ← ve → ile adım değiştirilebilir; "Oynat" oyunu kendiliğinden ilerletir. Bütün sayılar kayıtlı oyundan gelir; açıklama cümleleri bu sayılardan
       şablonla üretilir.</p>
   {/if}
 {/if}
@@ -264,9 +285,11 @@
   .win { color: var(--teal); font-weight: 600; }
   .loss { color: var(--brick); font-weight: 600; }
   .muted { color: var(--muted); }
-  .strip { margin-top: 1rem; padding: 0.9rem 1.1rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+  /* stays in view, so the next step never needs scrolling */
+  .strip { position: sticky; bottom: 0.6rem; z-index: 4; margin-top: 1rem; padding: 0.7rem 1.1rem; display: flex; flex-wrap: wrap; gap: 0.6rem 1rem;
+    align-items: center; box-shadow: 0 0 0 1px var(--line), 0 4px 18px rgba(16, 45, 64, 0.16); }
   .nav { display: flex; gap: 0.5rem; }
-  .nav button:disabled { opacity: 0.45; cursor: default; }
+  .nav button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
   .chain { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; flex: 1 1 600px; }
   .chain li { display: flex; align-items: center; gap: 0.35rem; }
   .edge { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
@@ -274,7 +297,7 @@
   .node { border: none; border-radius: 999px; padding: 0.4rem 0.75rem; font-size: 0.86rem; font-weight: 600; background: #f1f4f6; color: var(--muted); }
   .node.past { background: var(--teal-soft); color: #0b4f49; }
   .node.now { background: var(--navy); color: #fff; }
-  .node small { font-size: 0.7rem; opacity: 0.8; margin-left: 0.3rem; }
+  .node small { font-size: 0.7rem; margin-left: 0.3rem; }
   .gap { color: var(--muted); }
   .slider { flex: 1 1 100%; }
   .slider input { width: 100%; accent-color: var(--teal); }
@@ -283,5 +306,7 @@
     .layout { grid-template-columns: 1fr; }
     .taskbar { grid-template-columns: 1fr; gap: 0.6rem; }
     .set { margin-left: 0; }
+    .chain { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; padding: 4px; }
+    .chain li { flex: none; }
   }
 </style>

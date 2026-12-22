@@ -7,8 +7,9 @@
   import TaskPicker from '../components/TaskPicker.svelte';
   import { data } from '../lib/data';
   import type { Route, Routes, RunId, Summary, Task, Trace } from '../lib/data/types';
-  import { bfs } from '../lib/graph';
-  import { assignSlots, buildMap, HEAD, MAX_SELECTED, TAIL, outcome, SLOT_COLORS, type BarRow } from '../lib/compare';
+  import {
+    assignSlots, buildMap, HEAD, MAX_SELECTED, outcome, OUTCOME_COLORS, OUTCOME_NAMES, recordedDistances, SLOT_COLORS, TAIL, type BarRow,
+  } from '../lib/compare';
   import { FAMILY_NAMES, formatNumber, REASON_NAMES, RUNS, runName, SET_NAMES, type Family } from '../lib/names';
   import { href, router } from '../lib/router.svelte';
 
@@ -44,16 +45,18 @@
   const current = $derived(tasks && task !== null ? (tasks[task] ?? null) : null);
 
   let routes = $state<Routes | null>(null);
-  let dist = $state<Int32Array | null>(null);
+  let d0 = $state<number | null>(null);
   let traces = $state<Partial<Record<RunId, Trace>>>({});
   $effect(() => {
     const t = current;
     routes = null;
-    dist = null;
+    d0 = null;
     traces = {};
     if (!t) return;
     data.routes(t.id).then((r) => (routes = r)).catch(() => (routes = {}));
-    data.reverseGraph().then((g) => (dist = bfs(g, t.target))).catch((e) => (error = String(e)));
+    data.startDistance(t.id).then((d) => {
+      if (current === t) d0 = d;
+    }).catch(() => {});
   });
   $effect(() => {
     const t = current;
@@ -66,8 +69,12 @@
   });
 
   const shown = $derived(slots.filter((r): r is RunId => r !== null && selected.includes(r)));
-  const ready = $derived(dist !== null && shown.every((r) => traces[r]));
-  const map = $derived(ready && dist ? buildMap(shown.map((r) => ({ run: r, trace: traces[r]! })), dist) : null);
+  const ready = $derived(shown.length > 0 && shown.every((r) => traces[r]));
+  const map = $derived.by(() => {
+    if (!ready) return null;
+    const inputs = shown.map((r) => ({ run: r, trace: traces[r]! }));
+    return buildMap(inputs, recordedDistances(inputs.map((i) => i.trace)));
+  });
 
   function why(r: RunId): string | null {
     if (routes && !routes[r]) return 'kayıt yok';
@@ -113,7 +120,7 @@
 {#if error}
   <p class="card error" role="alert">Veri yüklenemedi: {error}</p>
 {:else if !titles || !tasks || !summary}
-  <p class="loading">Yükleniyor…</p>
+  <p class="loading" role="status">Yükleniyor…</p>
 {:else}
   {#if task === null || !current}
     {#if task !== null}<p class="card error" role="alert">#{task} numaralı görev seçim kümesinde yok.</p>{/if}
@@ -127,7 +134,7 @@
         <div><span class="eyebrow">Başlangıç</span><strong>{titles[current.start]}</strong></div>
         <span class="arrow" aria-hidden="true">→</span>
         <div><span class="eyebrow target">Hedef</span><strong class="target">{titles[current.target]}</strong></div>
-        <span class="meta">Görev #{current.id} · seçim kümesi{dist ? ` · en kısa yol ${dist[current.start]} tık` : ''}</span>
+        <span class="meta">Görev #{current.id} · seçim kümesi{d0 !== null ? ` · en kısa yol ${d0} tık` : ''}</span>
         <a class="other" href={href('karsilastir', null, { ajanlar: selected.join(',') })}>Başka görev seç</a>
       </div>
       <fieldset class="agents">
@@ -147,7 +154,7 @@
       {#if map}
         <RouteMap {map} {titles} {colors} start={current.start} target={current.target} />
       {:else}
-        <p class="loading">Harita hazırlanıyor…</p>
+        <p class="loading" role="status">Harita hazırlanıyor…</p>
       {/if}
       <ul class="routes">
         {#each shown as r (r)}{@render routeRow(r, routes?.[r] ?? null, current.id, titles)}{/each}
@@ -158,12 +165,12 @@
   <section class="card results" aria-label="Sonuçlar">
     <h2>Her 100 görevde ne oluyor?</h2>
     <p class="lead">Ajanların bütün oyunları dört sonuca ayrılır: en kısa yolla galibiyet, bir tık fazlasıyla galibiyet, daha uzun
-      galibiyet ve kayıp. SPL kazanılan oyunda en kısa yol ÷ tık sayısıdır, kayıpta 0. Seçili ajanlar koyu, ötekiler soluk.</p>
+      galibiyet ve kayıp. SPL kazanılan oyunda en kısa yol ÷ tık sayısıdır, kayıpta 0. Seçili ajanlar koyu, ötekiler soluk;
+      soluk çubukların sayıları üzerine gelince ve tabloda.</p>
     <div class="legend bars-legend">
-      <span><i class="sw" style:background="#0b5f58"></i>En kısa yolla</span>
-      <span><i class="sw" style:background="#2a8a80"></i>+1 tıkla</span>
-      <span><i class="sw" style:background="#5fb3a9"></i>Daha uzun galibiyet</span>
-      <span><i class="sw" style:background="#ad4926"></i>Kayıp</span>
+      {#each Object.entries(OUTCOME_NAMES) as [k, label] (k)}
+        <span><i class="sw" style:background={OUTCOME_COLORS[k as keyof typeof OUTCOME_COLORS]}></i>{label}</span>
+      {/each}
     </div>
     <ResultBars rows={selectionRows} setLabel={SET_NAMES.selection}
       caption={`${n(summary.selection.tasks)} görev`}

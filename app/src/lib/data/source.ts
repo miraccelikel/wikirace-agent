@@ -12,11 +12,13 @@ export interface GameData {
   page(node: number): Promise<Page>;
   /** Routes of every exported run on a task (no distances). */
   routes(task: number): Promise<Routes>;
-  /** Reverse graph, for distances to a target once a game is over. */
+  /** Recorded shortest path length of a task; asked only once a game is over, or outside the Play screen. */
+  startDistance(task: number): Promise<number>;
+  /** Reverse graph (2.7 MB), only to show a shortest route on request once a game is over. */
   reverseGraph(): Promise<Csr>;
   /** A run's decision trace on a task, with true distances (Watch and Compare only). */
   trace(run: RunId, task: number): Promise<Trace>;
-  /** Recorded result summaries of the selection set and the final test (Compare only). */
+  /** Recorded result summaries of the selection set and the final test. */
   results(): Promise<Summary>;
 }
 
@@ -89,10 +91,19 @@ export class StaticFiles implements GameData {
     return f.tasks[task - f.first] as Routes;
   }
 
+  async startDistance(task: number): Promise<number> {
+    const d = (await this.json<{ d0: number[] }>('watch/tasks.json.gz')).d0[task];
+    if (d === undefined) throw new Error(`no recorded distance for task ${task}`);
+    return d;
+  }
+
   private reverse?: Promise<Csr>;
 
   reverseGraph(): Promise<Csr> {
-    this.reverse ??= this.fetcher('graph/reverse.bin.gz').then(async (b) => parseCsr(await gunzip(b)));
+    if (!this.reverse) {
+      this.reverse = this.fetcher('graph/reverse.bin.gz').then(async (b) => parseCsr(await gunzip(b)));
+      this.reverse.catch(() => (this.reverse = undefined));
+    }
     return this.reverse;
   }
 

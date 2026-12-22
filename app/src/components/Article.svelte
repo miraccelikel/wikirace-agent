@@ -1,16 +1,17 @@
 <script lang="ts">
   // The playable article in Wikipedia's reading view: title, contents sidebar, sections and the links of the page.
-  import { paragraphs } from '../lib/article';
+  import { isEmptySection, paragraphs } from '../lib/article';
   import type { Page } from '../lib/data/types';
   import { OTHER_KIND_NAMES } from '../lib/names';
   import Infobox from './Infobox.svelte';
 
-  let { page, titles, visited, playing, onfollow }: {
+  let { page, titles, visited, playing, onfollow, onintent }: {
     page: Page;
     titles: string[];
     visited: Set<number>;
     playing: boolean;
     onfollow: (node: number) => void;
+    onintent?: (node: number) => void; // the pointer rests on a link, or a finger touches it
   } = $props();
 
   const uid = $props.id();
@@ -27,6 +28,20 @@
     return out;
   });
 
+  // A followed link disappears with the old page; keyboard and screen reader users continue from the new title.
+  $effect(() => {
+    void page.node;
+    document.getElementById(`${uid}-top`)?.focus({ preventScroll: true });
+  });
+
+  // Only a pointer that stays a moment counts, so sweeping over a paragraph asks for nothing.
+  let resting: ReturnType<typeof setTimeout> | undefined;
+  const rest = (node: number) => {
+    clearTimeout(resting);
+    resting = setTimeout(() => onintent?.(node), 80);
+  };
+  $effect(() => () => clearTimeout(resting));
+
   function jump(id: string) {
     const el = document.getElementById(id);
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -41,6 +56,7 @@
     <span class="mw-visited" title="Ziyaret ettin: {titles[node]}">{text}</span>
   {:else}
     <button class="mw-link link" disabled={!playing} title={titles[node]}
+      onpointerenter={() => rest(node)} onpointerleave={() => clearTimeout(resting)} onpointerdown={() => onintent?.(node)}
       onclick={() => onfollow(node)}>{text}</button>
   {/if}
 {/snippet}
@@ -71,6 +87,7 @@
             {:else if s.level === 3}<h3 id="{uid}-s{i}" tabindex="-1">{s.title}</h3>
             {:else}<h4 id="{uid}-s{i}" tabindex="-1">{s.title}</h4>{/if}
           {/if}
+          {#if isEmptySection(page.sections, i)}<p class="mw-empty">Bu bölümde gösterilecek metin yok; tablolar ve görseller gösterilmez.</p>{/if}
           {#each s.paras as para, j (j)}
             <p>{#each para as piece, k (k)}{#if piece.node === undefined}{piece.text}{:else}{@render link(piece.node, piece.text)}{/if}{/each}</p>
           {/each}
@@ -97,8 +114,8 @@
         </aside>
       {/if}
 
-      <footer class="mw-footer">Bu metin Türkçe Vikipedi'nin 1 Ekim 2026 dökümünden alınmıştır; görseller, bilgi kutuları
-        ve tablolar gösterilmez, bilgi kutusu ham şablon alanlarından yeniden kurulmuştur. Metin CC BY-SA 4.0 lisansı altındadır.</footer>
+      <footer class="mw-footer">Bu metin Türkçe Vikipedi'nin 1 Ekim 2026 dökümünden alınmıştır; görseller ve tablolar
+        gösterilmez, bilgi kutusu ham şablon alanlarından yeniden kurulmuştur. Metin CC BY-SA 4.0 lisansı altındadır.</footer>
     </div>
   </div>
 </article>
@@ -109,7 +126,7 @@
   .toc { display: none; }
   @container (min-width: 860px) {
     .cols.with-toc { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 1.75rem; }
-    .toc { display: block; position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); overflow: auto;
+    .toc { display: block; position: sticky; top: 3.75rem; align-self: start; max-height: calc(100vh - 4.75rem); overflow: auto;
       font-size: 0.875rem; }
   }
   .toc-h { font-weight: 700; padding: 0.3rem 0 0.5rem; border-bottom: 1px solid #eaecf0; margin-bottom: 0.3rem; }
@@ -121,6 +138,7 @@
   .toc button:hover { text-decoration: underline; }
   .toc button:focus-visible { outline: 2px solid var(--mw-link); outline-offset: 1px; }
   .body { min-width: 0; container-type: inline-size; }
+  h1, h2, h3, h4 { scroll-margin-top: 3.5rem; }
   h1:focus, h2:focus, h3:focus, h4:focus { outline: none; }
   .link { all: unset; color: var(--mw-link); cursor: pointer; }
   .link:hover { text-decoration: underline; }

@@ -25,7 +25,7 @@
           {#if r.outcome[k] > 0}
             <span class={['seg', k]} style:flex-grow={r.outcome[k]} style:background={OUTCOME_COLORS[k]}
               title={`${r.name} · ${OUTCOME_NAMES[k]}: ${pct(r.outcome[k])} görev / 100`}>
-              {#if r.outcome[k] >= 7}{pct(r.outcome[k])}{/if}
+              {#if r.outcome[k] >= 7 && !(anyHighlight && !r.highlight)}{pct(r.outcome[k])}{/if}
             </span>
           {/if}
         {/each}
@@ -59,8 +59,10 @@
   .cap { font-weight: 600; }
   .head, .row { display: grid; grid-template-columns: 13rem minmax(0, 1fr) 4rem; gap: 0.8rem; align-items: center; }
   .head { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; margin-bottom: 0.2rem; }
-  .row { padding: 0.3rem 0; transition: opacity 0.15s; }
-  .row.faded { opacity: 0.4; }
+  .row { padding: 0.3rem 0; }
+  .bar { transition: opacity 0.15s; }
+  .row.faded .bar { opacity: 0.4; }
+  .row.faded .name, .row.faded .spl { font-weight: 500; color: var(--muted); }
   .name { font-weight: 600; font-size: 0.92rem; display: flex; flex-direction: column; }
   .name small { font-weight: 400; color: var(--muted); font-size: 0.76rem; }
   .bar { display: flex; gap: 2px; height: 26px; }

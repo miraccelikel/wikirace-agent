@@ -1,11 +1,13 @@
 <script lang="ts">
-  // End-of-game card. The shortest path is computed only now, by BFS on the reverse graph from the target.
+  // End-of-game card. The shortest path length is read only now; one shortest route is
+  // computed on request, by breadth-first search on the reverse graph.
   import { data } from '../lib/data';
-  import type { Route, Routes, RunId, Task } from '../lib/data/types';
+  import type { Routes, RunId, Task } from '../lib/data/types';
   import type { Status } from '../lib/game';
-  import { bfs, spl } from '../lib/graph';
-  import { formatNumber, REASON_NAMES, runName } from '../lib/names';
+  import { shortestPath, spl } from '../lib/graph';
+  import { formatNumber, REASON_NAMES, runsName } from '../lib/names';
   import { href } from '../lib/router.svelte';
+  import { groupRoutes, type RouteGroup } from '../lib/routes';
   import RouteChain from './RouteChain.svelte';
 
   let { task, path, status, titles, seconds }: {
@@ -22,24 +24,37 @@
     const t = task;
     d0 = null;
     routes = null;
-    Promise.all([data.reverseGraph(), data.routes(t.id)])
-      .then(([rev, r]) => {
-        d0 = bfs(rev, t.target)[t.start];
-        routes = r;
-      })
-      .catch(() => (failed = true));
+    failed = false;
+    best = null;
+    bestState = 'idle';
+    data.startDistance(t.id).then((d) => (d0 = d)).catch(() => {});
+    data.routes(t.id).then((r) => (routes = r)).catch(() => (failed = true));
   });
+
+  let best = $state<number[] | null>(null);
+  let bestState = $state<'idle' | 'loading' | 'failed'>('idle');
+  function showBest(): void {
+    const t = task;
+    bestState = 'loading';
+    data.reverseGraph()
+      .then((rev) => {
+        if (task === t) best = shortestPath(rev, t.start, t.target);
+      })
+      .catch(() => (bestState = 'failed'));
+  }
 
   const agentRuns: RunId[] = ['ppo0', 'ppo1', 'ppo2', 'n4'];
   const headline = $derived(
     won ? 'Hedefe ulaştın' : status === 'budget' ? '100 tıkta ulaşılamadı' : 'Çıkmaz sayfa: bağlantıların hepsi ziyaret edilmiş',
   );
+  let heading: HTMLHeadingElement | undefined = $state();
+  $effect(() => heading?.focus({ preventScroll: true }));
   const time = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
 </script>
 
 <section class={['card end', { lost: !won }]} aria-live="polite">
   <p class="eyebrow">Oyun bitti · görev #{task.id} · seçim kümesi</p>
-  <h2>{headline}</h2>
+  <h2 bind:this={heading} tabindex="-1">{headline}</h2>
 
   <dl class="stats">
     <div><dt>Tık</dt><dd>{clicks}</dd></div>
@@ -55,22 +70,32 @@
       <div class="who">Senin rotan <span class={['res', { bad: !won }]}>{won ? `${clicks} tık` : REASON_NAMES[status === 'budget' ? 'budget' : 'dead_end']}</span></div>
       <RouteChain {path} {titles} />
     </div>
+    <div class="row">
+      {#if best}
+        <div class="who">Bir en kısa yol <span class="res">{best.length - 1} tık</span></div>
+        <RouteChain path={best} {titles} />
+        <p class="note">Aynı uzunlukta başka yollar da olabilir.</p>
+      {:else}
+        <button class="btn" onclick={showBest} disabled={bestState === 'loading'}>{bestState === 'loading' ? 'Yol aranıyor…' : 'Bir en kısa yolu göster'}</button>
+        {#if bestState === 'failed'}<span class="missing" role="alert">Yol yüklenemedi; yeniden dene.</span>{/if}
+      {/if}
+    </div>
     {#if failed}
       <p class="missing">Ajan rotaları yüklenemedi.</p>
     {:else if routes}
-      {#each agentRuns as run (run)}
-        {@render agentRow(run, routes[run])}
+      {#each groupRoutes(routes, agentRuns) as g (g.runs[0])}
+        {@render agentRow(g)}
       {/each}
       <p class="note">Ajanlar aynı kurallarla oynar; hedefin bağlantısı sayfada görünürse onu kendiliğinden tıklarlar.</p>
     {/if}
   </div>
-{#snippet agentRow(run: RunId, r: Route | undefined)}
+{#snippet agentRow({ runs, route: r }: RouteGroup)}
         <div class="row">
           {#if r}
-            <div class="who">{runName(run)} <span class={['res', { bad: !r[1] }]}>{r[1] ? `${r[3]} tık` : REASON_NAMES[r[2]]}</span></div>
+            <div class="who">{runsName(runs)} <span class={['res', { bad: !r[1] }]}>{r[1] ? `${r[3]} tık` : REASON_NAMES[r[2]]}</span></div>
             <RouteChain path={r[0]} {titles} />
           {:else}
-            <div class="who">{runName(run)} <span class="res">kayıt yok</span></div>
+            <div class="who">{runsName(runs)} <span class="res">kayıt yok</span></div>
           {/if}
         </div>
 {/snippet}
@@ -86,6 +111,7 @@
   .end { padding: 1.4rem 1.6rem; border-top: 5px solid var(--teal); }
   .end.lost { border-top-color: var(--brick); }
   h2 { margin: 0.2rem 0 0.8rem; font-size: 1.5rem; }
+  h2:focus { outline: none; }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin: 0; }
   .stats div { background: var(--bg); border-radius: 10px; padding: 0.6rem 0.8rem; }
   dt { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }

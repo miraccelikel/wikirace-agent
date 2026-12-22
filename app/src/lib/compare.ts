@@ -1,10 +1,10 @@
 // The Compare screen: the single-task map (columns by true distance to the target) and the result rows.
-// Pure functions; distances come from a BFS on the reverse graph (the same as the recorded d and dk).
+// Pure functions; the distances are the ones recorded in the traces (d and dk), so no graph is needed.
 import type { RunId, Trace } from './data/types';
 import { chosenIndex } from './watch';
 
 /** Map colours of the (at most three) selected agents: a palette validated all-pairs for colour-vision deficiency. */
-export const SLOT_COLORS = ['#257de0', '#f47230', '#00b894'] as const;
+export const SLOT_COLORS = ['#257de0', '#e0601c', '#00977a'] as const;
 export const MAX_SELECTED = SLOT_COLORS.length;
 
 /** Keeps every selected run on its slot when another one is added or removed (colour follows the agent). */
@@ -70,10 +70,29 @@ export interface MapInput {
 }
 
 /**
+ * True distances of every page the map can show: the decision pages (d), their candidates (dk, which include the
+ * next page and both proposals), the page of the automatic last click (1) and the target (0).
+ */
+export function recordedDistances(traces: Trace[]): Record<number, number> {
+  const dist: Record<number, number> = {};
+  for (const t of traces) {
+    for (const p of t.pts) {
+      if (p.d !== undefined) dist[p.u] = p.d;
+      p.dk?.forEach((d, i) => (dist[p.k[i]] = d));
+    }
+    if (t.ok) {
+      dist[t.path[t.path.length - 1]] = 0;
+      if (t.path.length > 1) dist[t.path[t.path.length - 2]] = 1;
+    }
+  }
+  return dist;
+}
+
+/**
  * Builds the map of the selected runs on one task. dist[v] is the true distance of page v to the target.
  * Columns run from the farthest distance shown (at least the start's) down to the target (0).
  */
-export function buildMap(inputs: MapInput[], dist: ArrayLike<number>): RouteMap {
+export function buildMap(inputs: MapInput[], dist: Record<number, number>): RouteMap {
   const nodes = new Map<string, MapNode>();
   const edges = new Map<string, MapEdge>();
   const add = (key: string, init: () => Omit<MapNode, 'col' | 'row'>): MapNode => {
@@ -170,9 +189,9 @@ export const OUTCOME_NAMES: Record<keyof Outcome, string> = {
 
 /** Ordinal teal ramp for the wins (validated: one hue, monotone lightness) and the design's loss colour. */
 export const OUTCOME_COLORS: Record<keyof Outcome, string> = {
-  shortest: '#0b5f58',
-  plusOne: '#2a8a80',
-  longer: '#5fb3a9',
+  shortest: '#073f3a',
+  plusOne: '#1d7a70',
+  longer: '#6cbdb3',
   lost: '#ad4926',
 };
 

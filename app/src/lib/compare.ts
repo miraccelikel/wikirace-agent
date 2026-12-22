@@ -112,6 +112,7 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
 
   // Visited pages and gap boxes first, so a page visited by one agent and rejected by another stays a visited page.
   const visited = new Set<number>();
+  const routeKeys = new Map<RunId, string[]>();
   for (const { trace } of inputs) for (const s of shownSteps(trace)) if (s.kind === 'page') visited.add(trace.path[s.step]);
 
   for (const { run, trace } of inputs) {
@@ -134,6 +135,7 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
         add(key, () => ({ key, kind: 'gap', page: null, d: prevD, runs: [run], gapClicks: s.clicks }));
       }
       if (prev) link(prev, key, run);
+      routeKeys.set(run, [...(routeKeys.get(run) ?? []), key]);
       prev = key;
     }
     // The proposal the agent did not take at each shown decision (none at an agreement).
@@ -152,16 +154,40 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
   const all = [...nodes.values()];
   const starts = inputs.map((i) => dist[i.trace.path[0]]);
   const maxD = Math.max(...all.map((n) => n.d), ...starts, 1);
-  const perCol = new Map<number, number>();
-  const order: NodeKind[] = ['page', 'gap', 'rejected'];
-  for (const kind of order) {
-    for (const n of all.filter((x) => x.kind === kind)) {
-      n.col = maxD - n.d;
-      n.row = perCol.get(n.col) ?? 0;
-      perCol.set(n.col, n.row + 1);
+  for (const n of all) n.col = maxD - n.d;
+  // Winning and shorter routes take their rows first, so they run straight along the top.
+  const byResult = [...inputs].sort((a, b) => Number(b.trace.ok) - Number(a.trace.ok) || a.trace.clicks - b.trace.clicks);
+  const rows = assignRows(nodes, byResult.map((i) => routeKeys.get(i.run)!), [...edges.values()]);
+  return { nodes: all, edges: [...edges.values()], maxD, cols: maxD + 1, rows };
+}
+
+/**
+ * Rows of the map: a route keeps its row while it moves to another distance and goes down a row when it stays at the
+ * same one; proposals not taken land next to the page they were offered on. Returns the number of rows.
+ */
+function assignRows(nodes: Map<string, MapNode>, routes: string[][], edges: MapEdge[]): number {
+  const taken = new Set<string>();
+  const placed = new Set<string>();
+  const place = (key: string, prev: MapNode | null) => {
+    if (placed.has(key)) return;
+    const n = nodes.get(key)!;
+    const free = (r: number) => r >= 0 && !taken.has(`${n.col}:${r}`);
+    let row = prev ? prev.row : 0;
+    if (!prev || prev.col === n.col) {
+      while (!free(row)) row++;
+    } else {
+      const from = row;
+      for (let k = 1; !free(row); k++) row = from + (k % 2 ? (k + 1) / 2 : -k / 2);
     }
-  }
-  return { nodes: all, edges: [...edges.values()], maxD, cols: maxD + 1, rows: Math.max(...perCol.values(), 1) };
+    n.row = row;
+    taken.add(`${n.col}:${row}`);
+    placed.add(key);
+  };
+  for (const keys of routes) keys.forEach((key, i) => place(key, i ? nodes.get(keys[i - 1])! : null));
+  for (const e of edges) if (e.runs.length === 0) place(e.to, nodes.get(e.from)!);
+  const used = [...new Set([...nodes.values()].map((n) => n.row))].sort((a, b) => a - b);
+  for (const n of nodes.values()) n.row = used.indexOf(n.row);
+  return Math.max(used.length, 1);
 }
 
 /** Outcome shares of a set of games, per 100 tasks: shortest path, one click more, a longer win, a loss. */

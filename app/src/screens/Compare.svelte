@@ -113,6 +113,7 @@
         spl: p.ppo.spl, highlight: selectedFamilies.has('ppo') },
     ];
   });
+  let pointed = $state<RunId | null>(null); // the route row under the pointer, singled out on the map
   const src = (key: string) => summary ? `${summary.sources[key].path.split('/').slice(-3).join('/')} (SHA-256 ${summary.sources[key].sha256.slice(0, 12)}…)` : '';
   const n = (x: number) => x.toLocaleString('tr-TR');
 </script>
@@ -148,11 +149,11 @@
     <section class="card mapcard" aria-label="Görev haritası">
       <div class="legend">
         <span><i class="sw rej"></i>Reddedilen öneri (gri)</span>
-        <span><i class="sw out"></i>+k yaklaştıran bağlantı ilk 10'un dışında (hedefe bir adım yaklaştıran, ama ajanın baktığı 10 aday arasında olmayan bağlantılar)</span>
+        <span><b class="plus">+k</b>İlk 10'un dışında: sayfada hedefe bir adım yaklaştıran, ama ajanın baktığı 10 aday arasında olmayan bağlantı sayısı</span>
         <span><i class="sw gap"></i>Uzun rotada gösterilmeyen tıklar</span>
       </div>
       {#if map}
-        <RouteMap {map} {titles} {colors} start={current.start} target={current.target} />
+        <RouteMap {map} {titles} {colors} start={current.start} target={current.target} focus={pointed} />
       {:else}
         <p class="loading" role="status">Harita hazırlanıyor…</p>
       {/if}
@@ -184,7 +185,7 @@
 {/if}
 
 {#snippet routeRow(r: RunId, route: Route | null, id: number, names: string[])}
-  <li>
+  <li onpointerenter={() => (pointed = r)} onpointerleave={() => (pointed = null)}>
     <div class="who"><i class="dot" style:background={colors.get(r)}></i>{runName(r)}
       {#if !route}<span class="muted">kayıt yok</span>
       {:else if route[1]}<span class="win">{route[3]} tıkta ulaştı</span>
@@ -228,7 +229,7 @@
   .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
   .sw { display: inline-block; width: 22px; height: 12px; border-radius: 3px; }
   .sw.rej { background: #f4f6f7; border: 1px dashed #a9b8bf; }
-  .sw.out { border: 1px dashed #8a9aa3; }
+  .plus { font-size: 0.78rem; }
   .sw.gap { border: 1px dashed #536570; }
   .routes { list-style: none; margin: 1rem 0 0; padding: 0; border-top: 1px solid var(--line); }
   .routes li { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }

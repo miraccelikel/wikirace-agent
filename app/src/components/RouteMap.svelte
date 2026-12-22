@@ -1,61 +1,34 @@
 <script lang="ts">
   // Single-task map: one column per true distance to the target, the selected agents' pages and the proposals
-  // they did not take (grey). Shared edges are drawn as parallel lines, one per agent.
+  // they did not take (grey). Shared edges are drawn as parallel lines, one per agent; positions from maplayout.ts.
   import type { RunId } from '../lib/data/types';
   import type { MapNode, RouteMap } from '../lib/compare';
+  import { BOX_H as H, layoutMap, roundedPath } from '../lib/maplayout';
   import { runName } from '../lib/names';
 
-  let { map, titles, colors, start, target }: {
-    map: RouteMap; titles: string[]; colors: Map<RunId, string>; start: number; target: number;
+  let { map, titles, colors, start, target, focus = null }: {
+    map: RouteMap; titles: string[]; colors: Map<RunId, string>; start: number; target: number; focus?: RunId | null;
   } = $props();
 
-  const COLW = 236;
-  const W = 176;
-  const H = 38;
-  const ROWH = 70;
-  const PAD = 16;
-  const TOP = 40;
+  let available = $state(0);
+  const layout = $derived(layoutMap(map, available || undefined));
+  const x = (n: MapNode) => layout.colX[n.col];
+  const y = (n: MapNode) => layout.rowY[n.row];
+  // Lines to proposals first, then the routes, so the grey ones never cover a route.
+  const lines = $derived([...layout.lines].sort((a, b) => Number(a.run !== null) - Number(b.run !== null)));
 
-  const byKey = $derived(new Map(map.nodes.map((n) => [n.key, n])));
-  const width = $derived(PAD * 2 + (map.cols - 1) * COLW + W);
-  const height = $derived(TOP + map.rows * ROWH + 4);
-  const x = (n: MapNode) => PAD + n.col * COLW;
-  const y = (n: MapNode) => TOP + n.row * ROWH;
-  const cx = (n: MapNode) => x(n) + W / 2;
-  const cy = (n: MapNode) => y(n) + H / 2;
+  // Pointing at a line singles out its agent; the screen can do the same from outside (focus).
+  let pointed = $state<RunId | null>(null);
+  const only = $derived(pointed ?? focus);
+  const dim = (runs: RunId[]) => only !== null && !runs.includes(only);
 
-  /** Point where the segment from the centre of n towards (tx, ty) leaves n's box. */
-  function exit(n: MapNode, tx: number, ty: number): [number, number] {
-    const dx = tx - cx(n);
-    const dy = ty - cy(n);
-    const s = Math.min(dx === 0 ? Infinity : (W / 2 + 3) / Math.abs(dx), dy === 0 ? Infinity : (H / 2 + 3) / Math.abs(dy));
-    return [cx(n) + dx * s, cy(n) + dy * s];
-  }
-
-  function edgePath(a: MapNode, b: MapNode, offset: number): string {
-    if (a.col === b.col) {
-      // same distance: a curve outside the column, so it does not run through the boxes between
-      const side = x(a) + W + 26 + offset * 2;
-      const y1 = cy(a) + offset;
-      const y2 = cy(b) + offset;
-      return `M ${x(a) + W} ${y1} C ${side} ${y1}, ${side} ${y2}, ${x(b) + W + 4} ${y2}`;
-    }
-    const [x1, y1] = exit(a, cx(b), cy(b));
-    const [x2, y2] = exit(b, cx(a), cy(a));
-    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
-    const ox = (-(y2 - y1) / len) * offset;
-    const oy = ((x2 - x1) / len) * offset;
-    return `M ${x1 + ox} ${y1 + oy} L ${x2 + ox} ${y2 + oy}`;
-  }
-
-  const lines = $derived(map.edges.flatMap((e) => {
-    const a = byKey.get(e.from)!;
-    const b = byKey.get(e.to)!;
-    if (e.runs.length === 0) return [{ key: `${e.from}>${e.to}`, run: null, d: edgePath(a, b, 0) }];
-    return e.runs.map((r, j) => ({ key: `${e.from}>${e.to}>${r}`, run: r as RunId | null, d: edgePath(a, b, (j - (e.runs.length - 1) / 2) * 5) }));
-  }));
-
-  const short = (s: string, n = 24) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+  const textX = (n: MapNode) => (n.runs.length ? 14 + n.runs.length * 9 : 10); // after the agents' dots
+  /** The title cut to the characters that fit into its box (about 7 px each at this size). */
+  const label = (n: MapNode) => {
+    const s = titles[n.page!];
+    const fit = Math.floor((layout.boxW - textX(n) - 6) / 7);
+    return s.length > fit ? `${s.slice(0, fit - 1).trimEnd()}…` : s;
+  };
   const colLabel = (c: number) => {
     const d = map.maxD - c;
     return d === 0 ? 'Hedef' : `${d} tık uzakta`;
@@ -76,44 +49,44 @@
 
 <!-- focusable so that keyboard users can scroll a map wider than the card (WCAG 2.1.1, scrollable region) -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="scroll" role="region" aria-label="Görev haritası, yatay kaydırılabilir" tabindex="0">
-  <svg {width} {height} viewBox={`0 0 ${width} ${height}`} role="img"
+<div class="scroll" bind:clientWidth={available} role="region" aria-label="Görev haritası, yatay kaydırılabilir" tabindex="0">
+  <svg width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} role="img"
     aria-label="Görev haritası: sütunlar hedefe uzaklık; ajanların rotaları ve reddedilen öneriler. Metin karşılığı haritanın altında.">
     <defs>
       {#each [...colors.values(), '#8a9aa3'] as c (c)}
-        <marker id={markerId(c)} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <marker id={markerId(c)} viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto">
           <path d="M0 0 L8 4 L0 8 z" fill={c} />
         </marker>
       {/each}
     </defs>
 
     {#each Array.from({ length: map.cols }, (_, c) => c) as c (c)}
-      <rect class={['colbg', { target: c === map.cols - 1 }]} x={PAD + c * COLW - 8} y={4} width={W + 16} height={height - 8} rx="10" />
-      <text class={['colhead', { target: c === map.cols - 1 }]} x={PAD + c * COLW + W / 2} y={24} text-anchor="middle">{colLabel(c)}</text>
+      <rect class={['colbg', { target: c === map.cols - 1 }]} x={layout.colX[c] - 7} y={4} width={layout.boxW + 14} height={layout.height - 8} rx="10" />
+      <text class={['colhead', { target: c === map.cols - 1 }]} x={layout.colX[c] + layout.boxW / 2} y={23} text-anchor="middle">{colLabel(c)}</text>
     {/each}
 
     {#each lines as l (l.key)}
       {#if l.run === null}
-        <path class="rejected-edge" d={l.d} marker-end={`url(#${markerId('#8a9aa3')})`} />
+        <path class={['rejected-edge', { dim: only !== null }]} d={roundedPath(l.points)} marker-end={`url(#${markerId('#8a9aa3')})`} />
       {:else}
-        <path class="edge" d={l.d} stroke={colors.get(l.run)} marker-end={`url(#${markerId(colors.get(l.run)!)})`}><title>{runName(l.run)}</title></path>
+        <path class={['edge', { dim: dim([l.run]) }]} d={roundedPath(l.points)} stroke={colors.get(l.run)}
+          marker-end={`url(#${markerId(colors.get(l.run)!)})`} />
+        <path class="hit" role="presentation" d={roundedPath(l.points)} onpointerenter={() => (pointed = l.run)}
+          onpointerleave={() => (pointed = null)}><title>{runName(l.run)}</title></path>
       {/if}
     {/each}
 
     {#each map.nodes as n (n.key)}
-      <g class={['node', n.kind, { start: n.page === start, target: n.page === target }]} transform={`translate(${x(n)} ${y(n)})`}>
+      <g class={['node', n.kind, { dim: dim(n.runs), start: n.page === start, target: n.page === target }]} transform={`translate(${x(n)} ${y(n)})`}>
         <title>{nodeTitle(n)}</title>
-        <rect width={W} height={H} rx="8" />
+        <rect width={layout.boxW} height={H} rx="8" />
         {#if n.kind === 'gap'}
           <circle cx="13" cy={H / 2} r="4.5" fill={colors.get(n.runs[0])} />
           <text x="24" y={H / 2 + 4.5}>… {n.gapClicks} tık</text>
         {:else}
           {#each n.runs as r, j (r)}<circle cx={11 + j * 9} cy={H / 2} r="4.5" fill={colors.get(r)} />{/each}
-          <text x={n.runs.length ? 14 + n.runs.length * 9 : 10} y={H / 2 + 4.5}>{short(titles[n.page!], n.runs.length > 1 ? 21 : 24)}</text>
-        {/if}
-        {#if n.outside && n.outside > 0}
-          <rect class="outside" y={H + 5} width={W} height="20" rx="5" />
-          <text class="outside-t" x={W / 2} y={H + 19} text-anchor="middle">+{n.outside} yaklaştıran, ilk 10'un dışında</text>
+          <text x={textX(n)} y={n.outside ? H / 2 - 2 : H / 2 + 4.5}>{label(n)}</text>
+          {#if n.outside}<text class="outside" x={textX(n)} y={H / 2 + 13}>+{n.outside} ilk 10'un dışında</text>{/if}
         {/if}
       </g>
     {/each}
@@ -151,6 +124,8 @@
   .node.rejected text { fill: #5d6b74; font-weight: 500; }
   .node.gap rect { fill: #fff; stroke: #536570; stroke-dasharray: 2 3; }
   .node.gap text { fill: var(--muted); font-style: italic; }
-  .node .outside { fill: none; stroke: #8a9aa3; stroke-dasharray: 3 3; }
-  .node .outside-t { font-size: 10.5px; font-weight: 500; fill: var(--muted); }
+  .node .outside, .node.target .outside { font-size: 10.5px; font-weight: 500; fill: var(--muted); }
+  .hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
+  .edge, .rejected-edge, .node { transition: opacity 0.12s; }
+  .dim { opacity: 0.18; }
 </style>

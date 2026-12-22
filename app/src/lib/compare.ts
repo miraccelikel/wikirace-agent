@@ -1,6 +1,7 @@
 // The Compare screen: the single-task map (columns by true distance to the target) and the result rows.
 // Pure functions; the distances are the ones recorded in the traces (d and dk), so no graph is needed.
 import type { RunId, Trace } from './data/types';
+import { failureOf } from './failure';
 import { chosenIndex } from './watch';
 
 /** Map colours of the (at most three) selected agents: a palette validated all-pairs for colour-vision deficiency. */
@@ -26,12 +27,19 @@ export const TAIL = 3;
 
 export type Shown = { kind: 'page'; step: number } | { kind: 'gap'; clicks: number };
 
-export function shownSteps(t: Trace): Shown[] {
+/** The keep step (where the agent got stuck) stays visible even when it falls into the gap. */
+export function shownSteps(t: Trace, keep: number | null = null): Shown[] {
   const n = t.path.length - 1;
   if (n <= LONG) return t.path.map((_, step) => ({ kind: 'page', step }));
   const out: Shown[] = [];
   for (let s = 0; s <= HEAD; s++) out.push({ kind: 'page', step: s });
-  out.push({ kind: 'gap', clicks: n - TAIL - HEAD });
+  const between = keep !== null && keep > HEAD && keep < n - TAIL ? [keep] : [];
+  let last = HEAD;
+  for (const s of [...between, n - TAIL]) {
+    if (s - last > 1) out.push({ kind: 'gap', clicks: s - last });
+    if (s !== n - TAIL) out.push({ kind: 'page', step: s });
+    last = s;
+  }
   for (let s = n - TAIL; s <= n; s++) out.push({ kind: 'page', step: s });
   return out;
 }
@@ -45,6 +53,8 @@ export interface MapNode {
   d: number; // true distance to the target (the column)
   runs: RunId[]; // agents that visited the page (or whose route the gap box belongs to)
   gapClicks?: number;
+  stuck?: RunId[]; // lost agents that never got closer than here
+  ended?: RunId[]; // lost agents whose game ended here
   outside?: number; // closer links on the page that were not among the ten candidates
   col: number;
   row: number;
@@ -113,12 +123,15 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
   // Visited pages and gap boxes first, so a page visited by one agent and rejected by another stays a visited page.
   const visited = new Set<number>();
   const routeKeys = new Map<RunId, string[]>();
-  for (const { trace } of inputs) for (const s of shownSteps(trace)) if (s.kind === 'page') visited.add(trace.path[s.step]);
+  const shown = new Map(inputs.map((i) => [i.run, shownSteps(i.trace, failureOf(i.trace)?.step)]));
+  for (const { run, trace } of inputs) for (const s of shown.get(run)!) if (s.kind === 'page') visited.add(trace.path[s.step]);
 
   for (const { run, trace } of inputs) {
     let prev: string | null = null;
     let prevD = dist[trace.path[0]];
-    for (const s of shownSteps(trace)) {
+    let gaps = 0;
+    const stuck = failureOf(trace)?.step;
+    for (const s of shown.get(run)!) {
       let key: string;
       if (s.kind === 'page') {
         const v = trace.path[s.step];
@@ -129,9 +142,11 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
         if (p && p.nc !== undefined && p.dk && n.outside === undefined) {
           n.outside = p.nc - p.dk.filter((x) => x === dist[v] - 1).length;
         }
+        if (s.step === stuck) (n.stuck ??= []).push(run);
+        if (!trace.ok && s.step === trace.path.length - 1) (n.ended ??= []).push(run);
         prevD = dist[v];
       } else {
-        key = `g${run}`;
+        key = `g${run}${gaps++ || ''}`;
         add(key, () => ({ key, kind: 'gap', page: null, d: prevD, runs: [run], gapClicks: s.clicks }));
       }
       if (prev) link(prev, key, run);
@@ -139,7 +154,7 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
       prev = key;
     }
     // The proposal the agent did not take at each shown decision (none at an agreement).
-    for (const s of shownSteps(trace)) {
+    for (const s of shown.get(run)!) {
       if (s.kind !== 'page') continue;
       const p = trace.pts[s.step];
       if (!p || p.a === -1) continue;
@@ -227,5 +242,4 @@ export interface BarRow {
   note?: string;
   outcome: Outcome;
   spl: number;
-  highlight: boolean;
 }

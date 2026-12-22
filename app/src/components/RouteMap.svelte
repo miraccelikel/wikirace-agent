@@ -22,6 +22,11 @@
   const only = $derived(pointed ?? focus);
   const dim = (runs: RunId[]) => only !== null && !runs.includes(only);
 
+  /** Second line of a box: where an agent got stuck or lost comes before the count of closer links. */
+  const note = (n: MapNode) =>
+    n.stuck ? 'burada tıkandı' : n.ended ? 'kayıp: oyun burada bitti' : n.outside ? `+${n.outside} ilk 10'un dışında` : '';
+  /** On a page several agents visited, the dots of those the second line is about. */
+  const failed = (n: MapNode) => (n.runs.length > 1 ? (n.stuck ?? n.ended ?? []) : []);
   const textX = (n: MapNode) => (n.runs.length ? 14 + n.runs.length * 9 : 10); // after the agents' dots
   /** The title cut to the characters that fit into its box (about 7 px each at this size). */
   const label = (n: MapNode) => {
@@ -38,7 +43,9 @@
     if (n.kind === 'gap') return `${runName(n.runs[0])}: aradaki ${n.gapClicks} tık gösterilmiyor`;
     const who = n.runs.length ? `Ziyaret eden: ${n.runs.map(runName).join(', ')}` : 'Reddedilen öneri: hiçbir seçili ajan gitmedi';
     const out = n.outside ? ` · +${n.outside} yaklaştıran bağlantı ilk 10'un dışında` : '';
-    return `${titles[n.page!]} · hedefe uzaklık ${n.d} · ${who}${out}`;
+    const stuck = n.stuck ? ` · Burada tıkandı: ${n.stuck.map(runName).join(', ')}` : '';
+    const ended = n.ended ? ` · Oyunu burada kaybetti: ${n.ended.map(runName).join(', ')}` : '';
+    return `${titles[n.page!]} · hedefe uzaklık ${n.d} · ${who}${stuck}${ended}${out}`;
   };
   // Text equivalent of the map: the boxes of each column, nearest-to-start first.
   const columns = $derived(Array.from({ length: map.cols }, (_, c) => ({
@@ -77,7 +84,7 @@
     {/each}
 
     {#each map.nodes as n (n.key)}
-      <g class={['node', n.kind, { dim: dim(n.runs), start: n.page === start, target: n.page === target }]} transform={`translate(${x(n)} ${y(n)})`}>
+      <g class={['node', n.kind, { dim: dim(n.runs), stuck: n.stuck, start: n.page === start, target: n.page === target }]} transform={`translate(${x(n)} ${y(n)})`}>
         <title>{nodeTitle(n)}</title>
         <rect width={layout.boxW} height={H} rx="8" />
         {#if n.kind === 'gap'}
@@ -85,8 +92,9 @@
           <text x="24" y={H / 2 + 4.5}>… {n.gapClicks} tık</text>
         {:else}
           {#each n.runs as r, j (r)}<circle cx={11 + j * 9} cy={H / 2} r="4.5" fill={colors.get(r)} />{/each}
-          <text x={textX(n)} y={n.outside ? H / 2 - 2 : H / 2 + 4.5}>{label(n)}</text>
-          {#if n.outside}<text class="outside" x={textX(n)} y={H / 2 + 13}>+{n.outside} ilk 10'un dışında</text>{/if}
+          <text x={textX(n)} y={note(n) ? H / 2 - 2 : H / 2 + 4.5}>{label(n)}</text>
+          {#each failed(n) as r, j (r)}<circle cx={textX(n) + 4 + j * 9} cy={H / 2 + 9.5} r="3.5" fill={colors.get(r)} />{/each}
+          {#if note(n)}<text class={['outside', { fail: n.stuck || n.ended }]} x={textX(n) + failed(n).length * 9 + (failed(n).length ? 3 : 0)} y={H / 2 + 13}>{note(n)}</text>{/if}
         {/if}
       </g>
     {/each}
@@ -125,6 +133,8 @@
   .node.gap rect { fill: #fff; stroke: #536570; stroke-dasharray: 2 3; }
   .node.gap text { fill: var(--muted); font-style: italic; }
   .node .outside, .node.target .outside { font-size: 10.5px; font-weight: 500; fill: var(--muted); }
+  .node .outside.fail { fill: var(--brick); font-weight: 700; }
+  .node.stuck rect { stroke: var(--brick); stroke-width: 2; fill: #fdf5f1; }
   .hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
   .edge, .rejected-edge, .node { transition: opacity 0.12s; }
   .dim { opacity: 0.18; }

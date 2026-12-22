@@ -3,10 +3,9 @@
   import { OUTCOME_COLORS, OUTCOME_NAMES, type BarRow, type Outcome } from '../lib/compare';
   import { formatNumber } from '../lib/names';
 
-  let { rows, setLabel, source, caption }: { rows: BarRow[]; setLabel: string; source: string; caption: string } = $props();
+  let { rows, setLabel, caption }: { rows: BarRow[]; setLabel: string; caption: string } = $props();
 
   const keys = Object.keys(OUTCOME_NAMES) as (keyof Outcome)[];
-  const anyHighlight = $derived(rows.some((r) => r.highlight));
   const pct = (x: number) => formatNumber(x, 1);
 </script>
 
@@ -17,7 +16,7 @@
   </figcaption>
   <div class="head" aria-hidden="true"><span></span><span>Her 100 görevde</span><span class="spl">SPL</span></div>
   {#each rows as r (r.id)}
-    <div class={['row', { faded: anyHighlight && !r.highlight }]}>
+    <div class="row">
       <div class="name">{r.name}{#if r.note}<small>{r.note}</small>{/if}</div>
       <div class="bar" role="img"
         aria-label={`${r.name}: ${keys.map((k) => `${OUTCOME_NAMES[k]} ${pct(r.outcome[k])}`).join(', ')}`}>
@@ -25,7 +24,7 @@
           {#if r.outcome[k] > 0}
             <span class={['seg', k]} style:flex-grow={r.outcome[k]} style:background={OUTCOME_COLORS[k]}
               title={`${r.name} · ${OUTCOME_NAMES[k]}: ${pct(r.outcome[k])} görev / 100`}>
-              {#if r.outcome[k] >= 7 && !(anyHighlight && !r.highlight)}{pct(r.outcome[k])}{/if}
+              {#if r.outcome[k] >= 7}{pct(r.outcome[k])}{/if}
             </span>
           {/if}
         {/each}
@@ -33,7 +32,6 @@
       <div class="spl">{formatNumber(r.spl, 3)}</div>
     </div>
   {/each}
-  <p class="src">Kaynak: {source}</p>
   <details>
     <summary>Tablo olarak göster</summary>
     <table>
@@ -60,9 +58,6 @@
   .head, .row { display: grid; grid-template-columns: 13rem minmax(0, 1fr) 4rem; gap: 0.8rem; align-items: center; }
   .head { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; margin-bottom: 0.2rem; }
   .row { padding: 0.3rem 0; }
-  .bar { transition: opacity 0.15s; }
-  .row.faded .bar { opacity: 0.4; }
-  .row.faded .name, .row.faded .spl { font-weight: 500; color: var(--muted); }
   .name { font-weight: 600; font-size: 0.92rem; display: flex; flex-direction: column; }
   .name small { font-weight: 400; color: var(--muted); font-size: 0.76rem; }
   .bar { display: flex; gap: 2px; height: 26px; }
@@ -73,8 +68,7 @@
   .seg.longer { color: var(--navy); }
   .spl { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
   .head .spl { font-weight: 700; }
-  .src { color: var(--muted); font-size: 0.78rem; margin: 0.4rem 0 0.2rem; }
-  details { font-size: 0.85rem; }
+  details { font-size: 0.85rem; margin-top: 0.5rem; }
   summary { cursor: pointer; color: var(--teal); font-weight: 600; }
   table { border-collapse: collapse; margin-top: 0.5rem; width: 100%; }
   caption { text-align: left; color: var(--muted); font-size: 0.78rem; padding-bottom: 0.3rem; }

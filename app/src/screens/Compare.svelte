@@ -1,16 +1,17 @@
 <script lang="ts">
-  // Compare: the single-task map of up to three agents, their routes, and the recorded results of every agent.
+  // Compare: the single-task map of up to three agents and their routes.
   import { untrack } from 'svelte';
-  import ResultBars from '../components/ResultBars.svelte';
+  import Failure from '../components/Failure.svelte';
   import RouteChain from '../components/RouteChain.svelte';
   import RouteMap from '../components/RouteMap.svelte';
   import TaskPicker from '../components/TaskPicker.svelte';
   import { data } from '../lib/data';
-  import type { Route, Routes, RunId, Summary, Task, Trace } from '../lib/data/types';
+  import type { Route, Routes, RunId, Task, Trace } from '../lib/data/types';
   import {
-    assignSlots, buildMap, HEAD, MAX_SELECTED, outcome, OUTCOME_COLORS, OUTCOME_NAMES, recordedDistances, SLOT_COLORS, TAIL, type BarRow,
+    assignSlots, buildMap, HEAD, MAX_SELECTED, recordedDistances, SLOT_COLORS, TAIL,
   } from '../lib/compare';
-  import { FAMILY_NAMES, formatNumber, REASON_NAMES, RUNS, runName, SET_NAMES, type Family } from '../lib/names';
+  import { failureOf, type Failure as FailureInfo } from '../lib/failure';
+  import { REASON_NAMES, RUNS, runName } from '../lib/names';
   import { href, router } from '../lib/router.svelte';
 
   let { task, agents }: { task: number | null; agents: string | null } = $props();
@@ -31,14 +32,12 @@
 
   let titles = $state<string[] | null>(null);
   let tasks = $state<Task[] | null>(null);
-  let summary = $state<Summary | null>(null);
   let error = $state<string | null>(null);
   $effect(() => {
-    Promise.all([data.titles(), data.tasks(), data.results()])
-      .then(([t, ts, s]) => {
+    Promise.all([data.titles(), data.tasks()])
+      .then(([t, ts]) => {
         titles = t;
         tasks = ts;
-        summary = s;
       })
       .catch((e) => (error = String(e)));
   });
@@ -87,40 +86,12 @@
     router.go('karsilastir', task, { ajanlar: next.join(',') });
   }
 
-  // Results: selection set (six agent families), final test (two agents).
-  const FAMILY_ORDER: Family[] = ['ranker', 'supervised', 'extra_label', 'tree', 'dagger', 'ppo'];
-  const selectedFamilies = $derived(new Set(selected.map((r) => RUNS[r].family)));
-  const selectionRows = $derived.by((): BarRow[] => {
-    if (!summary) return [];
-    const codeOf = new Map(Object.entries(summary.selection.families).map(([code, fam]) => [fam, code]));
-    return FAMILY_ORDER.flatMap((fam) => {
-      const a = summary!.selection.agents[codeOf.get(fam) ?? ''];
-      if (!a) return [];
-      const seeds = a.games / summary!.selection.tasks;
-      return [{
-        id: fam, name: FAMILY_NAMES[fam], note: seeds > 1 ? `${seeds} tohum · ${a.games.toLocaleString('tr-TR')} oyun` : undefined,
-        outcome: outcome(a.all_games.optimal, a.all_games.within1, a.win_rate), spl: a.spl, highlight: selectedFamilies.has(fam),
-      }];
-    });
-  });
-  const finalRows = $derived.by((): BarRow[] => {
-    if (!summary) return [];
-    const p = summary.final_test.policies;
-    return [
-      { id: 'ranker', name: FAMILY_NAMES.ranker, outcome: outcome(p.ranker.optimal, p.ranker.within1, p.ranker.success),
-        spl: p.ranker.spl, highlight: selectedFamilies.has('ranker') },
-      { id: 'ppo', name: FAMILY_NAMES.ppo, note: `${p.ppo.runs} tohum ortalaması`, outcome: outcome(p.ppo.optimal, p.ppo.within1, p.ppo.success),
-        spl: p.ppo.spl, highlight: selectedFamilies.has('ppo') },
-    ];
-  });
   let pointed = $state<RunId | null>(null); // the route row under the pointer, singled out on the map
-  const src = (key: string) => summary ? `${summary.sources[key].path.split('/').slice(-3).join('/')} (SHA-256 ${summary.sources[key].sha256.slice(0, 12)}…)` : '';
-  const n = (x: number) => x.toLocaleString('tr-TR');
 </script>
 
 {#if error}
   <p class="card error" role="alert">Veri yüklenemedi: {error}</p>
-{:else if !titles || !tasks || !summary}
+{:else if !titles || !tasks}
   <p class="loading" role="status">Yükleniyor…</p>
 {:else}
   {#if task === null || !current}
@@ -158,33 +129,13 @@
         <p class="loading" role="status">Harita hazırlanıyor…</p>
       {/if}
       <ul class="routes">
-        {#each shown as r (r)}{@render routeRow(r, routes?.[r] ?? null, current.id, titles)}{/each}
+        {#each shown as r (r)}{@render routeRow(r, routes?.[r] ?? null, current.id, titles, traces[r] ? failureOf(traces[r]) : null)}{/each}
       </ul>
     </section>
   {/if}
-
-  <section class="card results" aria-label="Sonuçlar">
-    <h2>Her 100 görevde ne oluyor?</h2>
-    <p class="lead">Ajanların bütün oyunları dört sonuca ayrılır: en kısa yolla galibiyet, bir tık fazlasıyla galibiyet, daha uzun
-      galibiyet ve kayıp. SPL kazanılan oyunda en kısa yol ÷ tık sayısıdır, kayıpta 0. Seçili ajanlar koyu, ötekiler soluk;
-      soluk çubukların sayıları üzerine gelince ve tabloda.</p>
-    <div class="legend bars-legend">
-      {#each Object.entries(OUTCOME_NAMES) as [k, label] (k)}
-        <span><i class="sw" style:background={OUTCOME_COLORS[k as keyof typeof OUTCOME_COLORS]}></i>{label}</span>
-      {/each}
-    </div>
-    <ResultBars rows={selectionRows} setLabel={SET_NAMES.selection}
-      caption={`${n(summary.selection.tasks)} görev`}
-      source={`${summary.documents.selection} · ${src('selection')}`} />
-    <div class="final">
-      <ResultBars rows={finalRows} setLabel={SET_NAMES.final_test}
-        caption={`${n(summary.final_test.tasks)} görev · yalnız iki ajan ölçüldü`}
-        source={`${summary.documents.final_test} · ${src('final_decision')}`} />
-    </div>
-  </section>
 {/if}
 
-{#snippet routeRow(r: RunId, route: Route | null, id: number, names: string[])}
+{#snippet routeRow(r: RunId, route: Route | null, id: number, names: string[], failure: FailureInfo | null)}
   <li onpointerenter={() => (pointed = r)} onpointerleave={() => (pointed = null)}>
     <div class="who"><i class="dot" style:background={colors.get(r)}></i>{runName(r)}
       {#if !route}<span class="muted">kayıt yok</span>
@@ -192,7 +143,8 @@
       {:else}<span class="loss">{REASON_NAMES[route[2]]}</span>{/if}
       <a class="watch" href={href('izle', id, { run: r })}>Kararlarını izle</a>
     </div>
-    {#if route}<RouteChain path={route[0]} titles={names} head={HEAD + 1} tail={TAIL + 1} />{/if}
+    {#if route}<RouteChain path={route[0]} titles={names} head={HEAD + 1} tail={TAIL + 1} stuck={failure?.step} />{/if}
+    {#if failure}<Failure {failure} titles={names} />{/if}
   </li>
 {/snippet}
 
@@ -238,8 +190,4 @@
   .loss { color: var(--brick); }
   .muted { color: var(--muted); font-weight: 400; }
   .watch { margin-left: auto; font-weight: 500; font-size: 0.86rem; }
-  .results { padding: 1.2rem 1.4rem; margin-top: 1rem; }
-  .results h2 { margin: 0 0 0.3rem; font-size: 1.35rem; }
-  .lead { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.9rem; max-width: 80ch; }
-  .final { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 </style>

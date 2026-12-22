@@ -18,3 +18,19 @@ export function groupRoutes(routes: Routes, runs: RunId[]): RouteGroup[] {
   }
   return out;
 }
+
+export type ChainPart = { step: number } | { hidden: number };
+
+/** Steps of a route shown as text: the first head, the last tail and, when it falls between them, the kept step. */
+export function chainParts(length: number, head: number, tail: number, keep: number | null = null): ChainPart[] {
+  const steps = Array.from({ length }, (_, i) => i);
+  if (length <= head + tail + 1) return steps.map((step) => ({ step }));
+  const out: ChainPart[] = [];
+  let last = -1;
+  for (const step of steps.filter((i) => i < head || i >= length - tail || i === keep)) {
+    if (step > last + 1) out.push({ hidden: step - last - 1 });
+    out.push({ step });
+    last = step;
+  }
+  return out;
+}

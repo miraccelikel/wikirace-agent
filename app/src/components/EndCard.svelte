@@ -8,7 +8,9 @@
   import { formatNumber, REASON_NAMES, runsName } from '../lib/names';
   import { href } from '../lib/router.svelte';
   import { groupRoutes, type RouteGroup } from '../lib/routes';
+  import { failureOf, type Failure as FailureInfo } from '../lib/failure';
   import Duel from './Duel.svelte';
+  import Failure from './Failure.svelte';
   import RouteChain from './RouteChain.svelte';
 
   let { task, path, status, titles, seconds, opponent = $bindable() }: {
@@ -30,6 +32,19 @@
     bestState = 'idle';
     data.startDistance(t.id).then((d) => (d0 = d)).catch(() => {});
     data.routes(t.id).then((r) => (routes = r)).catch(() => (failed = true));
+  });
+
+  // Lost agent games are read whole, to say where they got stuck.
+  let lost = $state<Partial<Record<RunId, FailureInfo | null>>>({});
+  $effect(() => {
+    const t = task;
+    lost = {};
+    for (const run of agentRuns) {
+      if (!routes?.[run] || routes[run][1]) continue;
+      data.trace(run, t.id).then((tr) => {
+        if (task === t) lost = { ...lost, [run]: failureOf(tr) };
+      }).catch(() => {});
+    }
   });
 
   let best = $state<number[] | null>(null);
@@ -96,7 +111,8 @@
         <div class="row">
           {#if r}
             <div class="who">{runsName(runs)} <span class={['res', { bad: !r[1] }]}>{r[1] ? `${r[3]} tık` : REASON_NAMES[r[2]]}</span></div>
-            <RouteChain path={r[0]} {titles} />
+            <RouteChain path={r[0]} {titles} stuck={lost[runs[0]]?.step} />
+            {#if lost[runs[0]]}<Failure failure={lost[runs[0]]!} {titles} brief />{/if}
           {:else}
             <div class="who">{runsName(runs)} <span class="res">kayıt yok</span></div>
           {/if}

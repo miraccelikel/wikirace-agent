@@ -41,9 +41,9 @@ export const PROPOSALS = { ranker: 'Sıralayıcının önerisi', bilge: "Bilge'n
 
 export const REASON_NAMES: Record<Reason, string> = {
   reached: 'Hedefe ulaştı',
-  budget: '100 tıkta kayıp',
-  dead_end: 'Çıkmaz sayfada kayıp',
-  no_options: 'Başlangıçta bağlantı yok',
+  budget: 'Başarısız: 100 tıkta ulaşamadı',
+  dead_end: 'Başarısız: çıkmaz sayfada kaldı',
+  no_options: 'Başarısız: başlangıçta bağlantı yok',
 };
 
 /** Where a graph link that is not in the visible text comes from (OTHER_KINDS in src/wikirace/export/content.py). */

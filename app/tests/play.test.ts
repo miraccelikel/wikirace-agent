@@ -54,6 +54,7 @@ describe('routes and names', () => {
   it('parses hashes', () => {
     expect(parseHash('#/izle/1522?run=ppo1')).toMatchObject({ screen: 'izle', task: 1522 });
     expect(parseHash('#/izle/1522?run=ppo1').params.get('run')).toBe('ppo1');
+    expect(parseHash('#/sonuclar')).toMatchObject({ screen: 'sonuclar', task: null });
     expect(parseHash('')).toMatchObject({ screen: 'oyna', task: null });
   });
   it('never shows code names', () => {

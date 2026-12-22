@@ -1,12 +1,14 @@
 <script lang="ts">
   // Watch: a recorded game step by step, with the ten candidates and the agent's decision at every page.
   import { untrack } from 'svelte';
+  import Failure from '../components/Failure.svelte';
   import Mind from '../components/Mind.svelte';
   import TaskPicker from '../components/TaskPicker.svelte';
   import WatchArticle from '../components/WatchArticle.svelte';
   import { firstSentence } from '../lib/article';
   import { data } from '../lib/data';
   import type { Page, Routes, RunId, Task, Trace } from '../lib/data/types';
+  import { failureOf } from '../lib/failure';
   import { BUDGET } from '../lib/game';
   import { FAMILY_NAMES, formatNumber, REASON_NAMES, RUNS, runName, type Family } from '../lib/names';
   import { href, router } from '../lib/router.svelte';
@@ -121,9 +123,10 @@
     if (!routes) return [];
     return ALL_RUNS.filter((r) => r !== run).map((r) => ({ run: r, route: routes![r] ?? null }));
   });
+  const failure = $derived(trace ? failureOf(trace) : null);
   const stepLabel = $derived(done
     ? `Son sayfa · ${trace?.clicks} tık`
-    : `Adım ${step + 1} / ${last} · ${trace && step < trace.pts.length ? 'karar' : 'otomatik tık'}`);
+    : `Adım ${step + 1} / ${last} · ${trace && step < trace.pts.length ? 'karar' : 'otomatik tık'}${failure?.step === step ? ' · burada tıkandı' : ''}`);
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -153,6 +156,10 @@
           <button class={{ on: r === run }} aria-pressed={r === run} onclick={() => pick(r)}>{RUNS[r].seed}</button>
         {/each}
       </div>
+    {/if}
+    {#if trace}
+      <span class={['result', { bad: !trace.ok }]}>{trace.ok ? `Başarılı: ${trace.clicks} tık` : REASON_NAMES[trace.why]}</span>
+      {#if failure && failure.step !== step}<button class="btn" onclick={() => go(failure.step)}>Tıkandığı adıma git</button>{/if}
     {/if}
     <span class="set">Görev #{current.id} · seçim kümesi</span>
     <a class="other" href={href('izle')}>Başka görev seç</a>
@@ -191,11 +198,12 @@
         </aside>
       {:else}
         <aside class="card summary" aria-label="Oyun özeti" aria-live="polite">
-          <div class="eyebrow">{trace.ok ? 'Hedefe ulaşıldı' : 'Oyun bitti'}</div>
+          <div class={['eyebrow', { fail: !trace.ok }]}>{trace.ok ? 'Hedefe ulaşıldı' : 'Hedefe ulaşılamadı'}</div>
           <h2>{trace.ok ? `${trace.clicks} tık · en kısa yol ${d0 ?? 'kayıt yok'}` : REASON_NAMES[trace.why]}</h2>
           {#if trace.ok && trace.pts.length < trace.clicks}
             <p class="note">Son sayfada hedefin bağlantısı vardı; ajan onu kendiliğinden tıkladı.</p>
           {/if}
+          {#if failure}<Failure {failure} {titles} />{/if}
           <dl class="nums">
             <div><dt>Tık</dt><dd>{trace.clicks}</dd></div>
             <div><dt>En kısa yol</dt><dd>{d0 ?? 'kayıt yok'}</dd></div>
@@ -231,7 +239,7 @@
           {:else}
             <li>
               {#if i > 0}<span class={['edge', edgeKind(trace, i - 1)]}>→ {EDGE_NAMES[edgeKind(trace, i - 1)]}</span>{/if}
-              <button class={['node', { now: i === step, past: i < step }]} onclick={() => go(i)} aria-current={i === step ? 'step' : undefined}>
+              <button class={['node', { now: i === step, past: i < step, stuck: i === failure?.step }]} onclick={() => go(i)} aria-current={i === step ? 'step' : undefined}>
                 {titles[trace.path[i]]}{#if showD || done}{#if i < trace.pts.length && trace.pts[i].d !== undefined}
                   <small>d {trace.pts[i].d}</small>{:else if i === last && trace.ok}<small>d 0</small>{/if}{/if}
               </button>
@@ -273,6 +281,9 @@
   .layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
   .summary { padding: 1.3rem; }
   .summary .eyebrow { color: var(--teal); }
+  .summary .eyebrow.fail { color: var(--brick); }
+  .result { font-weight: 600; font-size: 0.88rem; padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--teal-soft); color: #0b4f49; }
+  .result.bad { background: var(--brick-soft); color: #8a3517; }
   .summary h2 { margin: 0.3rem 0 0.4rem; font-size: 1.4rem; }
   .note { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.9rem; }
   .summary h3 { font-family: var(--sans); font-size: 0.9rem; margin: 1.1rem 0 0.4rem; }
@@ -297,6 +308,7 @@
   .node { border: none; border-radius: 999px; padding: 0.4rem 0.75rem; font-size: 0.86rem; font-weight: 600; background: #f1f4f6; color: var(--muted); }
   .node.past { background: var(--teal-soft); color: #0b4f49; }
   .node.now { background: var(--navy); color: #fff; }
+  .node.stuck { box-shadow: 0 0 0 2px var(--brick); }
   .node small { font-size: 0.7rem; margin-left: 0.3rem; }
   .gap { color: var(--muted); }
   .slider { flex: 1 1 100%; }

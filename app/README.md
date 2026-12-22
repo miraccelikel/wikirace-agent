@@ -2,15 +2,17 @@
 
 [English below](#wikirace-presentation-app)
 
-Türkçe Vikipedi'de bağlantıdan bağlantıya hedefe ulaşma oyunu ve projedeki ajanların kayıtlı kararları. Üç ekran:
+Türkçe Vikipedi'de bağlantıdan bağlantıya hedefe ulaşma oyunu ve projedeki ajanların kayıtlı kararları. Dört ekran:
 
 - **Oyna:** seçim kümesinden bir görev seç, yalnız sayfadaki bağlantılara tıklayarak hedefe ulaş. Oyun bitince rotan
   en kısa yolun uzunluğuyla ve ajanların aynı görevdeki rotalarıyla karşılaştırılır; istersen bir en kısa yol gösterilir. Seçtiğin rakip ajanın hamleleri de
   yalnız o zaman açılır ve seninkilerle adım adım yan yana gelir.
 - **İzle:** bir ajanın kayıtlı oyunu adım adım; her sayfada sıralayıcının 10 adayı, Bilge benzerliği ve verilen karar.
   "Oynat" düğmesi oyunu kendiliğinden ilerletir.
-- **Karşılaştır:** en çok üç ajanın rotası hedefe uzaklığa göre dizilmiş bir haritada; bütün ajanların kayıtlı sonuçları
-  (seçim kümesi ve nihai test).
+- **Karşılaştır:** en çok üç ajanın aynı görevdeki rotası, hedefe uzaklığa göre dizilmiş bir haritada. Kaybeden ajanın
+  hedefe en çok yaklaştığı ve bir daha geçemediği sayfa işaretlenir; oradan neden ilerleyemediği kayıttan sayılır.
+- **Sonuçlar:** bütün ajanların kayıtlı sonuçları (seçim kümesi ve nihai test). Kaynak dosyaların yolu ve karması
+  `public/data/results/summary.json.gz` içindedir.
 
 Uygulama sunucusuzdur. Tarayıcı yalnız `public/data` altındaki gzip'li dosyaları okur; canlı Vikipedi, analitik, çerez
 ya da sunucuya gönderilen oyun kaydı yoktur. Ekrandaki her sayı bu dosyalardan gelir; dosyalar mevcut kayıtlardan
@@ -95,15 +97,18 @@ License 1.1 ile yerel olarak gelir; lisansları `src/assets/fonts/` altındadır
 # Wikirace presentation app
 
 The Wikirace game on Turkish Wikipedia (reach the target page by following links) and the recorded decisions of the
-project's agents. Three screens:
+project's agents. Four screens:
 
 - **Oyna (Play):** pick a selection-set task and reach the target by clicking links on the page only. When the game
   ends, your route is compared with the shortest path length and the agents' routes on the same task; one shortest route
   is shown on request. The moves of the opponent you picked are revealed only then, step by step next to yours.
 - **İzle (Watch):** a recorded agent game step by step: on every page the ranker's ten candidates, the Bilge similarity
   and the decision. The "Oynat" (play) button advances the game by itself.
-- **Karşılaştır (Compare):** the routes of up to three agents on a map ordered by distance to the target, and the
-  recorded results of every agent (selection set and final test).
+- **Karşılaştır (Compare):** the routes of up to three agents on the same task, on a map ordered by distance to the
+  target. For a lost game the page where the agent came closest and never got past is marked, with the reasons counted
+  from the record.
+- **Sonuçlar (Results):** the recorded results of every agent (selection set and final test). The paths and hashes of
+  the source files are in `public/data/results/summary.json.gz`.
 
 The app has no server. The browser reads only the gzipped files under `public/data`. There is no live Wikipedia, no
 analytics, no cookies and no game data sent anywhere. Every number on screen comes from these files, which are

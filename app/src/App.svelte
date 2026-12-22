@@ -2,15 +2,17 @@
   import { href, router, type Screen } from './lib/router.svelte';
   import Play from './screens/Play.svelte';
   import Compare from './screens/Compare.svelte';
+  import Results from './screens/Results.svelte';
   import Watch from './screens/Watch.svelte';
 
   const tabs: { screen: Screen; label: string }[] = [
     { screen: 'oyna', label: 'Oyna' },
     { screen: 'izle', label: 'İzle' },
     { screen: 'karsilastir', label: 'Karşılaştır' },
+    { screen: 'sonuclar', label: 'Sonuçlar' },
   ];
   const route = $derived(router.current);
-  const NAMES: Record<Screen, string> = { oyna: 'Oyna', izle: 'İzle', karsilastir: 'Karşılaştır' };
+  const NAMES: Record<Screen, string> = { oyna: 'Oyna', izle: 'İzle', karsilastir: 'Karşılaştır', sonuclar: 'Sonuçlar' };
   $effect(() => {
     document.title = `${NAMES[route.screen]}${route.task === null ? '' : ` · görev #${route.task}`} · Wikirace`;
   });
@@ -26,7 +28,7 @@
   <nav aria-label="Ekranlar">
     {#each tabs as t (t.screen)}
       <a class={['tab', { active: route.screen === t.screen }]} aria-current={route.screen === t.screen ? 'page' : undefined}
-        href={href(t.screen, t.screen === 'oyna' ? null : route.task)}>{t.label}</a>
+        href={href(t.screen, t.screen === 'oyna' || t.screen === 'sonuclar' ? null : route.task)}>{t.label}</a>
     {/each}
   </nav>
 </header>
@@ -36,6 +38,8 @@
     <Play task={route.task} />
   {:else if route.screen === 'izle'}
     <Watch task={route.task} run={route.params.get('run')} step={route.params.get('adim')} />
+  {:else if route.screen === 'sonuclar'}
+    <Results />
   {:else}
     <Compare task={route.task} agents={route.params.get('ajanlar')} />
   {/if}

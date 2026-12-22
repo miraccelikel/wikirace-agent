@@ -8,9 +8,11 @@
   import { data } from '../lib/data';
   import type { RunId, Task, Trace } from '../lib/data/types';
   import { duelRows, firstSplit, missedTargets, moveCounts, MOVE_NAMES, verdict, winnerOf, type Cell, type Distances } from '../lib/duel';
+  import { failureOf } from '../lib/failure';
   import { bfs } from '../lib/graph';
   import { runName, RUNS } from '../lib/names';
   import { href } from '../lib/router.svelte';
+  import Failure from './Failure.svelte';
 
   let { task, path, won, titles, run = $bindable() }: {
     task: Task; path: number[]; won: boolean; titles: string[]; run: RunId;
@@ -53,6 +55,7 @@
   const missed = $derived(missedTargets(path, task.target, dist));
   const winner = $derived(trace ? winnerOf(won, path.length - 1, trace.ok, trace.clicks) : null);
   const counts = $derived(trace ? { you: moveCounts(path, dist), agent: moveCounts(trace.path, dist) } : null);
+  const failure = $derived(trace ? failureOf(trace) : null);
   const name = $derived(runName(run));
 </script>
 
@@ -78,6 +81,7 @@
     <p class="note" role="status">Ajanın oyunu yükleniyor…</p>
   {:else}
     <p class={['verdict', winner]}>{verdict(winner, won, path.length - 1, trace.ok, trace.clicks, name)}</p>
+    {#if failure}<Failure {failure} {titles} />{/if}
     <ul class="moments">
       {#if split}
         <li>İlk ayrılık <b>{titles[split.page]}</b> sayfasında: sen <b>{titles[split.you]}</b>, ajan <b>{titles[split.agent]}</b> bağlantısını seçti.

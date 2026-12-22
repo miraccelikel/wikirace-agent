@@ -5,7 +5,8 @@
 Türkçe Vikipedi'de bağlantıdan bağlantıya hedefe ulaşma oyunu ve projedeki ajanların kayıtlı kararları. Üç ekran:
 
 - **Oyna:** seçim kümesinden bir görev seç, yalnız sayfadaki bağlantılara tıklayarak hedefe ulaş. Oyun bitince rotan
-  en kısa yolun uzunluğuyla ve ajanların aynı görevdeki rotalarıyla karşılaştırılır; istersen bir en kısa yol gösterilir.
+  en kısa yolun uzunluğuyla ve ajanların aynı görevdeki rotalarıyla karşılaştırılır; istersen bir en kısa yol gösterilir. Seçtiğin rakip ajanın hamleleri de
+  yalnız o zaman açılır ve seninkilerle adım adım yan yana gelir.
 - **İzle:** bir ajanın kayıtlı oyunu adım adım; her sayfada sıralayıcının 10 adayı, Bilge benzerliği ve verilen karar.
   "Oynat" düğmesi oyunu kendiliğinden ilerletir.
 - **Karşılaştır:** en çok üç ajanın rotası hedefe uzaklığa göre dizilmiş bir haritada; bütün ajanların kayıtlı sonuçları
@@ -78,8 +79,8 @@ depolarda Pages ücretli plan ister.
 - İlk açılış yaklaşık 550 KB (JS, CSS, yazı tipleri, başlıklar, görev listesi). Sayfa geçişi bir içerik
   parçası (ortalama ~100 KB, en çok ~400 KB) ve bir bilgi kutusu parçası (~10 KB) indirir; aynı parçadaki sayfalar
   bellekten gelir. İmleç bir bağlantının üstünde durunca o sayfa önden yüklenir.
-- Karşılaştırma haritası uzaklıkları ajan kayıtlarından okur. 2,7 MB'lık graf yalnız "Bir en kısa yolu göster"
-  düğmesine basılınca iner.
+- Karşılaştırma haritası uzaklıkları ajan kayıtlarından okur. 2,7 MB'lık graf yalnız "Bir en kısa yolu göster" ya da
+  "Her adımda kaç tık kaldığını göster" düğmesine basılınca iner.
 - Boş önbellekle, `npm run preview` üzerinde ölçülen süreler (ilk açılış / sayfa geçişi / harita): 9 Mbps'te
   0,9 sn / 0,2-0,5 sn / 1,2 sn; 1,6 Mbps'te 3,3 sn / 0,6-1,9 sn / 4,7 sn.
 
@@ -98,7 +99,7 @@ project's agents. Three screens:
 
 - **Oyna (Play):** pick a selection-set task and reach the target by clicking links on the page only. When the game
   ends, your route is compared with the shortest path length and the agents' routes on the same task; one shortest route
-  is shown on request.
+  is shown on request. The moves of the opponent you picked are revealed only then, step by step next to yours.
 - **İzle (Watch):** a recorded agent game step by step: on every page the ranker's ten candidates, the Bilge similarity
   and the decision. The "Oynat" (play) button advances the game by itself.
 - **Karşılaştır (Compare):** the routes of up to three agents on a map ordered by distance to the target, and the
@@ -172,7 +173,8 @@ on a private repository needs a paid plan.
   shard (about 100 KB on average, at most about 400 KB) and one infobox shard (about 10 KB); pages in the same shard
   come from memory. Resting the pointer on a link loads its page ahead of the click.
 - The comparison map reads distances from the agents' records. The 2.7 MB graph is downloaded only when "Bir en kısa
-  yolu göster" (show a shortest route) is pressed.
+  yolu göster" (show a shortest route) or "Her adımda kaç tık kaldığını göster" (show the distance at every step) is
+  pressed.
 - Times measured with an empty cache on `npm run preview` (first load / page change / map): 0.9 s / 0.2-0.5 s / 1.2 s at
   9 Mbps; 3.3 s / 0.6-1.9 s / 4.7 s at 1.6 Mbps.
 

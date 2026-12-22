@@ -23,7 +23,8 @@
   <div class="text">
     <h1 id="intro-title">Bağlantıdan bağlantıya, hedefe</h1>
     <p>Bir Vikipedi maddesinden başla, yalnız sayfadaki bağlantılara tıklayarak hedef maddeye ulaş. Aynı oyunu yapay zekâ
-      ajanları da oynadı: onlar da hedefe kaç tık kaldığını görmeden karar verdi.
+      ajanları da oynadı: onlar da hedefe kaç tık kaldığını görmeden karar verdi. Oyunun bitince
+      rotan rakibinkiyle adım adım yan yana gelir.
       {#if agent}PPO ajanının nihai testteki başarı oranı %{percent(agent.success)} ({agent.tasks.toLocaleString('tr-TR')} görev).{/if}</p>
     <p class="ways">
       <a href={href('izle', 1522, { run: 'ppo1' })}>Bir ajanın oyununu izle</a>

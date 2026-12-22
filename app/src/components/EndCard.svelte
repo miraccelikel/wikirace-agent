@@ -8,10 +8,11 @@
   import { formatNumber, REASON_NAMES, runsName } from '../lib/names';
   import { href } from '../lib/router.svelte';
   import { groupRoutes, type RouteGroup } from '../lib/routes';
+  import Duel from './Duel.svelte';
   import RouteChain from './RouteChain.svelte';
 
-  let { task, path, status, titles, seconds }: {
-    task: Task; path: number[]; status: Status; titles: string[]; seconds: number;
+  let { task, path, status, titles, seconds, opponent = $bindable() }: {
+    task: Task; path: number[]; status: Status; titles: string[]; seconds: number; opponent: RunId;
   } = $props();
 
   const clicks = $derived(path.length - 1);
@@ -52,7 +53,7 @@
   const time = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
 </script>
 
-<section class={['card end', { lost: !won }]} aria-live="polite">
+<section class={['card end', { lost: !won }]}>
   <p class="eyebrow">Oyun bitti · görev #{task.id} · seçim kümesi</p>
   <h2 bind:this={heading} tabindex="-1">{headline}</h2>
 
@@ -63,6 +64,8 @@
     <div><dt>Süre</dt><dd>{time}</dd></div>
   </dl>
   <p class="spl-note">SPL: kazanılan oyunda en kısa yol ÷ tık sayısı (en çok 1), kayıpta 0.</p>
+
+  <Duel {task} {path} {won} {titles} bind:run={opponent} />
 
   <h3>Rotalar</h3>
   <div class="routes">
@@ -102,7 +105,7 @@
 
   <div class="actions">
     <a class="btn" href={href('karsilastir', task.id)}>Haritada karşılaştır</a>
-    <a class="btn" href={href('izle', task.id, { run: 'ppo0' })}>PPO'nun kararlarını izle</a>
+    <a class="btn" href={href('izle', task.id, { run: opponent })}>Rakibin kararlarını izle</a>
     <a class="btn primary" href={href('oyna')}>Yeni görev</a>
   </div>
 </section>

@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  import type { RunId } from '../lib/data/types';
+
+  let chosen: RunId = 'ppo0'; // the opponent stays the same from game to game
+</script>
+
 <script lang="ts">
   import Article from '../components/Article.svelte';
   import EndCard from '../components/EndCard.svelte';
@@ -8,6 +14,7 @@
   import { pageLinks } from '../lib/data/source';
   import type { Page, Task } from '../lib/data/types';
   import { BUDGET, PlayerGame, type Status } from '../lib/game';
+  import { runName, RUNS } from '../lib/names';
   import { href } from '../lib/router.svelte';
   import { untrack } from 'svelte';
 
@@ -27,6 +34,12 @@
   });
 
   const current = $derived(tasks && task !== null ? (tasks[task] ?? null) : null);
+
+  // The recorded agent game the player's is compared with once it is over; nothing of it is loaded before.
+  let opponent = $state<RunId>(chosen);
+  $effect(() => {
+    chosen = opponent;
+  });
 
   let game: PlayerGame | null = null;
   let path = $state<number[]>([]);
@@ -143,7 +156,7 @@
   <div class="layout">
     <div class="main">
       {#if status !== 'playing'}
-        <EndCard task={current} {path} {status} {titles} {seconds} />
+        <EndCard task={current} {path} {status} {titles} {seconds} bind:opponent />
       {/if}
       {#if page}
         <Article {page} {titles} {visited} playing={status === 'playing' && !loading} onfollow={follow} onintent={prefetch} />
@@ -161,6 +174,15 @@
           {/each}
         </ol>
       </section>
+      {#if status === 'playing'}
+        <section class="card panel">
+          <h2>Rakibin</h2>
+          <select class="opponent" aria-label="Rakip ajan" bind:value={opponent}>
+            {#each Object.keys(RUNS) as r (r)}<option value={r}>{runName(r as RunId)}</option>{/each}
+          </select>
+          <p class="hidden-note">Aynı görevi aynı kurallarla oynadı. Hamleleri oyun bitince açılır.</p>
+        </section>
+      {/if}
       <section class="card panel rules">
         <h2>Kurallar</h2>
         <ul>
@@ -202,6 +224,8 @@
   .route li { display: flex; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
   .route li.now { font-weight: 600; color: var(--teal); }
   .route .i { color: var(--muted); min-width: 1.6rem; font-variant-numeric: tabular-nums; }
+  .opponent { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.6rem; background: #fff; color: var(--ink); }
+  .hidden-note { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--muted); }
   .rules ul { margin: 0 0 0.6rem; padding-left: 1.1rem; font-size: 0.88rem; }
   .rules li { margin-bottom: 0.3rem; }
   @media (max-width: 1023px) {

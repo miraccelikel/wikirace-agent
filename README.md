@@ -21,6 +21,22 @@ and evolved into the navigation question. The full story: [project overview](doc
 [reading guide](docs/README.md). The detailed reports are in Turkish; the overview, the guide and the headline
 reports have English versions.
 
+## The app
+
+Play a task yourself, watch an agent decide step by step, or put several agents on one map. The interface is in Turkish;
+[how to run it](app/README.md).
+
+**Play:** get from "Işık" (light) to "Buğday" (wheat) by clicking links only.
+
+![Play screen: a Wikipedia-style article with the target, click counter, hint and opponent](docs/images/app-play.png)
+
+**Compare:** the same task played by two agents. Each column is one click closer to the target; the dashed green line is a
+shortest route.
+
+![Compare screen: a map with the routes of two agents and a shortest route, and the distance after every click](docs/images/app-compare.png)
+
+Article text in the first picture: Turkish Wikipedia, ["Işık"](https://tr.wikipedia.org/wiki/I%C5%9F%C4%B1k), CC BY-SA 4.0.
+
 ## Repository layout
 
 | Folder | Contents |

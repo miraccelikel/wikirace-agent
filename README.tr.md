@@ -19,6 +19,21 @@ Proje bilgi maliyetli bir ajanla başladı (bir bağlantının giriş metnine g�
 ve navigasyon sorusuna evrildi. Hikâyenin tamamı: [proje özeti](docs/proje-ozeti.md) · bütün belgeler:
 [okuma rehberi](docs/README.tr.md).
 
+## Uygulama
+
+Bir görevi kendin oyna, bir ajanın kararlarını adım adım izle ya da birkaç ajanı aynı haritada karşılaştır
+([nasıl çalıştırılır](app/README.md)).
+
+**Oyna:** yalnız bağlantılara tıklayarak "Işık" maddesinden "Buğday" maddesine ulaş.
+
+![Oyna ekranı: Vikipedi görünümünde madde, hedef, tık sayacı, ipucu ve rakip](docs/images/app-play.png)
+
+**Karşılaştır:** aynı görevi iki ajan oynuyor. Her sütun hedefe bir tık daha yakın; yeşil kesikli çizgi bir en kısa yol.
+
+![Karşılaştır ekranı: iki ajanın rotası ve bir en kısa yol haritada, altında her tıktan sonraki uzaklık](docs/images/app-compare.png)
+
+İlk görseldeki madde metni: Türkçe Vikipedi, ["Işık"](https://tr.wikipedia.org/wiki/I%C5%9F%C4%B1k), CC BY-SA 4.0.
+
 ## Depo düzeni
 
 | Klasör | İçerik |

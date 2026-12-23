@@ -55,11 +55,6 @@ sıralayıcıya bir şey katar mı?
 3. **Süreç.** Her kapı, ön kayıt ve nihai test sonuçlar görülmeden yazıldı; korumalı test kümeleri bir kez açıldı.
    Olumsuz sonuçlar geldiği gibi raporlandı.
 
-## Nasıl geliştirildi?
-
-Çalışmayı yazar tasarladı ve bütün kararları verdi. Kodlama, deneyler ve rapor taslakları yapay zekâ kodlama
-ajanlarıyla (Claude Code ve GPT Codex) yürütüldü; bağımsız denetimler ikinci bir ajanla yapıldı.
-
 ## Sonra nereye?
 
 - [Okuma rehberi](README.tr.md): bütün belgeler, sırasıyla.

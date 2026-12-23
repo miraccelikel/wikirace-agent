@@ -149,3 +149,11 @@ ruff check src tests
 ```
 
 Tests that need data are skipped if the data has not been downloaded.
+
+## AI assistance
+
+The author designed the study and made every decision. Coding, experiments and report drafts were carried out with AI
+coding agents, and independent checks were run with a second agent.
+
+- Assisted-by: [Claude Code](https://github.com/anthropics/claude-code)
+- Assisted-by: [Codex](https://github.com/openai/codex)

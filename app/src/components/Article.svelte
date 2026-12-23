@@ -129,7 +129,7 @@
     .toc { display: block; position: sticky; top: 3.75rem; align-self: start; max-height: calc(100vh - 4.75rem); overflow: auto;
       font-size: 0.875rem; }
   }
-  .toc-h { font-weight: 700; padding: 0.3rem 0 0.5rem; border-bottom: 1px solid #eaecf0; margin-bottom: 0.3rem; }
+  .toc-h { font-weight: 700; padding: 0.3rem 0 0.5rem; border-bottom: 1px solid var(--mw-rule); margin-bottom: 0.3rem; }
   .toc ul { list-style: none; margin: 0; padding: 0; }
   .toc li { margin: 0; }
   .toc li.sub { padding-left: 0.75rem; }
@@ -145,11 +145,11 @@
   .link:focus-visible { outline: 2px solid var(--mw-link); outline-offset: 1px; border-radius: 2px; }
   .link:disabled { cursor: default; text-decoration: none; }
   .navbox { margin-top: 2rem; border: 1px solid var(--mw-border); padding: 2px; font-size: 0.875rem; }
-  .nb-title { background: #ccccff; text-align: center; font-weight: 700; padding: 0.2rem 0.5rem; }
+  .nb-title { background: var(--mw-nav); text-align: center; font-weight: 700; padding: 0.2rem 0.5rem; }
   .nb-note { margin: 0.3rem 0.5rem; color: var(--mw-subtle); font-size: 0.8rem; text-align: center; }
   table { width: 100%; border-collapse: separate; border-spacing: 0 2px; }
-  th { background: #ddddff; text-align: right; padding: 0.25rem 0.6rem; white-space: nowrap; vertical-align: middle; width: 1%; }
+  th { background: var(--mw-nav-soft); text-align: right; padding: 0.25rem 0.6rem; white-space: nowrap; vertical-align: middle; width: 1%; }
   th .n { font-weight: 400; }
-  td { background: #f8f9fa; padding: 0.25rem 0.6rem; line-height: 1.6; }
+  td { background: var(--mw-box); padding: 0.25rem 0.6rem; line-height: 1.6; }
   .dot { font-weight: 700; color: var(--mw-text); }
 </style>

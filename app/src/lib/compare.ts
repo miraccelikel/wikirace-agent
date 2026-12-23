@@ -4,8 +4,9 @@ import type { RunId, Trace } from './data/types';
 import { failureOf } from './failure';
 import { chosenIndex } from './watch';
 
-/** Map colours of the (at most three) selected agents: a palette validated all-pairs for colour-vision deficiency. */
-export const SLOT_COLORS = ['#257de0', '#e0601c', '#00977a'] as const;
+/** Map colours of the (at most three) selected agents; app.css holds a set for each theme, validated all-pairs for
+ * colour-vision deficiency. */
+export const SLOT_COLORS = ['var(--agent-1)', 'var(--agent-2)', 'var(--agent-3)'] as const;
 export const MAX_SELECTED = SLOT_COLORS.length;
 
 /** Keeps every selected run on its slot when another one is added or removed (colour follows the agent). */
@@ -52,6 +53,7 @@ export interface MapNode {
   page: number | null; // graph node; null for a gap box
   d: number; // true distance to the target (the column)
   runs: RunId[]; // agents that visited the page (or whose route the gap box belongs to)
+  steps: Partial<Record<RunId, number>>; // the click each agent arrived with (the first hidden one for a gap box)
   gapClicks?: number;
   stuck?: RunId[]; // lost agents that never got closer than here
   ended?: RunId[]; // lost agents whose game ended here
@@ -72,6 +74,7 @@ export interface RouteMap {
   maxD: number;
   cols: number;
   rows: number;
+  stops: Partial<Record<RunId, string[]>>; // the box an agent is on after each click, hidden clicks included
 }
 
 export interface MapInput {
@@ -101,14 +104,16 @@ export function recordedDistances(traces: Trace[]): Record<number, number> {
 /**
  * Builds the map of the selected runs on one task. dist[v] is the true distance of page v to the target.
  * Columns run from the farthest distance shown (at least the start's) down to the target (0).
+ * The proposals the agents did not take are left out when rejected is false.
  */
-export function buildMap(inputs: MapInput[], dist: Record<number, number>): RouteMap {
+export function buildMap(inputs: MapInput[], dist: Record<number, number>, rejected = true): RouteMap {
+  const stops: Partial<Record<RunId, string[]>> = {};
   const nodes = new Map<string, MapNode>();
   const edges = new Map<string, MapEdge>();
-  const add = (key: string, init: () => Omit<MapNode, 'col' | 'row'>): MapNode => {
+  const add = (key: string, init: () => Omit<MapNode, 'col' | 'row' | 'steps'>): MapNode => {
     let n = nodes.get(key);
     if (!n) {
-      n = { ...init(), col: 0, row: 0 };
+      n = { ...init(), steps: {}, col: 0, row: 0 };
       nodes.set(key, n);
     }
     return n;
@@ -130,6 +135,7 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
     let prev: string | null = null;
     let prevD = dist[trace.path[0]];
     let gaps = 0;
+    const at: string[] = (stops[run] = []);
     const stuck = failureOf(trace)?.step;
     for (const s of shown.get(run)!) {
       let key: string;
@@ -138,6 +144,8 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
         key = `p${v}`;
         const n = add(key, () => ({ key, kind: 'page', page: v, d: dist[v], runs: [] }));
         if (!n.runs.includes(run)) n.runs.push(run);
+        n.steps[run] = s.step;
+        at.push(key);
         const p = trace.pts[s.step];
         if (p && p.nc !== undefined && p.dk && n.outside === undefined) {
           n.outside = p.nc - p.dk.filter((x) => x === dist[v] - 1).length;
@@ -147,21 +155,24 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
         prevD = dist[v];
       } else {
         key = `g${run}${gaps++ || ''}`;
-        add(key, () => ({ key, kind: 'gap', page: null, d: prevD, runs: [run], gapClicks: s.clicks }));
+        const n = add(key, () => ({ key, kind: 'gap', page: null, d: prevD, runs: [run], gapClicks: s.clicks }));
+        n.steps[run] = at.length;
+        for (let k = 1; k < s.clicks; k++) at.push(key);
       }
       if (prev) link(prev, key, run);
       routeKeys.set(run, [...(routeKeys.get(run) ?? []), key]);
       prev = key;
     }
+    if (!rejected) continue;
     // The proposal the agent did not take at each shown decision (none at an agreement).
     for (const s of shown.get(run)!) {
       if (s.kind !== 'page') continue;
       const p = trace.pts[s.step];
       if (!p || p.a === -1) continue;
-      const rejected = p.k[chosenIndex(p) === 0 ? p.a1 : 0];
-      if (visited.has(rejected)) continue;
-      const key = `p${rejected}`;
-      add(key, () => ({ key, kind: 'rejected', page: rejected, d: dist[rejected], runs: [] }));
+      const other = p.k[chosenIndex(p) === 0 ? p.a1 : 0];
+      if (visited.has(other)) continue;
+      const key = `p${other}`;
+      add(key, () => ({ key, kind: 'rejected', page: other, d: dist[other], runs: [] }));
       link(`p${p.u}`, key, null);
     }
   }
@@ -173,7 +184,7 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>): Rout
   // Winning and shorter routes take their rows first, so they run straight along the top.
   const byResult = [...inputs].sort((a, b) => Number(b.trace.ok) - Number(a.trace.ok) || a.trace.clicks - b.trace.clicks);
   const rows = assignRows(nodes, byResult.map((i) => routeKeys.get(i.run)!), [...edges.values()]);
-  return { nodes: all, edges: [...edges.values()], maxD, cols: maxD + 1, rows };
+  return { nodes: all, edges: [...edges.values()], maxD, cols: maxD + 1, rows, stops };
 }
 
 /**
@@ -228,12 +239,18 @@ export const OUTCOME_NAMES: Record<keyof Outcome, string> = {
   lost: 'Kayıp',
 };
 
-/** Ordinal teal ramp for the wins (validated: one hue, monotone lightness) and the design's loss colour. */
+/** One-hue ordinal ramp for the wins and the loss colour, each with the text colour written on it (app.css). */
 export const OUTCOME_COLORS: Record<keyof Outcome, string> = {
-  shortest: '#073f3a',
-  plusOne: '#1d7a70',
-  longer: '#6cbdb3',
-  lost: '#ad4926',
+  shortest: 'var(--win-1)',
+  plusOne: 'var(--win-2)',
+  longer: 'var(--win-3)',
+  lost: 'var(--lost)',
+};
+export const OUTCOME_INKS: Record<keyof Outcome, string> = {
+  shortest: 'var(--win-1-ink)',
+  plusOne: 'var(--win-2-ink)',
+  longer: 'var(--win-3-ink)',
+  lost: 'var(--lost-ink)',
 };
 
 export interface BarRow {

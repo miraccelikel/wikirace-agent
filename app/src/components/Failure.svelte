@@ -19,7 +19,7 @@
 </div>
 
 <style>
-  .failure { background: var(--brick-soft); border-radius: 10px; padding: 0.6rem 0.9rem; font-size: 0.9rem; margin: 0.4rem 0; }
+  .failure { background: var(--fail-soft); border-radius: 10px; padding: 0.6rem 0.9rem; font-size: 0.9rem; margin: 0.4rem 0; }
   p { margin: 0; }
   .why { margin-top: 0.4rem; }
   ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }

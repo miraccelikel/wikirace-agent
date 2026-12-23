@@ -104,27 +104,27 @@
 
 <style>
   .wa { padding: 1.4rem 1.6rem; min-width: 0; container-type: inline-size; }
-  .step { color: var(--teal); margin-bottom: 0.3rem; }
-  mark { padding: 1px 4px; border-radius: 4px; color: var(--navy); background: #eef3f5; box-shadow: inset 0 -2px 0 #8fa6b1; }
-  mark.proposal { background: var(--teal-soft); box-shadow: inset 0 -2px 0 var(--teal); }
-  mark.chosen { background: var(--teal); color: #fff; box-shadow: none; }
+  .step { color: var(--accent); margin-bottom: 0.3rem; }
+  mark { padding: 1px 4px; border-radius: 4px; color: var(--ink); background: var(--inset); box-shadow: inset 0 -2px 0 var(--control); }
+  mark.proposal { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+  mark.chosen { background: var(--accent); color: var(--on-accent); box-shadow: none; }
   sup { font-family: var(--sans); font-size: 0.65rem; font-weight: 700; margin-left: 2px; }
   .mw-content p { line-height: 1.75; }
-  .more { font-family: var(--sans); border: none; background: none; color: var(--teal); font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
+  .more { font-family: var(--sans); border: none; background: none; color: var(--accent); font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
   .looked { font-family: var(--sans); color: var(--ink); border-top: 1px solid var(--line); margin-top: 0.8rem; padding-top: 1rem; }
   .lh { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
   .lh h3 { margin: 0; font-family: var(--sans); font-size: 0.95rem; font-weight: 600; }
   .lh span { color: var(--muted); font-size: 0.84rem; }
   .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.45rem; }
-  .chips li { font-size: 0.9rem; padding: 0.35rem 0.75rem; border-radius: 999px; background: #f1f4f6; }
+  .chips li { font-size: 0.9rem; padding: 0.35rem 0.75rem; border-radius: 999px; background: var(--inset); }
   .chips b { font-size: 0.72rem; margin-right: 0.4rem; }
-  .chips li.proposal { background: var(--teal-soft); color: var(--navy); font-weight: 600; }
-  .chips li.chosen { background: var(--teal); color: #fff; font-weight: 600; }
+  .chips li.proposal { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  .chips li.chosen { background: var(--accent); color: var(--on-accent); font-weight: 600; }
   .chips li.rest { background: none; border: 1px dashed var(--line); color: var(--muted); }
   .boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; margin-top: 1.3rem; }
   .box { border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem 1rem; }
   .box p { font-family: var(--sans); font-size: 0.88rem; line-height: 1.55; margin: 0.4rem 0 0; }
-  .seen .eyebrow { color: var(--teal); }
-  .unseen .eyebrow { color: var(--brick); }
+  .seen .eyebrow { color: var(--accent); }
+  .unseen .eyebrow { color: var(--fail); }
   @media (max-width: 700px) { .boxes { grid-template-columns: 1fr; } }
 </style>

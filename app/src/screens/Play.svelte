@@ -13,6 +13,7 @@
   import { data } from '../lib/data';
   import { pageLinks } from '../lib/data/source';
   import type { Page, Task } from '../lib/data/types';
+  import { stepsLeft } from '../lib/graph';
   import { BUDGET, PlayerGame, type Status } from '../lib/game';
   import { runName, RUNS } from '../lib/names';
   import { href } from '../lib/router.svelte';
@@ -50,6 +51,27 @@
   let loading = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
 
+  // The hint: fewest clicks left from the open page. Computed only when the player asks, for that page only.
+  let hint = $state<{ node: number; left: number } | null>(null);
+  let hints = $state(0);
+  let hintState = $state<'idle' | 'loading' | 'failed'>('idle');
+  async function askHint(): Promise<void> {
+    if (!game || status !== 'playing') return;
+    const [g, node] = [game, game.current];
+    hintState = 'loading';
+    try {
+      const reverse = await data.reverseGraph();
+      if (game !== g) return;
+      hintState = 'idle';
+      if (g.current !== node || status !== 'playing') return; // the player has moved on
+      hint = { node, left: stepsLeft(reverse, node, g.target, g.path) };
+      hints += 1;
+    } catch {
+      if (game === g) hintState = 'failed';
+    }
+  }
+  const hintShown = $derived(hint && hint.node === path[path.length - 1] ? hint : null);
+
   function stopTimer(): void {
     clearInterval(timer);
     timer = undefined;
@@ -79,6 +101,9 @@
     status = game.status;
     page = null;
     seconds = 0;
+    hint = null;
+    hints = 0;
+    hintState = 'idle';
     description = '';
     data.page(t.target).then((p) => (description = firstSentence(p))).catch(() => (description = ''));
     timer = setInterval(() => (seconds += 1), 1000);
@@ -122,6 +147,7 @@
     };
   });
 
+  const hintText = (left: number) => (left < 0 ? 'Buradan hedefe yol kalmadı' : `Buradan en az ${left} tık`);
   const visited = $derived(new Set(path));
   const time = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
 </script>
@@ -136,8 +162,8 @@
   <TaskPicker {tasks} {titles} level={2} />
 {:else}
   {#if away && status === 'playing'}
-    <!-- a visual reminder; screen readers already have the task card -->
-    <div class="slim" aria-hidden="true"><span>Hedef</span><strong>{titles[current.target]}</strong><span class="n">{path.length - 1} / {BUDGET} tık</span></div>
+    <div class="slim"><span>Hedef</span><strong>{titles[current.target]}</strong><span class="n">{path.length - 1} / {BUDGET} tık</span>
+      {@render hintBox()}</div>
   {/if}
   <section class="card taskbar" aria-label="Görev" bind:this={taskbar}>
     <div class="pair">
@@ -149,14 +175,16 @@
     <div class="meters">
       <div class="meter"><span class="eyebrow">Tık</span><strong>{path.length - 1} / {BUDGET}</strong></div>
       <div class="meter"><span class="eyebrow">Süre</span><strong>{time}</strong></div>
+      {#if status === 'playing'}{@render hintBox()}{/if}
       <button class="btn" onclick={() => current && begin(current)}>Baştan başla</button>
     </div>
   </section>
+  <p class="sr-only" role="status">{hintShown ? hintText(hintShown.left) : hintState === 'failed' ? 'İpucu yüklenemedi' : ''}</p>
 
   <div class="layout">
     <div class="main">
       {#if status !== 'playing'}
-        <EndCard task={current} {path} {status} {titles} {seconds} bind:opponent />
+        <EndCard task={current} {path} {status} {titles} {seconds} {hints} bind:opponent />
       {/if}
       {#if page}
         <Article {page} {titles} {visited} playing={status === 'playing' && !loading} onfollow={follow} onintent={prefetch} />
@@ -190,7 +218,8 @@
           <li>Ziyaret ettiğin sayfalara giden bağlantılar Vikipedi'deki gibi mor ve kapalı.</li>
           <li>En çok {BUDGET} tık. Bağlantısı kalmayan sayfada oyun biter.</li>
           <li>Gri bağlantılar oyun grafında yok, tıklanamaz.</li>
-          <li>Oyun boyunca uzaklık, harita ya da ajan bilgisi gösterilmez.</li>
+          <li>Takılırsan <b>İpucu</b>, bulunduğun sayfadan hedefe en az kaç tık kaldığını söyler. Kaç kez kullandığın oyun sonunda yazar.</li>
+          <li>Harita ve ajanın hamleleri oyun bitince açılır.</li>
         </ul>
         <a href={href('oyna')}>Başka görev seç</a>
       </section>
@@ -198,36 +227,54 @@
   </div>
 {/if}
 
+{#snippet hintBox()}
+  {#if hintShown}
+    <span class="hint shown">{@render bulb()}{hintText(hintShown.left)}</span>
+  {:else}
+    <button class="hint" onclick={askHint} disabled={hintState === 'loading' || loading} title="Bulunduğun sayfadan hedefe en az kaç tık kaldığını gösterir">
+      {@render bulb()}{hintState === 'loading' ? 'Hesaplanıyor…' : hintState === 'failed' ? 'Yüklenemedi, yeniden dene' : 'İpucu: kaç tık kaldı?'}</button>
+  {/if}
+{/snippet}
+{#snippet bulb()}
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z" /></svg>
+{/snippet}
+
 <style>
   .loading { color: var(--muted); }
-  .error { padding: 1rem 1.2rem; color: var(--brick); }
+  .error { padding: 1rem 1.2rem; color: var(--fail); }
   .taskbar { display: grid; grid-template-columns: auto 1fr auto; gap: 1.5rem; align-items: center; padding: 0.9rem 1.4rem; margin-bottom: 1rem; }
   .pair { display: flex; align-items: center; gap: 0.9rem; }
   .pair div { display: flex; flex-direction: column; }
   .pair strong { font-family: var(--serif); font-size: 1.2rem; }
-  .eyebrow.target, .target { color: var(--brick); }
+  .eyebrow.target, .target { color: var(--goal); }
   .arrow { font-size: 1.3rem; color: var(--muted); }
   .desc { margin: 0; color: var(--muted); font-size: 0.9rem; }
-  .meters { display: flex; gap: 1rem; align-items: center; }
+  .meters { display: flex; flex-wrap: wrap; gap: 0.7rem 1rem; align-items: center; }
+  .hint { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--hint); border-radius: 999px; padding: 0.4rem 0.85rem; font-size: 0.9rem;
+    font-weight: 600; background: transparent; color: var(--hint); white-space: nowrap; }
+  button.hint:hover:not(:disabled), .hint.shown { background: var(--hint-soft); }
+  .hint svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .meter { display: flex; flex-direction: column; min-width: 4.5rem; }
   .meter strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1rem; align-items: start; }
   .main { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
   .side { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 3.75rem; }
-  .slim { position: fixed; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 0.6rem; height: 2.75rem;
-    padding: 0 1rem; background: var(--navy); color: #d5e2e8; font-size: 0.88rem; }
-  .slim strong { color: #fff; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slim { position: fixed; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 0.6rem; height: 3.25rem;
+    padding: 0 1rem; background: var(--card); color: var(--muted); font-size: 0.88rem; box-shadow: var(--shadow-high); }
+  .slim strong { color: var(--goal); font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .slim .n { margin-left: 0.8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .panel { padding: 1rem 1.2rem; }
   .panel h2 { font-size: 1.1rem; margin: 0 0 0.6rem; }
   .route { list-style: none; margin: 0; padding: 0; max-height: 45vh; overflow: auto; }
   .route li { display: flex; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
-  .route li.now { font-weight: 600; color: var(--teal); }
+  .route li.now { font-weight: 600; color: var(--accent); }
   .route .i { color: var(--muted); min-width: 1.6rem; font-variant-numeric: tabular-nums; }
-  .opponent { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.6rem; background: #fff; color: var(--ink); }
+  .opponent { width: 100%; }
   .hidden-note { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--muted); }
   .rules ul { margin: 0 0 0.6rem; padding-left: 1.1rem; font-size: 0.88rem; }
   .rules li { margin-bottom: 0.3rem; }
+  @media (max-width: 600px) { .slim { justify-content: flex-start; padding: 0 0.6rem; } .slim > span:first-child { display: none; } .slim .n { margin-left: auto; }
+    .slim .hint { padding: 0.35rem 0.6rem; font-size: 0.8rem; } }
   @media (max-width: 1023px) {
     .taskbar { grid-template-columns: 1fr; gap: 0.6rem; }
     .layout { grid-template-columns: 1fr; }

@@ -131,15 +131,14 @@
   .top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; }
   h3 { font-size: 1.15rem; margin: 0; }
   label { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.88rem; }
-  select { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 0.3rem 0.5rem; background: #fff; color: var(--ink); }
   .verdict { font-weight: 600; font-size: 1.05rem; margin: 0.5rem 0; }
-  .verdict.you { color: var(--teal); }
-  .verdict.agent { color: var(--brick); }
+  .verdict.you { color: var(--goal); }
+  .verdict.agent { color: var(--fail); }
   .moments { margin: 0 0 0.8rem; padding-left: 1.1rem; font-size: 0.92rem; }
   .moments li { margin-bottom: 0.3rem; }
   .ask { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.8rem; margin: 0 0 0.8rem; }
   .note { color: var(--muted); font-size: 0.85rem; }
-  .bad { color: var(--brick); }
+  .bad { color: var(--fail); }
   .rows { max-height: 24rem; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
   table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 0.92rem; }
   thead th { position: sticky; top: 0; background: var(--bg); text-align: left; padding: 0.45rem 0.7rem; font-size: 0.82rem; }
@@ -147,10 +146,10 @@
   tbody th { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; padding: 0.4rem 0.7rem; vertical-align: top; }
   td { padding: 0.4rem 0.7rem; vertical-align: top; overflow-wrap: anywhere; }
   tbody th, td { border-top: 1px solid var(--line); }
-  tr.same td { background: #f4f7f8; }
+  tr.same td { background: var(--inset); }
   .page { display: block; font-weight: 500; }
   .d { font-size: 0.8rem; color: var(--muted); }
-  .d.closer { color: var(--teal); }
-  .d.farther { color: var(--brick); }
+  .d.closer { color: var(--goal); }
+  .d.farther { color: var(--fail); }
   .none { color: var(--muted); font-size: 0.85rem; }
 </style>

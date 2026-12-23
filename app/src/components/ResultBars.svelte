@@ -1,6 +1,6 @@
 <script lang="ts">
   // "Her 100 görevde ne oluyor?": stacked bars of recorded outcome shares, with SPL beside them.
-  import { OUTCOME_COLORS, OUTCOME_NAMES, type BarRow, type Outcome } from '../lib/compare';
+  import { OUTCOME_COLORS, OUTCOME_INKS, OUTCOME_NAMES, type BarRow, type Outcome } from '../lib/compare';
   import { formatNumber } from '../lib/names';
 
   let { rows, setLabel, caption }: { rows: BarRow[]; setLabel: string; caption: string } = $props();
@@ -22,7 +22,7 @@
         aria-label={`${r.name}: ${keys.map((k) => `${OUTCOME_NAMES[k]} ${pct(r.outcome[k])}`).join(', ')}`}>
         {#each keys as k (k)}
           {#if r.outcome[k] > 0}
-            <span class={['seg', k]} style:flex-grow={r.outcome[k]} style:background={OUTCOME_COLORS[k]}
+            <span class={['seg', k]} style:flex-grow={r.outcome[k]} style:background={OUTCOME_COLORS[k]} style:color={OUTCOME_INKS[k]}
               title={`${r.name} · ${OUTCOME_NAMES[k]}: ${pct(r.outcome[k])} görev / 100`}>
               {#if r.outcome[k] >= 7}{pct(r.outcome[k])}{/if}
             </span>
@@ -52,7 +52,7 @@
 <style>
   .bars { margin: 0; }
   figcaption { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; margin-bottom: 0.6rem; }
-  .set { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: var(--navy);
+  .set { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-strong); background: var(--strong);
     padding: 0.15rem 0.5rem; border-radius: 5px; }
   .cap { font-weight: 600; }
   .head, .row { display: grid; grid-template-columns: 13rem minmax(0, 1fr) 4rem; gap: 0.8rem; align-items: center; }
@@ -61,15 +61,14 @@
   .name { font-weight: 600; font-size: 0.92rem; display: flex; flex-direction: column; }
   .name small { font-weight: 400; color: var(--muted); font-size: 0.76rem; }
   .bar { display: flex; gap: 2px; height: 26px; }
-  .seg { display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; color: #fff; min-width: 2px;
+  .seg { display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; min-width: 2px;
     flex-basis: 0; }
   .seg:first-child { border-radius: 4px 0 0 4px; }
   .seg:last-child { border-radius: 0 4px 4px 0; }
-  .seg.longer { color: var(--navy); }
   .spl { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
   .head .spl { font-weight: 700; }
   details { font-size: 0.85rem; margin-top: 0.5rem; }
-  summary { cursor: pointer; color: var(--teal); font-weight: 600; }
+  summary { cursor: pointer; color: var(--accent); font-weight: 600; }
   table { border-collapse: collapse; margin-top: 0.5rem; width: 100%; }
   caption { text-align: left; color: var(--muted); font-size: 0.78rem; padding-bottom: 0.3rem; }
   th, td { border-bottom: 1px solid var(--line); padding: 0.3rem 0.5rem; text-align: right; }

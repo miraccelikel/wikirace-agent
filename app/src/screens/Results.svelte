@@ -57,7 +57,7 @@
 
 <style>
   .loading { color: var(--muted); }
-  .error { padding: 1rem 1.2rem; color: var(--brick); }
+  .error { padding: 1rem 1.2rem; color: var(--fail); }
   .results { padding: 1.5rem 1.75rem; }
   h1 { margin: 0 0 0.3rem; font-size: 1.6rem; }
   .lead { margin: 0 0 0.9rem; color: var(--muted); max-width: 80ch; }

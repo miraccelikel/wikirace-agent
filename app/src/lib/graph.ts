@@ -62,6 +62,30 @@ export function shortestPath(reverse: Csr, start: number, target: number): numbe
   return path;
 }
 
+/**
+ * Fewest clicks from a page to the target when the closed pages (the ones already visited) can no longer be entered;
+ * -1 when they cut off every way. This is what the player's hint shows.
+ */
+export function stepsLeft(reverse: Csr, from: number, target: number, closed: Iterable<number>): number {
+  if (from === target) return 0;
+  const dist = new Int32Array(reverse.n).fill(-1);
+  const shut = new Set(closed);
+  shut.delete(from);
+  const queue = [target];
+  dist[target] = 0;
+  for (let head = 0; head < queue.length; head++) {
+    const u = queue[head];
+    for (let i = reverse.indptr[u]; i < reverse.indptr[u + 1]; i++) {
+      const v = reverse.indices[i];
+      if (dist[v] >= 0 || shut.has(v)) continue;
+      dist[v] = dist[u] + 1;
+      if (v === from) return dist[v];
+      queue.push(v);
+    }
+  }
+  return -1;
+}
+
 /** Success weighted by path length: d0 / max(clicks, d0) for a win, 0 for a loss. */
 export function spl(reached: boolean, clicks: number, d0: number): number {
   return reached && d0 > 0 ? d0 / Math.max(clicks, d0) : 0;

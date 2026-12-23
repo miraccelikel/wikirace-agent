@@ -34,12 +34,12 @@
 
 <style>
   .infobox { float: right; clear: right; width: 22em; margin: 0.5em 0 1em 1.4em; border: 1px solid var(--mw-border);
-    background: #f8f9fa; color: var(--mw-text); font-size: 0.88rem; line-height: 1.5; border-spacing: 3px; padding: 0.2em; }
+    background: var(--mw-box); color: var(--mw-text); font-size: 0.88rem; line-height: 1.5; border-spacing: 3px; padding: 0.2em; }
   th.above { font-size: 1.25em; text-align: center; padding: 0.2em 0.3em 0.3em; }
   th, td { vertical-align: top; text-align: left; padding: 0.15em 0.3em; overflow-wrap: anywhere; }
   th[scope='row'] { font-weight: 700; width: 38%; }
-  th.group { background: #eaecf0; text-align: center; padding: 0.25em; }
-  .note { color: var(--mw-subtle); font-size: 0.78rem; text-align: center; padding-top: 0.4em; border-top: 1px solid #eaecf0; }
+  th.group { background: var(--mw-rule); text-align: center; padding: 0.25em; }
+  .note { color: var(--mw-subtle); font-size: 0.78rem; text-align: center; padding-top: 0.4em; border-top: 1px solid var(--mw-rule); }
   @container (max-width: 620px) {
     .infobox { float: none; width: 100%; margin: 0.5em 0 1em; }
   }

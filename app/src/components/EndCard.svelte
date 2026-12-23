@@ -13,8 +13,8 @@
   import Failure from './Failure.svelte';
   import RouteChain from './RouteChain.svelte';
 
-  let { task, path, status, titles, seconds, opponent = $bindable() }: {
-    task: Task; path: number[]; status: Status; titles: string[]; seconds: number; opponent: RunId;
+  let { task, path, status, titles, seconds, hints, opponent = $bindable() }: {
+    task: Task; path: number[]; status: Status; titles: string[]; seconds: number; hints: number; opponent: RunId;
   } = $props();
 
   const clicks = $derived(path.length - 1);
@@ -77,8 +77,9 @@
     <div><dt>En kısa yol</dt><dd>{d0 ?? '…'}</dd></div>
     <div><dt>SPL</dt><dd>{d0 === null ? '…' : formatNumber(spl(won, clicks, d0))}</dd></div>
     <div><dt>Süre</dt><dd>{time}</dd></div>
+    <div><dt>İpucu</dt><dd>{hints}</dd></div>
   </dl>
-  <p class="spl-note">SPL: kazanılan oyunda en kısa yol ÷ tık sayısı (en çok 1), kayıpta 0.</p>
+  <p class="spl-note">SPL: kazanılan oyunda en kısa yol ÷ tık sayısı (en çok 1), kayıpta 0.{#if hints > 0}{' '}Ajanlar kalan uzaklığı hiç görmedi; ipucu yalnız sana açıktı.{/if}</p>
 
   <Duel {task} {path} {won} {titles} bind:run={opponent} />
 
@@ -127,11 +128,11 @@
 </section>
 
 <style>
-  .end { padding: 1.4rem 1.6rem; border-top: 5px solid var(--teal); }
-  .end.lost { border-top-color: var(--brick); }
+  .end { padding: 1.4rem 1.6rem; border-top: 5px solid var(--goal); }
+  .end.lost { border-top-color: var(--fail); }
   h2 { margin: 0.2rem 0 0.8rem; font-size: 1.5rem; }
   h2:focus { outline: none; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin: 0; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.6rem; margin: 0; }
   .stats div { background: var(--bg); border-radius: 10px; padding: 0.6rem 0.8rem; }
   dt { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
   dd { margin: 0; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -139,10 +140,10 @@
   h3 { font-family: var(--sans); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 1.2rem 0 0.5rem; }
   .row { padding: 0.55rem 0; border-top: 1px solid var(--line); }
   .who { font-weight: 600; margin-bottom: 0.2rem; }
-  .res { font-weight: 500; color: var(--teal); margin-left: 0.4rem; }
-  .res.bad { color: var(--brick); }
-  .you .who { color: var(--navy); }
-  .missing { color: var(--brick); }
+  .res { font-weight: 500; color: var(--goal); margin-left: 0.4rem; }
+  .res.bad { color: var(--fail); }
+  .you .who { color: var(--ink); }
+  .missing { color: var(--fail); }
   .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.2rem; }
   .actions a { text-decoration: none; }
 </style>

@@ -20,5 +20,5 @@
   .chain { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0; font-size: 0.92rem; }
   .chain li + li::before { content: '→'; color: var(--muted); margin: 0 0.4rem; }
   .gap { color: var(--muted); font-style: italic; }
-  .stuck { color: var(--brick); }
+  .stuck { color: var(--fail); }
 </style>

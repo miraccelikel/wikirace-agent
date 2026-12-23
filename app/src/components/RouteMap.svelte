@@ -1,103 +1,156 @@
 <script lang="ts">
-  // Single-task map: one column per true distance to the target, the selected agents' pages and the proposals
-  // they did not take (grey). Shared edges are drawn as parallel lines, one per agent; positions from maplayout.ts.
+  // Single-task map, drawn like a metro map: one column per true distance to the target, one line per agent, and on
+  // request the proposals they did not take. During a replay (at) only the part played so far is lit and a marker per
+  // agent moves along its line. Positions come from maplayout.ts.
   import type { RunId } from '../lib/data/types';
   import type { MapNode, RouteMap } from '../lib/compare';
-  import { BOX_H as H, layoutMap, roundedPath } from '../lib/maplayout';
+  import { BOX_H as H, layoutMap, pointAlong, roundedPath, type Point } from '../lib/maplayout';
   import { runName } from '../lib/names';
 
-  let { map, titles, colors, start, target, focus = null }: {
+  let { map, titles, colors, start, target, focus = null, at = null, zoom = 1, selected = null, onselect }: {
     map: RouteMap; titles: string[]; colors: Map<RunId, string>; start: number; target: number; focus?: RunId | null;
+    at?: number | null; zoom?: number; selected?: string | null; onselect: (key: string | null) => void;
   } = $props();
 
   let available = $state(0);
   const layout = $derived(layoutMap(map, available || undefined));
+  const byKey = $derived(new Map(map.nodes.map((n) => [n.key, n])));
   const x = (n: MapNode) => layout.colX[n.col];
   const y = (n: MapNode) => layout.rowY[n.row];
   // Lines to proposals first, then the routes, so the grey ones never cover a route.
   const lines = $derived([...layout.lines].sort((a, b) => Number(a.run !== null) - Number(b.run !== null)));
+  const runs = $derived(Object.keys(map.stops) as RunId[]);
 
   // Pointing at a line singles out its agent; the screen can do the same from outside (focus).
   let pointed = $state<RunId | null>(null);
   const only = $derived(pointed ?? focus);
-  const dim = (runs: RunId[]) => only !== null && !runs.includes(only);
+  /** Whether an agent has reached a box by now (always, outside a replay). */
+  const reached = (run: RunId, key: string) => at === null || (byKey.get(key)?.steps[run] ?? Infinity) <= Math.ceil(at);
+  const dimNode = (n: MapNode) =>
+    (only !== null && !n.runs.includes(only)) || (at !== null && n.page !== target && !n.runs.some((r) => reached(r, n.key)));
 
-  /** Second line of a box: where an agent got stuck or lost comes before the count of closer links. */
-  const note = (n: MapNode) =>
-    n.stuck ? 'burada tıkandı' : n.ended ? 'kayıp: oyun burada bitti' : n.outside ? `+${n.outside} ilk 10'un dışında` : '';
+  /** Where an agent's marker is: pinned to the top edge of its box, or on the line to the next one. */
+  function marker(run: RunId, t: number): Point {
+    const stops = map.stops[run]!;
+    const i = Math.min(Math.floor(t), stops.length - 1);
+    const pin = (key: string): Point => {
+      const n = byKey.get(key)!;
+      return [x(n) + layout.boxW - 16 - n.runs.indexOf(run) * 18, y(n)];
+    };
+    const next = stops[i + 1];
+    if (!next || next === stops[i]) return pin(stops[i]);
+    const line = layout.lines.find((l) => l.run === run && l.from === stops[i] && l.to === next);
+    return pointAlong([pin(stops[i]), ...(line?.points ?? []), pin(next)], t - i);
+  }
+
+  const tokens = $derived(at === null ? [] : runs.map((run) => ({ run, p: marker(run, at) })));
+
   /** On a page several agents visited, the dots of those the second line is about. */
   const failed = (n: MapNode) => (n.runs.length > 1 ? (n.stuck ?? n.ended ?? []) : []);
-  const textX = (n: MapNode) => (n.runs.length ? 14 + n.runs.length * 9 : 10); // after the agents' dots
+  const textX = (n: MapNode) => (n.runs.length ? 11 + n.runs.length * 7 : 12); // after the agents' bars
+  const subX = (n: MapNode) => textX(n) + (failed(n).length ? failed(n).length * 10 + 2 : 0);
+  /** Second line of a box: the click it was reached with, then what happened there. */
+  const note = (n: MapNode) => {
+    const steps = [...new Set(Object.values(n.steps))];
+    const when = n.page === start ? 'başlangıç' : steps.length === 1 ? `${steps[0]}. tık` : '';
+    const what = n.stuck ? 'burada tıkandı' : n.ended ? 'oyun burada bitti' : n.outside ? `+${n.outside} ilk 10 dışında` : '';
+    const both = [when, what].filter(Boolean).join(' · ');
+    return what && both.length * 5.9 > layout.boxW - subX(n) - 6 ? what : both; // a narrow box keeps what happened
+  };
   /** The title cut to the characters that fit into its box (about 7 px each at this size). */
   const label = (n: MapNode) => {
     const s = titles[n.page!];
-    const fit = Math.floor((layout.boxW - textX(n) - 6) / 7);
+    const fit = Math.floor((layout.boxW - textX(n) - 9) / 7.2);
     return s.length > fit ? `${s.slice(0, fit - 1).trimEnd()}…` : s;
   };
-  const colLabel = (c: number) => {
-    const d = map.maxD - c;
-    return d === 0 ? 'Hedef' : `${d} tık uzakta`;
-  };
-  const markerId = (c: string) => `arrow-${c.slice(1)}`;
+  const colLabel = (c: number) => (map.maxD - c === 0 ? 'Hedef' : `${map.maxD - c} tık uzakta`);
+  const markerId = (run: RunId | null) => `arrow-${run ?? 'other'}`;
   const nodeTitle = (n: MapNode) => {
     if (n.kind === 'gap') return `${runName(n.runs[0])}: aradaki ${n.gapClicks} tık gösterilmiyor`;
-    const who = n.runs.length ? `Ziyaret eden: ${n.runs.map(runName).join(', ')}` : 'Reddedilen öneri: hiçbir seçili ajan gitmedi';
+    const who = n.runs.length ? `Ziyaret eden: ${n.runs.map((r) => `${runName(r)} (${n.steps[r]}. tık)`).join(', ')}` : 'Seçilmeyen öneri: hiçbir seçili ajan gitmedi';
     const out = n.outside ? ` · +${n.outside} yaklaştıran bağlantı ilk 10'un dışında` : '';
     const stuck = n.stuck ? ` · Burada tıkandı: ${n.stuck.map(runName).join(', ')}` : '';
     const ended = n.ended ? ` · Oyunu burada kaybetti: ${n.ended.map(runName).join(', ')}` : '';
     return `${titles[n.page!]} · hedefe uzaklık ${n.d} · ${who}${stuck}${ended}${out}`;
   };
+  const choose = (n: MapNode) => onselect(selected === n.key ? null : n.key);
   // Text equivalent of the map: the boxes of each column, nearest-to-start first.
   const columns = $derived(Array.from({ length: map.cols }, (_, c) => ({
     label: colLabel(c),
     nodes: map.nodes.filter((n) => n.col === c).sort((a, b) => a.row - b.row),
   })));
+
+  // Dragging the background moves a map wider or taller than its frame.
+  let frame: HTMLElement | undefined = $state();
+  let grab: { x: number; y: number; left: number; top: number } | null = null;
+  function down(e: PointerEvent): void {
+    if (!frame || e.pointerType !== 'mouse' || e.button !== 0 || (e.target as Element).closest('.node')) return;
+    grab = { x: e.clientX, y: e.clientY, left: frame.scrollLeft, top: frame.scrollTop };
+    frame.setPointerCapture(e.pointerId);
+  }
+  function move(e: PointerEvent): void {
+    if (!grab || !frame) return;
+    frame.scrollTo(grab.left + grab.x - e.clientX, grab.top + grab.y - e.clientY);
+  }
 </script>
 
 <!-- focusable so that keyboard users can scroll a map wider than the card (WCAG 2.1.1, scrollable region) -->
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="scroll" bind:clientWidth={available} role="region" aria-label="Görev haritası, yatay kaydırılabilir" tabindex="0">
-  <svg width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} role="img"
-    aria-label="Görev haritası: sütunlar hedefe uzaklık; ajanların rotaları ve reddedilen öneriler. Metin karşılığı haritanın altında.">
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+<div class={['scroll', { zoomed: zoom > 1 }]} bind:clientWidth={available} bind:this={frame} role="region" aria-label="Görev haritası, kaydırılabilir" tabindex="0"
+  onpointerdown={down} onpointermove={move} onpointerup={() => (grab = null)} onpointercancel={() => (grab = null)}>
+  <svg width={layout.width * zoom} height={layout.height * zoom} viewBox={`0 0 ${layout.width} ${layout.height}`} role="group"
+    aria-label="Görev haritası: sütunlar hedefe uzaklık, çizgiler ajanların rotaları. Metin karşılığı haritanın altında.">
     <defs>
-      {#each [...colors.values(), '#8a9aa3'] as c (c)}
-        <marker id={markerId(c)} viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto">
-          <path d="M0 0 L8 4 L0 8 z" fill={c} />
+      {#each [...runs, null] as r (r)}
+        <marker id={markerId(r)} viewBox="0 0 12 12" refX="7" refY="6" markerWidth={r ? 12 : 9} markerHeight={r ? 12 : 9} markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M1 1 L11 6 L1 11 L3.5 6 z" style:fill={r ? colors.get(r) : 'var(--control)'} />
         </marker>
       {/each}
     </defs>
 
     {#each Array.from({ length: map.cols }, (_, c) => c) as c (c)}
-      <rect class={['colbg', { target: c === map.cols - 1 }]} x={layout.colX[c] - 7} y={4} width={layout.boxW + 14} height={layout.height - 8} rx="10" />
-      <text class={['colhead', { target: c === map.cols - 1 }]} x={layout.colX[c] + layout.boxW / 2} y={23} text-anchor="middle">{colLabel(c)}</text>
+      <!-- the nearer a column is to the target, the greener it gets -->
+      <rect class="colbg" x={layout.colX[c] - 9} y={2} width={layout.boxW + 18} height={layout.height - 4} rx="14"
+        style:fill={`color-mix(in oklab, var(--goal-soft) ${Math.round((100 * c) / Math.max(map.cols - 1, 1))}%, var(--inset))`} />
+      <text class={['colhead', { target: c === map.cols - 1 }]} x={layout.colX[c] + layout.boxW / 2} y={27} text-anchor="middle">{colLabel(c)}</text>
     {/each}
 
     {#each lines as l (l.key)}
       {#if l.run === null}
-        <path class={['rejected-edge', { dim: only !== null }]} d={roundedPath(l.points)} marker-end={`url(#${markerId('#8a9aa3')})`} />
+        <path class={['rejected-edge', { dim: only !== null || at !== null }]} d={roundedPath(l.points)} marker-end={`url(#${markerId(null)})`} />
       {:else}
-        <path class={['edge', { dim: dim([l.run]) }]} d={roundedPath(l.points)} stroke={colors.get(l.run)}
-          marker-end={`url(#${markerId(colors.get(l.run)!)})`} />
+        <g class={{ dim: (only !== null && only !== l.run) || !reached(l.run, l.to) }}>
+          <path class="casing" d={roundedPath(l.points)} />
+          <path class="edge" d={roundedPath(l.points)} style:stroke={colors.get(l.run)} marker-end={`url(#${markerId(l.run)})`} />
+        </g>
         <path class="hit" role="presentation" d={roundedPath(l.points)} onpointerenter={() => (pointed = l.run)}
           onpointerleave={() => (pointed = null)}><title>{runName(l.run)}</title></path>
       {/if}
     {/each}
 
     {#each map.nodes as n (n.key)}
-      <g class={['node', n.kind, { dim: dim(n.runs), stuck: n.stuck, start: n.page === start, target: n.page === target }]} transform={`translate(${x(n)} ${y(n)})`}>
+      <g class={['node', n.kind, { dim: dimNode(n), stuck: n.stuck, start: n.page === start, target: n.page === target, selected: n.key === selected }]}
+        transform={`translate(${x(n)} ${y(n)})`} role="button" tabindex="0" aria-pressed={n.key === selected} aria-label={nodeTitle(n)}
+        onclick={() => choose(n)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(n); } }}>
         <title>{nodeTitle(n)}</title>
-        <rect width={layout.boxW} height={H} rx="8" />
+        <rect class="box" width={layout.boxW} height={H} rx="11" />
+        {#each n.runs as r, j (r)}<rect x={8 + j * 7} y="10" width="4" height={H - 20} rx="2" style:fill={colors.get(r)} />{/each}
         {#if n.kind === 'gap'}
-          <circle cx="13" cy={H / 2} r="4.5" fill={colors.get(n.runs[0])} />
-          <text x="24" y={H / 2 + 4.5}>… {n.gapClicks} tık</text>
+          <text x={textX(n)} y={H / 2 - 2}>… {n.gapClicks} tık</text>
+          <text class="sub" x={textX(n)} y={H / 2 + 14}>sayfaları gör</text>
         {:else}
-          {#each n.runs as r, j (r)}<circle cx={11 + j * 9} cy={H / 2} r="4.5" fill={colors.get(r)} />{/each}
+          {#each failed(n) as r, j (r)}<circle cx={textX(n) + 4 + j * 10} cy={H / 2 + 10} r="4" style:fill={colors.get(r)} />{/each}
           <text x={textX(n)} y={note(n) ? H / 2 - 2 : H / 2 + 4.5}>{label(n)}</text>
-          {#each failed(n) as r, j (r)}<circle cx={textX(n) + 4 + j * 9} cy={H / 2 + 9.5} r="3.5" fill={colors.get(r)} />{/each}
-          {#if note(n)}<text class={['outside', { fail: n.stuck || n.ended }]} x={textX(n) + failed(n).length * 9 + (failed(n).length ? 3 : 0)} y={H / 2 + 13}>{note(n)}</text>{/if}
+          {#if note(n)}<text class={['sub', { fail: n.stuck || n.ended }]} x={subX(n)} y={H / 2 + 14}>{note(n)}</text>{/if}
         {/if}
       </g>
     {/each}
+
+    {#if at !== null}
+      {#each tokens as k (k.run)}
+        <circle class="token" cx={k.p[0]} cy={k.p[1]} r="8" style:fill={colors.get(k.run)} />
+      {/each}
+    {/if}
   </svg>
 </div>
 <details class="text">
@@ -111,31 +164,37 @@
 </details>
 
 <style>
-  .scroll { overflow-x: auto; }
-  .text { font-size: 0.85rem; margin-top: 0.5rem; }
-  .text summary { cursor: pointer; color: var(--teal); font-weight: 600; }
+  .scroll { overflow: auto; cursor: grab; border-radius: 14px; }
+  .scroll:active { cursor: grabbing; }
+  .scroll.zoomed { max-height: 78vh; }
+  .text { font-size: 0.85rem; margin-top: 0.7rem; }
+  .text summary { cursor: pointer; color: var(--accent); font-weight: 600; }
   .text dt { font-weight: 700; margin-top: 0.5rem; }
   .text dd { margin: 0.1rem 0 0 1rem; }
-  svg { display: block; font-family: var(--sans); }
-  .colbg { fill: #f4f7f8; }
-  .colbg.target { fill: var(--brick-soft); }
-  .colhead { font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; fill: var(--muted); }
-  .colhead.target { fill: var(--brick); }
-  .edge { fill: none; stroke-width: 2; }
-  .rejected-edge { fill: none; stroke: #8a9aa3; stroke-width: 1.5; stroke-dasharray: 4 3; }
-  .node rect { fill: #fff; stroke: #8fa6b1; stroke-width: 1.2; }
-  .node text { font-size: 12.5px; fill: var(--ink); font-weight: 600; }
-  .node.start rect { stroke: var(--navy); stroke-width: 2; }
-  .node.target rect { stroke: var(--brick); stroke-width: 2; }
-  .node.target text { fill: var(--brick); }
-  .node.rejected rect { fill: #f4f6f7; stroke: #a9b8bf; stroke-dasharray: 4 3; }
-  .node.rejected text { fill: #5d6b74; font-weight: 500; }
-  .node.gap rect { fill: #fff; stroke: #536570; stroke-dasharray: 2 3; }
-  .node.gap text { fill: var(--muted); font-style: italic; }
-  .node .outside, .node.target .outside { font-size: 10.5px; font-weight: 500; fill: var(--muted); }
-  .node .outside.fail { fill: var(--brick); font-weight: 700; }
-  .node.stuck rect { stroke: var(--brick); stroke-width: 2; fill: #fdf5f1; }
-  .hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
-  .edge, .rejected-edge, .node { transition: opacity 0.12s; }
-  .dim { opacity: 0.18; }
+  svg { display: block; font-family: var(--sans); user-select: none; }
+  .colhead { font-size: 13px; font-weight: 700; fill: var(--muted); }
+  .colhead.target { fill: var(--goal); }
+  .casing { fill: none; stroke: var(--card); stroke-width: 6; }
+  .edge { fill: none; stroke-width: 3; }
+  .rejected-edge { fill: none; stroke: var(--control); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
+  .node { cursor: pointer; }
+  .node .box { fill: var(--card); stroke: var(--line); stroke-width: 1.2; }
+  .node:hover .box { stroke: var(--accent); }
+  .node text { font-size: 13px; fill: var(--ink); font-weight: 600; }
+  .node text.sub { font-size: 11px; font-weight: 500; fill: var(--muted); }
+  .node text.sub.fail { fill: var(--fail); font-weight: 700; }
+  .node.start .box { stroke: var(--ink); stroke-width: 1.8; }
+  .node.target .box { stroke: var(--goal); stroke-width: 2; }
+  .node.target text:not(.sub) { fill: var(--goal); }
+  .node.rejected .box { fill: transparent; stroke: var(--control); stroke-dasharray: 3 4; }
+  .node.rejected text { fill: var(--muted); font-weight: 500; }
+  .node.gap .box { stroke: var(--control); stroke-dasharray: 3 4; }
+  .node.stuck .box { stroke: var(--fail); stroke-width: 2; fill: var(--fail-soft); }
+  .node.selected .box { stroke: var(--accent); stroke-width: 3; }
+  .node:focus-visible { outline: none; }
+  .node:focus-visible .box { stroke: var(--accent); stroke-width: 3; }
+  .token { stroke: var(--card); stroke-width: 3; }
+  .hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
+  g, .rejected-edge { transition: opacity 0.18s; }
+  .dim { opacity: 0.16; }
 </style>

@@ -4,6 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Wikirace: Türkçe Vikipedi'de bağlantıdan bağlantıya hedefe ulaşma oyunu ve ajanların kararları" />
+    <script>
+      // Before the first paint: the visitor's stored choice, else the system's preference (see lib/theme.svelte.ts).
+      (function () {
+        var stored = null;
+        try { stored = localStorage.getItem('wikirace-theme'); } catch (e) {}
+        var dark = stored ? stored === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
     <title>Wikirace</title>
   </head>
   <body>

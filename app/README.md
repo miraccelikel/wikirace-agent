@@ -6,16 +6,21 @@ Türkçe Vikipedi'de bağlantıdan bağlantıya hedefe ulaşma oyunu ve projedek
 
 - **Oyna:** seçim kümesinden bir görev seç, yalnız sayfadaki bağlantılara tıklayarak hedefe ulaş. Oyun bitince rotan
   en kısa yolun uzunluğuyla ve ajanların aynı görevdeki rotalarıyla karşılaştırılır; istersen bir en kısa yol gösterilir. Seçtiğin rakip ajanın hamleleri de
-  yalnız o zaman açılır ve seninkilerle adım adım yan yana gelir.
+  yalnız o zaman açılır ve seninkilerle adım adım yan yana gelir. "İpucu" düğmesi, istenince, bulunduğun sayfadan hedefe
+  (ziyaret edilmiş sayfalara dönmeden) en az kaç tık kaldığını söyler; kaç kez kullanıldığı sonuç kartında yazar. Görev
+  listesi her açılışta karışık gelir; cinsellik, şiddet ve uyuşturucuyla ilgili görevler listenin sonundadır.
 - **İzle:** bir ajanın kayıtlı oyunu adım adım; her sayfada sıralayıcının 10 adayı, Bilge benzerliği ve verilen karar.
   "Oynat" düğmesi oyunu kendiliğinden ilerletir.
 - **Karşılaştır:** en çok üç ajanın aynı görevdeki rotası, hedefe uzaklığa göre dizilmiş bir haritada. Kaybeden ajanın
   hedefe en çok yaklaştığı ve bir daha geçemediği sayfa işaretlenir; oradan neden ilerleyemediği kayıttan sayılır.
+  "Yarışı oynat" rotaları tık tık ilerletir, bir kutuya tıklayınca ayrıntısı açılır; altındaki grafik haritada gizlenen
+  tıklar dahil bütün oyunda hedefe uzaklığı gösterir.
 - **Sonuçlar:** bütün ajanların kayıtlı sonuçları (seçim kümesi ve nihai test). Kaynak dosyaların yolu ve karması
   `public/data/results/summary.json.gz` içindedir.
 
 Uygulama sunucusuzdur. Tarayıcı yalnız `public/data` altındaki gzip'li dosyaları okur; canlı Vikipedi, analitik, çerez
-ya da sunucuya gönderilen oyun kaydı yoktur. Ekrandaki her sayı bu dosyalardan gelir; dosyalar mevcut kayıtlardan
+ya da sunucuya gönderilen oyun kaydı yoktur. Açık/koyu tema sisteme uyar; üst çubuktaki düğmeyle seçilen farklı tema
+yalnız tarayıcının kendi belleğinde tutulur. Ekrandaki her sayı bu dosyalardan gelir; dosyalar mevcut kayıtlardan
 üretilir ve `public/data/manifest.json` her birinin SHA-256 karmasını listeler.
 
 ### Gereksinimler
@@ -63,7 +68,7 @@ python -m wikirace.export manifest   # public/data/manifest.json
 
 Aynı girdiden bayt düzeyinde aynı dosyalar çıkar. Bütün görevler seçim kümesinden gelir; teyit, nihai test ve arşiv
 kümeleri açılmaz. Nihai test sayıları mevcut özet kaydından aynen kopyalanır. Oyna ekranının yüklediği dosyalarda
-gerçek uzaklık yoktur.
+gerçek uzaklık yoktur; ipucu, oyuncu isterse indirilen bağlantı grafından hesaplanır.
 
 ### Yayınlama
 
@@ -77,11 +82,11 @@ depolarda Pages ücretli plan ister.
   görünür. Oyna'da tıklanan bağlantıdan sonra odak yeni sayfanın başlığına, oyun bitince sonuç kartına geçer.
   İzle'de ← ve → adım değiştirir.
 - Metin karşıtlığı etkin öğelerde en az 4,5:1, grafik öğeleri en az 3:1. Sonuç çubuklarının tablo görünümü, haritanın metin karşılığı
-  vardır.
+  vardır. Renkler `src/app.css` içindedir; `tests/theme.test.ts` karşıtlığı iki temada da denetler.
 - İlk açılış yaklaşık 550 KB (JS, CSS, yazı tipleri, başlıklar, görev listesi). Sayfa geçişi bir içerik
   parçası (ortalama ~100 KB, en çok ~400 KB) ve bir bilgi kutusu parçası (~10 KB) indirir; aynı parçadaki sayfalar
   bellekten gelir. İmleç bir bağlantının üstünde durunca o sayfa önden yüklenir.
-- Karşılaştırma haritası uzaklıkları ajan kayıtlarından okur. 2,7 MB'lık graf yalnız "Bir en kısa yolu göster" ya da
+- Karşılaştırma haritası uzaklıkları ajan kayıtlarından okur. 2,7 MB'lık graf yalnız "İpucu", "Bir en kısa yolu göster" ya da
   "Her adımda kaç tık kaldığını göster" düğmesine basılınca iner.
 - Boş önbellekle, `npm run preview` üzerinde ölçülen süreler (ilk açılış / sayfa geçişi / harita): 9 Mbps'te
   0,9 sn / 0,2-0,5 sn / 1,2 sn; 1,6 Mbps'te 3,3 sn / 0,6-1,9 sn / 4,7 sn.
@@ -101,17 +106,22 @@ project's agents. Four screens:
 
 - **Oyna (Play):** pick a selection-set task and reach the target by clicking links on the page only. When the game
   ends, your route is compared with the shortest path length and the agents' routes on the same task; one shortest route
-  is shown on request. The moves of the opponent you picked are revealed only then, step by step next to yours.
+  is shown on request. The moves of the opponent you picked are revealed only then, step by step next to yours. The "İpucu"
+  (hint) button tells, when asked, the fewest clicks left from the current page without re-entering visited pages; the
+  result card shows how often it was used. The task list opens in a new random order every time, with tasks about sex,
+  violence or drugs at its end.
 - **İzle (Watch):** a recorded agent game step by step: on every page the ranker's ten candidates, the Bilge similarity
   and the decision. The "Oynat" (play) button advances the game by itself.
 - **Karşılaştır (Compare):** the routes of up to three agents on the same task, on a map ordered by distance to the
   target. For a lost game the page where the agent came closest and never got past is marked, with the reasons counted
-  from the record.
+  from the record. "Yarışı oynat" replays the routes click by click, a box opens its details when clicked, and the chart
+  below shows the distance over the whole game, including the clicks the map hides.
 - **Sonuçlar (Results):** the recorded results of every agent (selection set and final test). The paths and hashes of
   the source files are in `public/data/results/summary.json.gz`.
 
 The app has no server. The browser reads only the gzipped files under `public/data`. There is no live Wikipedia, no
-analytics, no cookies and no game data sent anywhere. Every number on screen comes from these files, which are
+analytics, no cookies and no game data sent anywhere. The light or dark theme follows the system; a different
+choice made with the header button is kept only in the browser's own storage. Every number on screen comes from these files, which are
 generated from the existing records. `public/data/manifest.json` lists the SHA-256 of each one.
 
 ### Requirements
@@ -159,7 +169,7 @@ python -m wikirace.export manifest   # public/data/manifest.json
 
 The same inputs give byte-identical files. Every task comes from the selection set; the confirmation, final test and
 archive sets are never opened. Final test numbers are copied verbatim from the existing summary record. The files the
-Play screen loads contain no true distance.
+Play screen loads contain no true distance; the hint is computed from the link graph, downloaded only if the player asks.
 
 ### Publishing
 
@@ -173,11 +183,11 @@ on a private repository needs a paid plan.
   first Tab. In Play, focus moves to the new page's title after a link and to the result card when the game ends. In
   Watch, ← and → change the step.
 - Text contrast of enabled elements is at least 4.5:1, graphical marks at least 3:1. The result bars have a table view and the map a text
-  equivalent.
+  equivalent. The colours are in `src/app.css`; `tests/theme.test.ts` checks their contrast in both themes.
 - First load is about 550 KB (JS, CSS, fonts, titles, task list). A page change downloads one content
   shard (about 100 KB on average, at most about 400 KB) and one infobox shard (about 10 KB); pages in the same shard
   come from memory. Resting the pointer on a link loads its page ahead of the click.
-- The comparison map reads distances from the agents' records. The 2.7 MB graph is downloaded only when "Bir en kısa
+- The comparison map reads distances from the agents' records. The 2.7 MB graph is downloaded only when "İpucu" (hint), "Bir en kısa
   yolu göster" (show a shortest route) or "Her adımda kaç tık kaldığını göster" (show the distance at every step) is
   pressed.
 - Times measured with an empty cache on `npm run preview` (first load / page change / map): 0.9 s / 0.2-0.5 s / 1.2 s at

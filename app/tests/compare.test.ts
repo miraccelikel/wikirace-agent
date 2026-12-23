@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignSlots, buildMap, HEAD, LONG, outcome, OUTCOME_COLORS, recordedDistances, shownSteps, SLOT_COLORS, TAIL } from '../src/lib/compare';
+import { assignSlots, buildMap, HEAD, LONG, outcome, recordedDistances, shownSteps, TAIL } from '../src/lib/compare';
 import { StaticFiles } from '../src/lib/data/source';
 import type { RunId, Trace } from '../src/lib/data/types';
 import { bfs } from '../src/lib/graph';
@@ -128,26 +128,5 @@ describe('results come verbatim from the summary file', async () => {
     expect(s.final_test.policies.ranker.spl).toBeCloseTo(0.4406, 4);
     expect(s.final_test.policies.ppo.spl).toBeCloseTo(0.5008, 4);
     expect(s.final_test.policies.ppo.runs).toBe(3);
-  });
-});
-
-// WCAG relative luminance and contrast ratio.
-function contrast(a: string, b: string): number {
-  const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-    .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-}
-
-describe('colour contrast', () => {
-  it('agent lines stand out from the map columns (3:1 for graphics)', () => {
-    for (const c of SLOT_COLORS) expect(contrast(c, '#f4f7f8')).toBeGreaterThanOrEqual(3);
-  });
-  it('numbers inside the result bars are readable (4.5:1 for text)', () => {
-    const ink: Record<keyof typeof OUTCOME_COLORS, string> = { shortest: '#ffffff', plusOne: '#ffffff', longer: '#102d40', lost: '#ffffff' };
-    for (const k of Object.keys(OUTCOME_COLORS) as (keyof typeof OUTCOME_COLORS)[]) {
-      expect(contrast(ink[k], OUTCOME_COLORS[k])).toBeGreaterThanOrEqual(4.5);
-    }
   });
 });

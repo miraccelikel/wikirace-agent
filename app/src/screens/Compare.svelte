@@ -1,6 +1,8 @@
 <script lang="ts">
-  // Compare: the single-task map of up to three agents and their routes.
-  import { untrack } from 'svelte';
+  // Compare: the single-task map of up to three agents, its replay, the distance chart and the routes.
+  import { onDestroy, untrack } from 'svelte';
+  import { prefersReducedMotion, Tween } from 'svelte/motion';
+  import DistanceChart from '../components/DistanceChart.svelte';
   import Failure from '../components/Failure.svelte';
   import RouteChain from '../components/RouteChain.svelte';
   import RouteMap from '../components/RouteMap.svelte';
@@ -69,10 +71,64 @@
 
   const shown = $derived(slots.filter((r): r is RunId => r !== null && selected.includes(r)));
   const ready = $derived(shown.length > 0 && shown.every((r) => traces[r]));
-  const map = $derived.by(() => {
-    if (!ready) return null;
-    const inputs = shown.map((r) => ({ run: r, trace: traces[r]! }));
-    return buildMap(inputs, recordedDistances(inputs.map((i) => i.trace)));
+  const inputs = $derived(ready ? shown.map((r) => ({ run: r, trace: traces[r]! })) : []);
+  const dist = $derived(recordedDistances(inputs.map((i) => i.trace)));
+  let proposals = $state(false); // whether the proposals not taken are drawn
+  const map = $derived(inputs.length ? buildMap(inputs, dist, proposals) : null);
+
+  // Replay: cursor is the number of clicks played, null when the whole games are shown; at follows it smoothly.
+  const longest = $derived(Math.max(0, ...inputs.map((i) => i.trace.path.length - 1)));
+  let cursor = $state<number | null>(null);
+  let playing = $state(false);
+  const at = new Tween(0);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function stop(): void {
+    clearTimeout(timer);
+    playing = false;
+  }
+  function seek(click: number | null): void {
+    stop();
+    cursor = click;
+    at.set(click ?? 0, { duration: 0 });
+  }
+  function advance(): void {
+    if (cursor === null || cursor >= longest) return stop();
+    const from = cursor;
+    // Clicks hidden in a gap box go by quickly; the ones on the map take their time.
+    const moves = inputs.some(({ run }) => {
+      const s = map?.stops[run];
+      return s && s[from + 1] !== undefined && s[from + 1] !== s[from];
+    });
+    const ms = moves ? 750 : 45;
+    cursor = from + 1;
+    at.set(cursor, { duration: prefersReducedMotion.current ? 0 : ms * 0.8 });
+    timer = setTimeout(advance, ms);
+  }
+  function togglePlay(): void {
+    if (playing) return stop();
+    if (cursor === null || cursor >= longest) seek(0);
+    playing = true;
+    timer = setTimeout(advance, 350);
+  }
+  onDestroy(stop);
+  $effect(() => {
+    void inputs;
+    untrack(() => {
+      seek(null);
+      picked = null;
+    });
+  });
+
+  let zoom = $state(1);
+  const rescale = (by: number) => (zoom = Math.min(2, Math.max(0.5, Math.round((zoom + by) * 4) / 4)));
+
+  let picked = $state<string | null>(null); // the box whose details are open
+  const box = $derived(map?.nodes.find((n) => n.key === picked) ?? null);
+  /** The clicks a gap box stands for, with their pages. */
+  const hidden = $derived.by(() => {
+    if (!box || box.kind !== 'gap') return [];
+    const run = box.runs[0];
+    return map!.stops[run]!.flatMap((key, step) => (key === box.key ? [{ step, page: traces[run]!.path[step] }] : []));
   });
 
   function why(r: RunId): string | null {
@@ -118,13 +174,45 @@
     </section>
 
     <section class="card mapcard" aria-label="Görev haritası">
-      <div class="legend">
-        <span><i class="sw rej"></i>Reddedilen öneri (gri)</span>
-        <span><b class="plus">+k</b>İlk 10'un dışında: sayfada hedefe bir adım yaklaştıran, ama ajanın baktığı 10 aday arasında olmayan bağlantı sayısı</span>
-        <span><i class="sw gap"></i>Uzun rotada gösterilmeyen tıklar</span>
-      </div>
       {#if map}
-        <RouteMap {map} {titles} {colors} start={current.start} target={current.target} focus={pointed} />
+        <div class="tools">
+          <button class="btn primary" onclick={togglePlay}>{playing ? 'Duraklat' : 'Yarışı oynat'}</button>
+          <label class="scrub"><span class="sr-only">Tık</span>
+            <input type="range" min="0" max={longest} value={cursor ?? longest} oninput={(e) => seek(Number(e.currentTarget.value))} /></label>
+          <span class="clock">{cursor === null ? 'Oyunun tamamı' : `${cursor}. tık`}</span>
+          {#if cursor !== null}<button class="btn" onclick={() => seek(null)}>Tamamını göster</button>{/if}
+          <label class="check"><input type="checkbox" bind:checked={proposals} /> Seçilmeyen öneriler</label>
+          <div class="zoom" role="group" aria-label="Yakınlaştırma">
+            <button onclick={() => rescale(-0.25)} disabled={zoom <= 0.5} aria-label="Uzaklaştır">−</button>
+            <button onclick={() => (zoom = 1)} aria-label="Özgün boyut">%{zoom * 100}</button>
+            <button onclick={() => rescale(0.25)} disabled={zoom >= 2} aria-label="Yakınlaştır">+</button>
+          </div>
+        </div>
+        <RouteMap {map} {titles} {colors} start={current.start} target={current.target} focus={pointed} at={cursor === null ? null : at.current} {zoom}
+          selected={picked} onselect={(k) => (picked = k)} />
+        {#if box}
+          <section class="details" aria-label="Seçilen kutu">
+            <div class="dhead"><h3>{box.page === null ? `${runName(box.runs[0])}: gizlenen sayfalar` : titles[box.page]}</h3>
+              <button class="btn" onclick={() => (picked = null)}>Kapat</button></div>
+            {#if box.kind === 'gap'}
+              <ol class="hiddenpages">
+                {#each hidden as h (h.step)}<li><a href={href('izle', current.id, { run: box.runs[0], adim: String(h.step + 1) })}>{h.step}. {titles[h.page]}</a>
+                  <span>{dist[h.page] === undefined ? 'kayıt yok' : `${dist[h.page]} tık uzakta`}</span></li>{/each}
+              </ol>
+            {:else}
+              <p>{box.d === 0 ? 'Hedef sayfa.' : `Buradan hedefe en az ${box.d} tık var.`}
+                {#if box.outside}Yaklaştıran {box.outside} bağlantı, ajanın baktığı ilk 10 adayın dışındaydı.{/if}
+                {#if box.kind === 'rejected'}Bir ajana önerildi ama seçilmedi; seçili ajanlardan hiçbiri buraya gitmedi.{/if}</p>
+              <ul>
+                {#each box.runs as r (r)}<li><i class="dot" style:background={colors.get(r)}></i>{runName(r)}: {box.steps[r] === 0 ? 'buradan başladı' : `${box.steps[r]}. tıkta geldi`}{box.stuck?.includes(r) ? ', burada tıkandı' : ''}{box.ended?.includes(r) ? ', oyunu burada bitti' : ''}
+                  <a href={href('izle', current.id, { run: r, adim: String(box.steps[r]! + 1) })}>Bu adımı izle</a></li>{/each}
+              </ul>
+            {/if}
+          </section>
+        {:else}
+          <p class="tipline">Bir kutuya tıkla: kim, kaçıncı tıkta geldi. <b>+k ilk 10 dışında</b>: hedefe yaklaştıran ama ajanın baktığı 10 aday arasına girmeyen k bağlantı.</p>
+        {/if}
+        <DistanceChart {inputs} {titles} {colors} {cursor} onseek={seek} focus={pointed} />
       {:else}
         <p class="loading" role="status">Harita hazırlanıyor…</p>
       {/if}
@@ -157,37 +245,52 @@
 
 <style>
   .loading { color: var(--muted); }
-  .error { padding: 1rem 1.2rem; color: var(--brick); }
+  .error { padding: 1rem 1.2rem; color: var(--fail); }
   .example { padding: 0.8rem 1.2rem; margin: 0 0 1rem; }
   .head { padding: 1rem 1.4rem; margin-bottom: 1rem; }
   .pair { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
   .pair div { display: flex; flex-direction: column; }
   .pair strong { font-family: var(--serif); font-size: 1.2rem; }
-  .eyebrow.target, .target { color: var(--brick); }
+  .eyebrow.target, .target { color: var(--goal); }
   .arrow { font-size: 1.3rem; color: var(--muted); }
   .meta { color: var(--muted); font-size: 0.88rem; margin-left: auto; }
   .agents { border: none; padding: 0; margin: 0.9rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
   legend { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.4rem; }
   legend span { text-transform: none; letter-spacing: 0; font-weight: 400; }
-  .chip { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--line); background: #fff; border-radius: 999px;
+  .chip { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--control); background: var(--card); border-radius: 999px;
     padding: 0.3rem 0.75rem; color: var(--ink); font-size: 0.86rem; }
-  .chip.on { border-color: var(--navy); font-weight: 600; box-shadow: inset 0 0 0 1px var(--navy); }
-  .chip:disabled { color: #7d8b93; cursor: not-allowed; background: #f6f8f9; }
+  .chip.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+  .chip:disabled { color: var(--muted); cursor: not-allowed; background: var(--inset); }
   .chip small { font-size: 0.75rem; }
-  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #8fa6b1; flex: none; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--control); flex: none; }
   .chip.on .dot, .routes .dot { border-color: transparent; }
   .mapcard { padding: 1rem 1.2rem 1.2rem; }
-  .legend { display: flex; flex-wrap: wrap; gap: 1.2rem; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.6rem; }
-  .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .sw { display: inline-block; width: 22px; height: 12px; border-radius: 3px; }
-  .sw.rej { background: #f4f6f7; border: 1px dashed #a9b8bf; }
-  .plus { font-size: 0.78rem; }
-  .sw.gap { border: 1px dashed #536570; }
-  .routes { list-style: none; margin: 1rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; margin-bottom: 0.9rem; }
+  .scrub { flex: 1 1 160px; max-width: 340px; display: flex; }
+  .scrub input { width: 100%; accent-color: var(--accent); }
+  .clock { min-width: 6.6rem; font-weight: 600; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+  .check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; margin-left: auto; }
+  .check input { width: 17px; height: 17px; accent-color: var(--accent); }
+  .zoom { display: flex; border: 1px solid var(--control); border-radius: 10px; overflow: hidden; }
+  .zoom button { border: none; background: var(--card); color: var(--ink); min-width: 2.3rem; height: 2.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .zoom button:hover:not(:disabled) { background: var(--accent-soft); }
+  .zoom button:disabled { opacity: 0.45; cursor: default; }
+  .zoom button:focus-visible { outline-offset: -3px; }
+  .tipline { color: var(--muted); font-size: 0.84rem; margin: 0.7rem 0 0; }
+  .details { background: var(--inset); border-radius: 12px; padding: 0.8rem 1rem; margin-top: 0.8rem; font-size: 0.92rem; }
+  .dhead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .details h3 { margin: 0; font-size: 1.1rem; }
+  .details p { margin: 0.3rem 0; }
+  .details ul { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+  .details .dot { border-color: transparent; margin-right: 0.4rem; }
+  .hiddenpages { list-style: none; margin: 0.5rem 0 0; padding: 0; max-height: 15rem; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 0 1.4rem; }
+  .hiddenpages li { display: flex; justify-content: space-between; gap: 0.8rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
+  .hiddenpages span { color: var(--muted); font-size: 0.84rem; white-space: nowrap; }
+  .routes { list-style: none; margin: 1.1rem 0 0; padding: 0; border-top: 1px solid var(--line); }
   .routes li { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
   .who { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; margin-bottom: 0.25rem; flex-wrap: wrap; }
-  .win { color: var(--teal); }
-  .loss { color: var(--brick); }
+  .win { color: var(--goal); }
+  .loss { color: var(--fail); }
   .muted { color: var(--muted); font-weight: 400; }
   .watch { margin-left: auto; font-weight: 500; font-size: 0.86rem; }
 </style>

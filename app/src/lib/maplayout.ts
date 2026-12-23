@@ -4,15 +4,17 @@
 import type { MapEdge, MapNode, RouteMap } from './compare';
 import type { RunId } from './data/types';
 
-export const BOX_W = 176;
-export const MIN_BOX_W = 144;
-export const BOX_H = 44;
-export const HEAD_H = 34;
+export const BOX_W = 190;
+export const MIN_BOX_W = 146;
+export const BOX_H = 52;
+export const HEAD_H = 44;
 const PAD = 14;
-const TRACK = 7; // distance between parallel lines
-const GUTTER = 58; // smallest gutter: room for an arrow head on both sides of the tracks
-const ENDS = 22; // free space on each side of a gutter's tracks
-const CHANNEL = 18;
+const LANE = 7; // distance between the lines of agents that run straight together
+const TIP = 4; // room for the arrow head's tip between a line's end and the box
+const TRACK = 9; // distance between parallel lines
+const GUTTER = 62; // smallest gutter: room for an arrow head on both sides of the tracks
+const ENDS = 24; // free space on each side of a gutter's tracks
+const CHANNEL = 20;
 
 export type Point = [number, number];
 
@@ -128,7 +130,7 @@ function place(map: RouteMap, boxW: number): MapLayout {
     straight.set(k, [...(straight.get(k) ?? []), w]);
   }
   for (const group of straight.values()) {
-    group.forEach((w, i) => (w.ya = w.yb = mid(w.a) + (i - (group.length - 1) / 2) * 5));
+    group.forEach((w, i) => (w.ya = w.yb = mid(w.a) + (i - (group.length - 1) / 2) * LANE));
   }
   const ends = new Map<string, { w: Wire; end: 'a' | 'b'; dy: number }[]>();
   for (const w of wires) {
@@ -144,11 +146,11 @@ function place(map: RouteMap, boxW: number): MapLayout {
     const side = k.slice(-1) as Side;
     const n = list[0].w[list[0].end];
     const through = straight.get(`${side === 'R' ? n.col : n.col - 1}:${n.row}`)?.length ?? 0;
-    const inner = through ? ((through - 1) / 2) * 5 : 0;
+    const inner = through ? ((through - 1) / 2) * LANE : 0;
     const up = list.filter((e) => e.dy < 0).sort((p, q) => p.dy - q.dy);
     const down = list.filter((e) => e.dy >= 0).sort((p, q) => q.dy - p.dy);
     const room = BOX_H / 2 - 5 - inner;
-    const step = Math.min(6, room / Math.max(up.length, down.length, 1));
+    const step = Math.min(8, room / Math.max(up.length, down.length, 1));
     const first = through || (up.length && down.length) ? 1 : 0; // a lone direction may start in the middle
     // Even offsets on right sides and odd ones on left sides keep the stubs of two facing boxes apart.
     const snap = (v: number) => (side === 'R' ? 2 * Math.round(v / 2) : 2 * Math.round((v - 1) / 2) + 1);
@@ -185,7 +187,7 @@ function place(map: RouteMap, boxW: number): MapLayout {
 
   const lines = wires.map((w): MapLine => {
     const x1 = colX[w.a.col] + (w.sideA === 'R' ? boxW : 0);
-    const x2 = colX[w.b.col] + (w.sideB === 'R' ? boxW + 2 : -2);
+    const x2 = colX[w.b.col] + (w.sideB === 'R' ? boxW + TIP : -TIP);
     const base = { key: w.key, from: w.edge.from, to: w.edge.to, run: w.run };
     if (isStraight(w)) return { ...base, points: [[x1, w.ya], [x2, w.yb]] };
     const g1 = xTrack(w.gutters[0], w.tracks[0]);
@@ -198,7 +200,7 @@ function place(map: RouteMap, boxW: number): MapLayout {
 }
 
 /** SVG path through the points with rounded corners. */
-export function roundedPath(points: Point[], radius = 6): string {
+export function roundedPath(points: Point[], radius = 12): string {
   let d = `M ${points[0][0]} ${points[0][1]}`;
   for (let i = 1; i < points.length - 1; i++) {
     const [p, c, q] = [points[i - 1], points[i], points[i + 1]];
@@ -214,4 +216,18 @@ export function roundedPath(points: Point[], radius = 6): string {
   }
   const end = points[points.length - 1];
   return `${d} L ${end[0]} ${end[1]}`;
+}
+
+/** The point a share t (0–1) of the way along a line. */
+export function pointAlong(points: Point[], t: number): Point {
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+  let left = Math.min(Math.max(t, 0), 1) * lengths.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i] && lengths[i] > 0) {
+      const f = left / lengths[i];
+      return [points[i][0] + (points[i + 1][0] - points[i][0]) * f, points[i][1] + (points[i + 1][1] - points[i][1]) * f];
+    }
+    left -= lengths[i];
+  }
+  return points[points.length - 1];
 }

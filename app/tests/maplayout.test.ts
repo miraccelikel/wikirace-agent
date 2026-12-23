@@ -90,6 +90,6 @@ describe('layout helpers', () => {
     expect(assignTracks([[0, 10], [2, 4], [5, 7], [20, 30]])).toEqual([1, 0, 0, 0]);
   });
   it('rounds corners and keeps the ends', () => {
-    expect(roundedPath([[0, 0], [20, 0], [20, 20]])).toBe('M 0 0 L 14 0 Q 20 0 20 6 L 20 20');
+    expect(roundedPath([[0, 0], [20, 0], [20, 20]], 6)).toBe('M 0 0 L 14 0 Q 20 0 20 6 L 20 20');
   });
 });

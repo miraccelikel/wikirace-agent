@@ -154,8 +154,5 @@ Veri gerektiren testler, veri indirilmemişse atlanır.
 
 ## Yapay zekâ desteği
 
-Çalışmayı yazar tasarladı ve bütün kararları verdi. Kodlama, deneyler ve rapor taslakları yapay zekâ kodlama
-ajanlarıyla yürütüldü; bağımsız denetimler ikinci bir ajanla yapıldı.
-
 - Assisted-by: [Claude Code](https://github.com/anthropics/claude-code)
 - Assisted-by: [Codex](https://github.com/openai/codex)

@@ -2,6 +2,7 @@
   // Watch: a recorded game step by step, with the ten candidates and the agent's decision at every page.
   import { untrack } from 'svelte';
   import Failure from '../components/Failure.svelte';
+  import LoadError from '../components/LoadError.svelte';
   import Mind from '../components/Mind.svelte';
   import TaskPicker from '../components/TaskPicker.svelte';
   import WatchArticle from '../components/WatchArticle.svelte';
@@ -24,14 +25,20 @@
 
   let titles = $state<string[] | null>(null);
   let tasks = $state<Task[] | null>(null);
-  let error = $state<string | null>(null);
+  let failed = $state(false); // a download failed; attempt counts the tries
+  let attempt = $state(0);
+  function retry(): void {
+    failed = false;
+    attempt += 1;
+  }
   $effect(() => {
+    void attempt;
     Promise.all([data.titles(), data.tasks()])
       .then(([t, ts]) => {
         titles = t;
         tasks = ts;
       })
-      .catch((e) => (error = String(e)));
+      .catch(() => (failed = true));
   });
   const current = $derived(tasks && task !== null ? (tasks[task] ?? null) : null);
 
@@ -43,15 +50,20 @@
   let traceError = $state<string | null>(null);
 
   $effect(() => {
-    const t = current;
-    const r = run;
+    void [current, run];
     trace = null;
     traceError = null;
+    failed = false;
     step = 0;
     playing = false;
-    if (!t) return;
+  });
+  $effect(() => {
+    const [t, r] = [current, run];
+    void attempt;
+    if (!t || untrack(() => trace)) return;
     data.trace(r, t.id)
       .then((tr) => {
+        if (current !== t || run !== r) return;
         const bad = checkTrace(tr);
         if (bad) traceError = `Kayıt tutarsız: ${bad}`;
         else {
@@ -60,15 +72,27 @@
           if (Number.isInteger(wanted) && wanted >= 1) step = Math.min(wanted, tr.path.length) - 1;
         }
       })
-      .catch((e) => (traceError = String(e)));
+      .catch(() => {
+        if (current === t && run === r) failed = true;
+      });
+  });
+  $effect(() => {
+    void current;
+    routes = null;
+    description = '';
   });
   $effect(() => {
     const t = current;
-    routes = null;
-    description = '';
+    void attempt;
     if (!t) return;
-    data.routes(t.id).then((r) => (routes = r)).catch(() => (routes = {}));
-    data.page(t.target).then((p) => (description = firstSentence(p))).catch(() => (description = ''));
+    data.routes(t.id).then((r) => {
+      if (current === t) routes = r;
+    }).catch(() => {
+      if (current === t) failed = true;
+    });
+    data.page(t.target).then((p) => {
+      if (current === t) description = firstSentence(p);
+    }).catch(() => {});
   });
 
   const last = $derived(trace ? stepCount(trace) - 1 : 0);
@@ -79,10 +103,13 @@
   let page = $state<Page | null>(null);
   $effect(() => {
     const v = node;
+    void attempt;
     if (v === null) return;
     data.page(v).then((p) => {
       if (node === v) page = p;
-    }).catch((e) => (traceError = String(e)));
+    }).catch(() => {
+      if (node === v) failed = true;
+    });
   });
 
   const d0 = $derived(trace ? startDistance(trace) : null);
@@ -131,10 +158,8 @@
 
 <svelte:window onkeydown={onkey} />
 
-{#if error}
-  <p class="card error" role="alert">Veri yüklenemedi: {error}</p>
-{:else if !titles || !tasks}
-  <p class="loading" role="status">Yükleniyor…</p>
+{#if !titles || !tasks}
+  {#if failed}<LoadError onretry={retry} />{:else}<p class="loading" role="status">Yükleniyor…</p>{/if}
 {:else if task === null || !current}
   {#if task !== null}<p class="card error" role="alert">#{task} numaralı görev seçim kümesinde yok.</p>{/if}
   <p class="card example">Örnek: <a href={href('izle', 1522, { run: 'ppo1' })}>görev #1522 · Aile (dizi) → Golden Retriever,
@@ -179,10 +204,11 @@
     </div>
   </section>
 
+  {#if failed}<LoadError onretry={retry} />{/if}
   {#if traceError}
     <p class="card error" role="alert">{traceError}</p>
   {:else if !trace || !page}
-    <p class="loading" role="status">Kayıt yükleniyor…</p>
+    {#if !failed}<p class="loading" role="status">Kayıt yükleniyor…</p>{/if}
   {:else}
     <div class="layout">
       <WatchArticle {page} {titles} {point} {stepLabel} ranker={family === 'ranker'}

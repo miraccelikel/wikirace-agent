@@ -7,7 +7,8 @@ Türkçe Vikipedi'de bağlantıdan bağlantıya hedefe ulaşma oyunu ve projedek
 - **Oyna:** seçim kümesinden bir görev seç, yalnız sayfadaki bağlantılara tıklayarak hedefe ulaş. Oyun bitince rotan
   en kısa yolun uzunluğuyla ve ajanların aynı görevdeki rotalarıyla karşılaştırılır; istersen bir en kısa yol gösterilir. Seçtiğin rakip ajanın hamleleri de
   yalnız o zaman açılır ve seninkilerle adım adım yan yana gelir. "İpucu" düğmesi, istenince, bulunduğun sayfadan hedefe
-  (ziyaret edilmiş sayfalara dönmeden) en az kaç tık kaldığını söyler; kaç kez kullanıldığı sonuç kartında yazar. Görev
+  (ziyaret edilmiş sayfalara dönmeden) en az kaç tık kaldığını söyler; kaç kez kullanıldığı sonuç kartında yazar.
+  "Oyunu bitir" ile oyun hedefe varmadan bırakılabilir; kart hem baştan hem kalınan sayfadan bir en kısa yol gösterir. Görev
   listesi her açılışta karışık gelir; cinsellik, şiddet ve uyuşturucuyla ilgili görevler listenin sonundadır.
 - **İzle:** bir ajanın kayıtlı oyunu adım adım; her sayfada sıralayıcının 10 adayı, Bilge benzerliği ve verilen karar.
   "Oynat" düğmesi oyunu kendiliğinden ilerletir.
@@ -86,7 +87,9 @@ depolarda Pages ücretli plan ister.
 - İlk açılış yaklaşık 550 KB (JS, CSS, yazı tipleri, başlıklar, görev listesi). Sayfa geçişi bir içerik
   parçası (ortalama ~100 KB, en çok ~400 KB) ve bir bilgi kutusu parçası (~10 KB) indirir; aynı parçadaki sayfalar
   bellekten gelir. İmleç bir bağlantının üstünde durunca o sayfa önden yüklenir.
-- Karşılaştırma haritası uzaklıkları ajan kayıtlarından okur. 2,7 MB'lık graf yalnız "İpucu", "Bir en kısa yolu göster" ya da
+- İndirme başarısız olursa iki kez daha denenir; yine olmazsa ekran bunu söyler ve 5 saniyede bir yeniden dener. "Kayıt
+  yok" yalnız kayıt gerçekten yoksa yazar.
+- Karşılaştırma haritası uzaklıkları ajan kayıtlarından okur. 2,7 MB'lık graf yalnız "İpucu", "En kısa yolu göster" ya da
   "Her adımda kaç tık kaldığını göster" düğmesine basılınca iner.
 - Boş önbellekle, `npm run preview` üzerinde ölçülen süreler (ilk açılış / sayfa geçişi / harita): 9 Mbps'te
   0,9 sn / 0,2-0,5 sn / 1,2 sn; 1,6 Mbps'te 3,3 sn / 0,6-1,9 sn / 4,7 sn.
@@ -108,7 +111,8 @@ project's agents. Four screens:
   ends, your route is compared with the shortest path length and the agents' routes on the same task; one shortest route
   is shown on request. The moves of the opponent you picked are revealed only then, step by step next to yours. The "İpucu"
   (hint) button tells, when asked, the fewest clicks left from the current page without re-entering visited pages; the
-  result card shows how often it was used. The task list opens in a new random order every time, with tasks about sex,
+  result card shows how often it was used. "Oyunu bitir" (end the game) stops before the target; the card then shows a
+  shortest route from the start and from the last page. The task list opens in a new random order every time, with tasks about sex,
   violence or drugs at its end.
 - **İzle (Watch):** a recorded agent game step by step: on every page the ranker's ten candidates, the Bilge similarity
   and the decision. The "Oynat" (play) button advances the game by itself.
@@ -187,7 +191,9 @@ on a private repository needs a paid plan.
 - First load is about 550 KB (JS, CSS, fonts, titles, task list). A page change downloads one content
   shard (about 100 KB on average, at most about 400 KB) and one infobox shard (about 10 KB); pages in the same shard
   come from memory. Resting the pointer on a link loads its page ahead of the click.
-- The comparison map reads distances from the agents' records. The 2.7 MB graph is downloaded only when "İpucu" (hint), "Bir en kısa
+- A failed download is tried twice more; after that the screen says so and tries again every 5 seconds. "Kayıt yok" (no
+  record) appears only when there really is no record.
+- The comparison map reads distances from the agents' records. The 2.7 MB graph is downloaded only when "İpucu" (hint), "En kısa
   yolu göster" (show a shortest route) or "Her adımda kaç tık kaldığını göster" (show the distance at every step) is
   pressed.
 - Times measured with an empty cache on `npm run preview` (first load / page change / map): 0.9 s / 0.2-0.5 s / 1.2 s at

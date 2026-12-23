@@ -1,5 +1,6 @@
 <script lang="ts">
   // Results: what every agent did over all its recorded games, for the selection set and the final test.
+  import LoadError from '../components/LoadError.svelte';
   import ResultBars from '../components/ResultBars.svelte';
   import { outcome, OUTCOME_COLORS, OUTCOME_NAMES, type BarRow } from '../lib/compare';
   import { data } from '../lib/data';
@@ -7,10 +8,12 @@
   import { FAMILY_NAMES, SET_NAMES, type Family } from '../lib/names';
 
   let summary = $state<Summary | null>(null);
-  let error = $state<string | null>(null);
-  $effect(() => {
-    data.results().then((s) => (summary = s)).catch((e) => (error = String(e)));
-  });
+  let failed = $state(false);
+  function load(): void {
+    failed = false;
+    data.results().then((s) => (summary = s)).catch(() => (failed = true));
+  }
+  load();
 
   const n = (x: number) => x.toLocaleString('tr-TR');
   const FAMILY_ORDER: Family[] = ['ranker', 'supervised', 'extra_label', 'tree', 'dagger', 'ppo'];
@@ -33,8 +36,8 @@
   }
 </script>
 
-{#if error}
-  <p class="card error" role="alert">Veri yüklenemedi: {error}</p>
+{#if failed}
+  <LoadError onretry={load} />
 {:else if !summary}
   <p class="loading" role="status">Yükleniyor…</p>
 {:else}
@@ -57,7 +60,6 @@
 
 <style>
   .loading { color: var(--muted); }
-  .error { padding: 1rem 1.2rem; color: var(--fail); }
   .results { padding: 1.5rem 1.75rem; }
   h1 { margin: 0 0 0.3rem; font-size: 1.6rem; }
   .lead { margin: 0 0 0.9rem; color: var(--muted); max-width: 80ch; }

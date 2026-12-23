@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.25 2.25 24 24">
+  <!-- the mark of the header (src/App.svelte): from a link to the target -->
+  <style>
+    .link { fill: #3d4fe0; } .line { fill: none; stroke: #3d4fe0; stroke-width: 3; } .goal { fill: #0a8a5f; }
+    @media (prefers-color-scheme: dark) { .link { fill: #98a4ff; } .line { stroke: #98a4ff; } .goal { fill: #62d6a6; } }
+  </style>
+  <path class="line" d="M6 7H15a5 5 0 0 1 5 5V20" /><circle class="link" cx="6" cy="7" r="4" /><circle class="goal" cx="20" cy="21" r="4.5" />
+</svg>

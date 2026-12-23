@@ -11,6 +11,7 @@
   import { failureOf, type Failure as FailureInfo } from '../lib/failure';
   import Duel from './Duel.svelte';
   import Failure from './Failure.svelte';
+  import LoadError from './LoadError.svelte';
   import RouteChain from './RouteChain.svelte';
 
   let { task, path, status, titles, seconds, hints, opponent = $bindable() }: {
@@ -27,12 +28,20 @@
     const t = task;
     d0 = null;
     routes = null;
-    failed = false;
     best = null;
     bestState = 'idle';
-    data.startDistance(t.id).then((d) => (d0 = d)).catch(() => {});
-    data.routes(t.id).then((r) => (routes = r)).catch(() => (failed = true));
+    load(t);
   });
+  function load(t: Task): void {
+    failed = false;
+    Promise.all([data.startDistance(t.id), data.routes(t.id)])
+      .then(([d, r]) => {
+        if (task === t) [d0, routes] = [d, r];
+      })
+      .catch(() => {
+        if (task === t) failed = true;
+      });
+  }
 
   // Lost agent games are read whole, to say where they got stuck.
   let lost = $state<Partial<Record<RunId, FailureInfo | null>>>({});
@@ -47,21 +56,25 @@
     }
   });
 
-  let best = $state<number[] | null>(null);
+  // One shortest route from the start and, after a game that was not won, one from the page the player stopped on
+  // (visited pages stay closed, as in the game).
+  let best = $state<{ whole: number[]; rest: number[] | null } | null>(null);
   let bestState = $state<'idle' | 'loading' | 'failed'>('idle');
   function showBest(): void {
     const t = task;
     bestState = 'loading';
     data.reverseGraph()
       .then((rev) => {
-        if (task === t) best = shortestPath(rev, t.start, t.target);
+        if (task !== t) return;
+        best = { whole: shortestPath(rev, t.start, t.target)!, rest: won ? null : shortestPath(rev, path[path.length - 1], t.target, path) };
+        bestState = 'idle';
       })
       .catch(() => (bestState = 'failed'));
   }
 
   const agentRuns: RunId[] = ['ppo0', 'ppo1', 'ppo2', 'n4'];
   const headline = $derived(
-    won ? 'Hedefe ulaştın' : status === 'budget' ? '100 tıkta ulaşılamadı' : 'Çıkmaz sayfa: bağlantıların hepsi ziyaret edilmiş',
+    won ? 'Hedefe ulaştın' : status === 'ended' ? 'Oyunu bitirdin' : status === 'budget' ? '100 tıkta ulaşılamadı' : 'Çıkmaz sayfa: bağlantıların hepsi ziyaret edilmiş',
   );
   let heading: HTMLHeadingElement | undefined = $state();
   $effect(() => heading?.focus({ preventScroll: true }));
@@ -81,26 +94,36 @@
   </dl>
   <p class="spl-note">SPL: kazanılan oyunda en kısa yol ÷ tık sayısı (en çok 1), kayıpta 0.{#if hints > 0}{' '}Ajanlar kalan uzaklığı hiç görmedi; ipucu yalnız sana açıktı.{/if}</p>
 
+  <section class="best" aria-label="En kısa yol" aria-live="polite">
+    {#if best}
+      <h3>En kısa yol <span class="res">{best.whole.length - 1} tık</span></h3>
+      <RouteChain path={best.whole} {titles} head={9} tail={9} />
+      {#if won && clicks === best.whole.length - 1}<p class="note">Sen de en kısa sayıda tıkla ulaştın.</p>{/if}
+      {#if !won && clicks > 0}
+        {#if best.rest}
+          <h3 class="from">Kaldığın yerden <span class="res">{best.rest.length - 1} tık</span></h3>
+          <RouteChain path={best.rest} {titles} head={9} tail={9} />
+        {:else}
+          <p class="note">Ziyaret ettiğin sayfalar kapandığı için kaldığın yerden hedefe yol kalmamıştı.</p>
+        {/if}
+      {/if}
+      <p class="note">Aynı uzunlukta başka yollar da olabilir.</p>
+    {:else}
+      <button class="btn primary" onclick={showBest} disabled={bestState === 'loading'}>{bestState === 'loading' ? 'Yol aranıyor…' : 'En kısa yolu göster'}</button>
+      {#if bestState === 'failed'}<span class="missing">Yol yüklenemedi; yeniden dene.</span>{/if}
+    {/if}
+  </section>
+
   <Duel {task} {path} {won} {titles} bind:run={opponent} />
 
   <h3>Rotalar</h3>
   <div class="routes">
     <div class="row you">
-      <div class="who">Senin rotan <span class={['res', { bad: !won }]}>{won ? `${clicks} tık` : REASON_NAMES[status === 'budget' ? 'budget' : 'dead_end']}</span></div>
+      <div class="who">Senin rotan <span class={['res', { bad: !won }]}>{won ? `${clicks} tık` : status === 'ended' ? `${clicks}. tıkta bıraktın` : REASON_NAMES[status === 'budget' ? 'budget' : 'dead_end']}</span></div>
       <RouteChain {path} {titles} />
     </div>
-    <div class="row">
-      {#if best}
-        <div class="who">Bir en kısa yol <span class="res">{best.length - 1} tık</span></div>
-        <RouteChain path={best} {titles} />
-        <p class="note">Aynı uzunlukta başka yollar da olabilir.</p>
-      {:else}
-        <button class="btn" onclick={showBest} disabled={bestState === 'loading'}>{bestState === 'loading' ? 'Yol aranıyor…' : 'Bir en kısa yolu göster'}</button>
-        {#if bestState === 'failed'}<span class="missing" role="alert">Yol yüklenemedi; yeniden dene.</span>{/if}
-      {/if}
-    </div>
     {#if failed}
-      <p class="missing">Ajan rotaları yüklenemedi.</p>
+      <LoadError onretry={() => load(task)} />
     {:else if routes}
       {#each groupRoutes(routes, agentRuns) as g (g.runs[0])}
         {@render agentRow(g)}
@@ -138,6 +161,9 @@
   dd { margin: 0; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .spl-note, .note { color: var(--muted); font-size: 0.82rem; margin: 0.5rem 0 0; }
   h3 { font-family: var(--sans); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 1.2rem 0 0.5rem; }
+  .best { margin-top: 1.1rem; background: var(--goal-soft); border-radius: 12px; padding: 1rem 1.2rem; }
+  .best h3 { margin: 0 0 0.35rem; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .best h3.from { margin-top: 0.9rem; }
   .row { padding: 0.55rem 0; border-top: 1px solid var(--line); }
   .who { font-weight: 600; margin-bottom: 0.2rem; }
   .res { font-weight: 500; color: var(--goal); margin-left: 0.4rem; }

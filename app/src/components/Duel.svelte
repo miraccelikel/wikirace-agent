@@ -13,6 +13,7 @@
   import { runName, RUNS } from '../lib/names';
   import { href } from '../lib/router.svelte';
   import Failure from './Failure.svelte';
+  import LoadError from './LoadError.svelte';
 
   let { task, path, won, titles, run = $bindable() }: {
     task: Task; path: number[]; won: boolean; titles: string[]; run: RunId;
@@ -21,13 +22,17 @@
   const ALL_RUNS = Object.keys(RUNS) as RunId[];
   let trace = $state.raw<Trace | null>(null);
   let failed = $state(false);
+  let attempt = $state(0);
   $effect(() => {
     const [t, r] = [task, run];
+    void attempt;
     trace = null;
     failed = false;
     data.trace(r, t.id).then((tr) => {
       if (task === t && run === r) trace = tr;
-    }).catch(() => (failed = true));
+    }).catch(() => {
+      if (task === t && run === r) failed = true;
+    });
   });
 
   // Distances recorded with the agent's game cover the pages it saw; the rest of the player's pages need the graph.
@@ -76,7 +81,7 @@
     </label>
   </div>
   {#if failed}
-    <p class="bad" role="alert">Ajanın oyunu yüklenemedi.</p>
+    <LoadError onretry={() => (attempt += 1)} />
   {:else if !trace || !winner}
     <p class="note" role="status">Ajanın oyunu yükleniyor…</p>
   {:else}

@@ -88,7 +88,9 @@ export class StaticFiles implements GameData {
   async routes(task: number): Promise<Routes> {
     const shard = Math.floor(task / SHARD_TASKS);
     const f = await this.json<ShardFile<Record<string, Route>>>(`routes/r${pad(shard, 3)}.json.gz`);
-    return f.tasks[task - f.first] as Routes;
+    const r = f.tasks[task - f.first];
+    if (!r) throw new Error(`task ${task} missing from its shard`);
+    return r as Routes;
   }
 
   async startDistance(task: number): Promise<number> {
@@ -110,7 +112,9 @@ export class StaticFiles implements GameData {
   async trace(run: RunId, task: number): Promise<Trace> {
     const shard = Math.floor(task / SHARD_TASKS);
     const f = await this.json<ShardFile<Trace>>(`watch/${run}/t${pad(shard, 3)}.json.gz`);
-    return f.tasks[task - f.first];
+    const t = f.tasks[task - f.first];
+    if (!t) throw new Error(`task ${task} missing from the shard of ${run}`);
+    return t;
   }
 
   results(): Promise<Summary> {

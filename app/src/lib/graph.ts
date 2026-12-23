@@ -41,8 +41,11 @@ export function bfs(g: Csr, source: number): Int32Array {
   return dist;
 }
 
-/** One shortest route from start to target, walked on the reverse graph's distances; null when unreachable. */
-export function shortestPath(reverse: Csr, start: number, target: number): number[] | null {
+/** One shortest route from start to target that enters none of the closed pages, found on the reverse graph; null when
+ * there is none. */
+export function shortestPath(reverse: Csr, start: number, target: number, closed: Iterable<number> = []): number[] | null {
+  const shut = new Set(closed);
+  shut.delete(start);
   const next = new Int32Array(reverse.n).fill(-1); // the following page on a shortest route to the target
   const queue = [target];
   next[target] = target;
@@ -50,7 +53,7 @@ export function shortestPath(reverse: Csr, start: number, target: number): numbe
     const u = queue[head];
     for (let i = reverse.indptr[u]; i < reverse.indptr[u + 1]; i++) {
       const v = reverse.indices[i];
-      if (next[v] < 0) {
+      if (next[v] < 0 && !shut.has(v)) {
         next[v] = u;
         queue.push(v);
       }

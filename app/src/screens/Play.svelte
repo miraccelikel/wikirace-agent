@@ -8,6 +8,7 @@
   import Article from '../components/Article.svelte';
   import EndCard from '../components/EndCard.svelte';
   import Intro from '../components/Intro.svelte';
+  import LoadError from '../components/LoadError.svelte';
   import TaskPicker from '../components/TaskPicker.svelte';
   import { firstSentence } from '../lib/article';
   import { data } from '../lib/data';
@@ -23,15 +24,17 @@
 
   let titles = $state<string[] | null>(null);
   let tasks = $state<Task[] | null>(null);
-  let error = $state<string | null>(null);
+  let failed = $state(false); // the task list could not be downloaded
+  let attempt = $state(0);
 
   $effect(() => {
+    void attempt;
     Promise.all([data.titles(), data.tasks()])
       .then(([t, ts]) => {
         titles = t;
         tasks = ts;
       })
-      .catch((e) => (error = String(e)));
+      .catch(() => (failed = true));
   });
 
   const current = $derived(tasks && task !== null ? (tasks[task] ?? null) : null);
@@ -49,6 +52,8 @@
   let description = $state('');
   let seconds = $state(0);
   let loading = $state(false);
+  let pageFailed = $state(false); // the open page could not be downloaded; the game waits for it
+  let ending = $state(false); // "Oyunu bitir" was pressed and asks to be confirmed
   let timer: ReturnType<typeof setInterval> | undefined;
 
   // The hint: fewest clicks left from the open page. Computed only when the player asks, for that page only.
@@ -79,6 +84,7 @@
 
   async function open(node: number): Promise<void> {
     loading = true;
+    pageFailed = false;
     try {
       const p = await data.page(node);
       if (!game || game.current !== node) return;
@@ -87,8 +93,8 @@
       status = game.status;
       if (status !== 'playing') stopTimer();
       window.scrollTo({ top: 0 });
-    } catch (e) {
-      error = String(e);
+    } catch {
+      if (game?.current === node) pageFailed = true;
     } finally {
       loading = false;
     }
@@ -101,6 +107,7 @@
     status = game.status;
     page = null;
     seconds = 0;
+    ending = false;
     hint = null;
     hints = 0;
     hintState = 'idle';
@@ -129,6 +136,16 @@
     open(node);
   }
 
+  /** Stops the game before the target; the end card then offers the shortest route. */
+  function finish(): void {
+    if (!game) return;
+    game.giveUp();
+    status = game.status;
+    ending = false;
+    stopTimer();
+    window.scrollTo({ top: 0 });
+  }
+
   /** Loads the page behind a link the player is about to click; a failure shows only if it is really opened. */
   function prefetch(node: number): void {
     if (status === 'playing' && game?.canClick(node)) data.page(node).catch(() => {});
@@ -152,10 +169,8 @@
   const time = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
 </script>
 
-{#if error}
-  <p class="card error" role="alert">Veri yüklenemedi: {error}</p>
-{:else if !titles || !tasks}
-  <p class="loading" role="status">Yükleniyor…</p>
+{#if !titles || !tasks}
+  {#if failed}<LoadError onretry={() => { failed = false; attempt += 1; }} />{:else}<p class="loading" role="status">Yükleniyor…</p>{/if}
 {:else if task === null || !current}
   {#if task !== null}<p class="card error" role="alert">#{task} numaralı görev seçim kümesinde yok.</p>{/if}
   <Intro {tasks} {titles} />
@@ -163,7 +178,7 @@
 {:else}
   {#if away && status === 'playing'}
     <div class="slim"><span>Hedef</span><strong>{titles[current.target]}</strong><span class="n">{path.length - 1} / {BUDGET} tık</span>
-      {@render hintBox()}</div>
+      {@render hintBox()}<span class="wide">{@render finishBox()}</span></div>
   {/if}
   <section class="card taskbar" aria-label="Görev" bind:this={taskbar}>
     <div class="pair">
@@ -175,7 +190,7 @@
     <div class="meters">
       <div class="meter"><span class="eyebrow">Tık</span><strong>{path.length - 1} / {BUDGET}</strong></div>
       <div class="meter"><span class="eyebrow">Süre</span><strong>{time}</strong></div>
-      {#if status === 'playing'}{@render hintBox()}{/if}
+      {#if status === 'playing'}{@render hintBox()}{@render finishBox()}{/if}
       <button class="btn" onclick={() => current && begin(current)}>Baştan başla</button>
     </div>
   </section>
@@ -186,9 +201,10 @@
       {#if status !== 'playing'}
         <EndCard task={current} {path} {status} {titles} {seconds} {hints} bind:opponent />
       {/if}
+      {#if pageFailed}<LoadError onretry={() => game && open(game.current)} />{/if}
       {#if page}
-        <Article {page} {titles} {visited} playing={status === 'playing' && !loading} onfollow={follow} onintent={prefetch} />
-      {:else}
+        <Article {page} {titles} {visited} playing={status === 'playing' && !loading && !pageFailed} onfollow={follow} onintent={prefetch} />
+      {:else if !pageFailed}
         <p class="loading" role="status">Sayfa yükleniyor…</p>
       {/if}
     </div>
@@ -219,6 +235,7 @@
           <li>En çok {BUDGET} tık. Bağlantısı kalmayan sayfada oyun biter.</li>
           <li>Gri bağlantılar oyun grafında yok, tıklanamaz.</li>
           <li>Takılırsan <b>İpucu</b>, bulunduğun sayfadan hedefe en az kaç tık kaldığını söyler. Kaç kez kullandığın oyun sonunda yazar.</li>
+          <li><b>Oyunu bitir</b> ile istediğin an bırakabilirsin; sonra en kısa yolu görebilirsin.</li>
           <li>Harita ve ajanın hamleleri oyun bitince açılır.</li>
         </ul>
         <a href={href('oyna')}>Başka görev seç</a>
@@ -233,6 +250,14 @@
   {:else}
     <button class="hint" onclick={askHint} disabled={hintState === 'loading' || loading} title="Bulunduğun sayfadan hedefe en az kaç tık kaldığını gösterir">
       {@render bulb()}{hintState === 'loading' ? 'Hesaplanıyor…' : hintState === 'failed' ? 'Yüklenemedi, yeniden dene' : 'İpucu: kaç tık kaldı?'}</button>
+  {/if}
+{/snippet}
+{#snippet finishBox()}
+  {#if ending}
+    <span class="confirm" role="group" aria-label="Oyunu bitirme onayı">Bitirilsin mi?
+      <button class="btn end" onclick={finish}>Evet, bitir</button><button class="btn" onclick={() => (ending = false)}>Vazgeç</button></span>
+  {:else}
+    <button class="btn end" onclick={() => (ending = true)}>Oyunu bitir</button>
   {/if}
 {/snippet}
 {#snippet bulb()}
@@ -250,6 +275,10 @@
   .arrow { font-size: 1.3rem; color: var(--muted); }
   .desc { margin: 0; color: var(--muted); font-size: 0.9rem; }
   .meters { display: flex; flex-wrap: wrap; gap: 0.7rem 1rem; align-items: center; }
+  .confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+  .btn.end { color: var(--fail); border-color: var(--fail); }
+  .btn.end:hover { background: var(--fail-soft); border-color: var(--fail); }
+  .slim .btn { padding: 0.35rem 0.8rem; font-size: 0.88rem; }
   .hint { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--hint); border-radius: 999px; padding: 0.4rem 0.85rem; font-size: 0.9rem;
     font-weight: 600; background: transparent; color: var(--hint); white-space: nowrap; }
   button.hint:hover:not(:disabled), .hint.shown { background: var(--hint-soft); }
@@ -273,7 +302,7 @@
   .hidden-note { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--muted); }
   .rules ul { margin: 0 0 0.6rem; padding-left: 1.1rem; font-size: 0.88rem; }
   .rules li { margin-bottom: 0.3rem; }
-  @media (max-width: 600px) { .slim { justify-content: flex-start; padding: 0 0.6rem; } .slim > span:first-child { display: none; } .slim .n { margin-left: auto; }
+  @media (max-width: 600px) { .slim .wide { display: none; } .slim { justify-content: flex-start; padding: 0 0.6rem; } .slim > span:first-child { display: none; } .slim .n { margin-left: auto; }
     .slim .hint { padding: 0.35rem 0.6rem; font-size: 0.8rem; } }
   @media (max-width: 1023px) {
     .taskbar { grid-template-columns: 1fr; gap: 0.6rem; }

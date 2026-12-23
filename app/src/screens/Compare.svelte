@@ -4,6 +4,7 @@
   import { prefersReducedMotion, Tween } from 'svelte/motion';
   import DistanceChart from '../components/DistanceChart.svelte';
   import Failure from '../components/Failure.svelte';
+  import LoadError from '../components/LoadError.svelte';
   import RouteChain from '../components/RouteChain.svelte';
   import RouteMap from '../components/RouteMap.svelte';
   import TaskPicker from '../components/TaskPicker.svelte';
@@ -34,14 +35,21 @@
 
   let titles = $state<string[] | null>(null);
   let tasks = $state<Task[] | null>(null);
-  let error = $state<string | null>(null);
+  // A failed download is not a missing record: it is said so and tried again (attempt counts the tries).
+  let failed = $state(false);
+  let attempt = $state(0);
+  function retry(): void {
+    failed = false;
+    attempt += 1;
+  }
   $effect(() => {
+    void attempt;
     Promise.all([data.titles(), data.tasks()])
       .then(([t, ts]) => {
         titles = t;
         tasks = ts;
       })
-      .catch((e) => (error = String(e)));
+      .catch(() => (failed = true));
   });
   const current = $derived(tasks && task !== null ? (tasks[task] ?? null) : null);
 
@@ -49,23 +57,35 @@
   let d0 = $state<number | null>(null);
   let traces = $state<Partial<Record<RunId, Trace>>>({});
   $effect(() => {
-    const t = current;
+    void current;
     routes = null;
     d0 = null;
     traces = {};
+    failed = false;
+  });
+  $effect(() => {
+    const t = current;
+    void attempt;
     if (!t) return;
-    data.routes(t.id).then((r) => (routes = r)).catch(() => (routes = {}));
+    data.routes(t.id).then((r) => {
+      if (current === t) routes = r;
+    }).catch(() => {
+      if (current === t) failed = true;
+    });
     data.startDistance(t.id).then((d) => {
       if (current === t) d0 = d;
     }).catch(() => {});
   });
   $effect(() => {
     const t = current;
+    void attempt;
     for (const r of selected) {
       if (!t || untrack(() => traces[r])) continue;
       data.trace(r, t.id).then((tr) => {
         if (current === t) traces = { ...traces, [r]: tr };
-      }).catch(() => {});
+      }).catch(() => {
+        if (current === t) failed = true;
+      });
     }
   });
 
@@ -145,10 +165,8 @@
   let pointed = $state<RunId | null>(null); // the route row under the pointer, singled out on the map
 </script>
 
-{#if error}
-  <p class="card error" role="alert">Veri yüklenemedi: {error}</p>
-{:else if !titles || !tasks}
-  <p class="loading" role="status">Yükleniyor…</p>
+{#if !titles || !tasks}
+  {#if failed}<LoadError onretry={retry} />{:else}<p class="loading" role="status">Yükleniyor…</p>{/if}
 {:else}
   {#if task === null || !current}
     {#if task !== null}<p class="card error" role="alert">#{task} numaralı görev seçim kümesinde yok.</p>{/if}
@@ -174,6 +192,7 @@
     </section>
 
     <section class="card mapcard" aria-label="Görev haritası">
+      {#if failed}<LoadError onretry={retry} />{/if}
       {#if map}
         <div class="tools">
           <button class="btn primary" onclick={togglePlay}>{playing ? 'Duraklat' : 'Yarışı oynat'}</button>
@@ -213,7 +232,7 @@
           <p class="tipline">Bir kutuya tıkla: kim, kaçıncı tıkta geldi. <b>+k ilk 10 dışında</b>: hedefe yaklaştıran ama ajanın baktığı 10 aday arasına girmeyen k bağlantı.</p>
         {/if}
         <DistanceChart {inputs} {titles} {colors} {cursor} onseek={seek} focus={pointed} />
-      {:else}
+      {:else if !failed}
         <p class="loading" role="status">Harita hazırlanıyor…</p>
       {/if}
       <ul class="routes">
@@ -226,7 +245,7 @@
 {#snippet routeRow(r: RunId, route: Route | null, id: number, names: string[], failure: FailureInfo | null)}
   <li onpointerenter={() => (pointed = r)} onpointerleave={() => (pointed = null)}>
     <div class="who"><i class="dot" style:background={colors.get(r)}></i>{runName(r)}
-      {#if !route}<span class="muted">kayıt yok</span>
+      {#if !route}<span class="muted">{routes ? 'kayıt yok' : ''}</span>
       {:else if route[1]}<span class="win">{route[3]} tıkta ulaştı</span>
       {:else}<span class="loss">{REASON_NAMES[route[2]]}</span>{/if}
       <a class="watch" href={href('izle', id, { run: r })}>Kararlarını izle</a>

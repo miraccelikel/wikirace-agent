@@ -1,12 +1,13 @@
 <script lang="ts">
   // The whole games, hidden clicks included: distance to the target after every click, one stepped line per agent.
   // Pointing shows the pages at that click; a click moves the map's replay there.
+  import type { LineId } from '../lib/compare';
   import type { RunId, Trace } from '../lib/data/types';
   import { routeDistances } from '../lib/failure';
   import { runName } from '../lib/names';
 
   let { inputs, titles, colors, cursor, onseek, focus = null }: {
-    inputs: { run: RunId; trace: Trace }[]; titles: string[]; colors: Map<RunId, string>; cursor: number | null; onseek: (click: number) => void;
+    inputs: { run: RunId; trace: Trace }[]; titles: string[]; colors: Map<LineId, string>; cursor: number | null; onseek: (click: number) => void;
     focus?: RunId | null;
   } = $props();
 

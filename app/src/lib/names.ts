@@ -30,6 +30,9 @@ export function runName(run: RunId): string {
   return seed === null ? FAMILY_NAMES[family] : `${FAMILY_NAMES[family]} · tohum ${seed}`;
 }
 
+/** Name of a line on the map. */
+export const lineName = (id: RunId | 'best'): string => (id === 'best' ? 'En kısa yol' : runName(id));
+
 /** Name of several runs of one agent together: "PPO ajanı · tohum 0, 1, 2". */
 export function runsName(runs: RunId[]): string {
   if (runs.length === 1) return runName(runs[0]);

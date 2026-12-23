@@ -1,14 +1,13 @@
 <script lang="ts">
-  // Single-task map, drawn like a metro map: one column per true distance to the target, one line per agent, and on
-  // request the proposals they did not take. During a replay (at) only the part played so far is lit and a marker per
+  // Single-task map, drawn like a metro map: one column per true distance to the target, one line per agent, a
+  // dashed one for a shortest route, and on request the proposals the agents did not take. During a replay (at) only the part played so far is lit and a marker per
   // agent moves along its line. Positions come from maplayout.ts.
-  import type { RunId } from '../lib/data/types';
-  import type { MapNode, RouteMap } from '../lib/compare';
+  import type { LineId, MapNode, RouteMap } from '../lib/compare';
   import { BOX_H as H, layoutMap, pointAlong, roundedPath, type Point } from '../lib/maplayout';
-  import { runName } from '../lib/names';
+  import { lineName } from '../lib/names';
 
   let { map, titles, colors, start, target, focus = null, at = null, zoom = 1, selected = null, onselect }: {
-    map: RouteMap; titles: string[]; colors: Map<RunId, string>; start: number; target: number; focus?: RunId | null;
+    map: RouteMap; titles: string[]; colors: Map<LineId, string>; start: number; target: number; focus?: LineId | null;
     at?: number | null; zoom?: number; selected?: string | null; onselect: (key: string | null) => void;
   } = $props();
 
@@ -19,18 +18,18 @@
   const y = (n: MapNode) => layout.rowY[n.row];
   // Lines to proposals first, then the routes, so the grey ones never cover a route.
   const lines = $derived([...layout.lines].sort((a, b) => Number(a.run !== null) - Number(b.run !== null)));
-  const runs = $derived(Object.keys(map.stops) as RunId[]);
+  const runs = $derived(Object.keys(map.stops) as LineId[]);
 
   // Pointing at a line singles out its agent; the screen can do the same from outside (focus).
-  let pointed = $state<RunId | null>(null);
+  let pointed = $state<LineId | null>(null);
   const only = $derived(pointed ?? focus);
   /** Whether an agent has reached a box by now (always, outside a replay). */
-  const reached = (run: RunId, key: string) => at === null || (byKey.get(key)?.steps[run] ?? Infinity) <= Math.ceil(at);
+  const reached = (run: LineId, key: string) => at === null || (byKey.get(key)?.steps[run] ?? Infinity) <= Math.ceil(at);
   const dimNode = (n: MapNode) =>
     (only !== null && !n.runs.includes(only)) || (at !== null && n.page !== target && !n.runs.some((r) => reached(r, n.key)));
 
   /** Where an agent's marker is: pinned to the top edge of its box, or on the line to the next one. */
-  function marker(run: RunId, t: number): Point {
+  function marker(run: LineId, t: number): Point {
     const stops = map.stops[run]!;
     const i = Math.min(Math.floor(t), stops.length - 1);
     const pin = (key: string): Point => {
@@ -51,7 +50,9 @@
   const subX = (n: MapNode) => textX(n) + (failed(n).length ? failed(n).length * 10 + 2 : 0);
   /** Second line of a box: the click it was reached with, then what happened there. */
   const note = (n: MapNode) => {
-    const steps = [...new Set(Object.values(n.steps))];
+    const agents = n.runs.filter((r) => r !== 'best');
+    if (!agents.length && n.runs.length) return `en kısa yol · ${n.steps.best}. tık`;
+    const steps = [...new Set(agents.map((r) => n.steps[r]))];
     const when = n.page === start ? 'başlangıç' : steps.length === 1 ? `${steps[0]}. tık` : '';
     const what = n.stuck ? 'burada tıkandı' : n.ended ? 'oyun burada bitti' : n.outside ? `+${n.outside} ilk 10 dışında` : '';
     const both = [when, what].filter(Boolean).join(' · ');
@@ -64,13 +65,15 @@
     return s.length > fit ? `${s.slice(0, fit - 1).trimEnd()}…` : s;
   };
   const colLabel = (c: number) => (map.maxD - c === 0 ? 'Hedef' : `${map.maxD - c} tık uzakta`);
-  const markerId = (run: RunId | null) => `arrow-${run ?? 'other'}`;
+  const markerId = (run: LineId | null) => `arrow-${run ?? 'other'}`;
   const nodeTitle = (n: MapNode) => {
-    if (n.kind === 'gap') return `${runName(n.runs[0])}: aradaki ${n.gapClicks} tık gösterilmiyor`;
-    const who = n.runs.length ? `Ziyaret eden: ${n.runs.map((r) => `${runName(r)} (${n.steps[r]}. tık)`).join(', ')}` : 'Seçilmeyen öneri: hiçbir seçili ajan gitmedi';
+    if (n.kind === 'gap') return `${lineName(n.runs[0])}: aradaki ${n.gapClicks} tık gösterilmiyor`;
+    const agents = n.runs.filter((r) => r !== 'best');
+    const who = [agents.length ? `Ziyaret eden: ${agents.map((r) => `${lineName(r)} (${n.steps[r]}. tık)`).join(', ')}` : '',
+      n.steps.best === undefined ? '' : `En kısa yolun ${n.steps.best}. tıkı`, n.runs.length ? '' : 'Seçilmeyen öneri: hiçbir seçili ajan gitmedi'].filter(Boolean).join(' · ');
     const out = n.outside ? ` · +${n.outside} yaklaştıran bağlantı ilk 10'un dışında` : '';
-    const stuck = n.stuck ? ` · Burada tıkandı: ${n.stuck.map(runName).join(', ')}` : '';
-    const ended = n.ended ? ` · Oyunu burada kaybetti: ${n.ended.map(runName).join(', ')}` : '';
+    const stuck = n.stuck ? ` · Burada tıkandı: ${n.stuck.map(lineName).join(', ')}` : '';
+    const ended = n.ended ? ` · Oyunu burada kaybetti: ${n.ended.map(lineName).join(', ')}` : '';
     return `${titles[n.page!]} · hedefe uzaklık ${n.d} · ${who}${stuck}${ended}${out}`;
   };
   const choose = (n: MapNode) => onselect(selected === n.key ? null : n.key);
@@ -121,10 +124,10 @@
       {:else}
         <g class={{ dim: (only !== null && only !== l.run) || !reached(l.run, l.to) }}>
           <path class="casing" d={roundedPath(l.points)} />
-          <path class="edge" d={roundedPath(l.points)} style:stroke={colors.get(l.run)} marker-end={`url(#${markerId(l.run)})`} />
+          <path class={['edge', { best: l.run === 'best' }]} d={roundedPath(l.points)} style:stroke={colors.get(l.run)} marker-end={`url(#${markerId(l.run)})`} />
         </g>
         <path class="hit" role="presentation" d={roundedPath(l.points)} onpointerenter={() => (pointed = l.run)}
-          onpointerleave={() => (pointed = null)}><title>{runName(l.run)}</title></path>
+          onpointerleave={() => (pointed = null)}><title>{lineName(l.run)}</title></path>
       {/if}
     {/each}
 
@@ -176,6 +179,7 @@
   .colhead.target { fill: var(--goal); }
   .casing { fill: none; stroke: var(--card); stroke-width: 6; }
   .edge { fill: none; stroke-width: 3; }
+  .edge.best { stroke-dasharray: 8 5; }
   .rejected-edge { fill: none; stroke: var(--control); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
   .node { cursor: pointer; }
   .node .box { fill: var(--card); stroke: var(--line); stroke-width: 1.2; }

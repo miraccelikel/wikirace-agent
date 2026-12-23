@@ -1,6 +1,6 @@
 // The Compare screen: the single-task map (columns by true distance to the target) and the result rows.
 // Pure functions; the distances are the ones recorded in the traces (d and dk), so no graph is needed.
-import type { RunId, Trace } from './data/types';
+import type { Routes, RunId, Trace } from './data/types';
 import { failureOf } from './failure';
 import { chosenIndex } from './watch';
 
@@ -45,6 +45,24 @@ export function shownSteps(t: Trace, keep: number | null = null): Shown[] {
   return out;
 }
 
+/** A line on the map: an agent's route or a shortest route. */
+export type LineId = RunId | 'best';
+
+/** The first of the given runs that reached the target in d0 clicks: its recorded route is a shortest one. */
+export function optimalRoute(routes: Routes, d0: number, order: RunId[]): { run: RunId; path: number[] } | null {
+  const run = order.find((r) => routes[r]?.[1] && routes[r][3] === d0);
+  return run ? { run, path: routes[run]![0] } : null;
+}
+
+/** A shortest route as an input of the map, and the distances of its pages. */
+export function bestInput(path: number[]): { input: MapInput; dist: Record<number, number> } {
+  const clicks = path.length - 1;
+  return {
+    input: { run: 'best', trace: { path, ok: true, why: 'reached', clicks, pts: [] } },
+    dist: Object.fromEntries(path.map((v, i) => [v, clicks - i])),
+  };
+}
+
 export type NodeKind = 'page' | 'rejected' | 'gap';
 
 export interface MapNode {
@@ -52,11 +70,11 @@ export interface MapNode {
   kind: NodeKind;
   page: number | null; // graph node; null for a gap box
   d: number; // true distance to the target (the column)
-  runs: RunId[]; // agents that visited the page (or whose route the gap box belongs to)
-  steps: Partial<Record<RunId, number>>; // the click each agent arrived with (the first hidden one for a gap box)
+  runs: LineId[]; // agents that visited the page (or whose route the gap box belongs to)
+  steps: Partial<Record<LineId, number>>; // the click each agent arrived with (the first hidden one for a gap box)
   gapClicks?: number;
-  stuck?: RunId[]; // lost agents that never got closer than here
-  ended?: RunId[]; // lost agents whose game ended here
+  stuck?: LineId[]; // lost agents that never got closer than here
+  ended?: LineId[]; // lost agents whose game ended here
   outside?: number; // closer links on the page that were not among the ten candidates
   col: number;
   row: number;
@@ -65,7 +83,7 @@ export interface MapNode {
 export interface MapEdge {
   from: string;
   to: string;
-  runs: RunId[]; // empty for the edge to a rejected proposal
+  runs: LineId[]; // empty for the edge to a rejected proposal
 }
 
 export interface RouteMap {
@@ -74,11 +92,11 @@ export interface RouteMap {
   maxD: number;
   cols: number;
   rows: number;
-  stops: Partial<Record<RunId, string[]>>; // the box an agent is on after each click, hidden clicks included
+  stops: Partial<Record<LineId, string[]>>; // the box an agent is on after each click, hidden clicks included
 }
 
 export interface MapInput {
-  run: RunId;
+  run: LineId;
   trace: Trace;
 }
 
@@ -107,7 +125,7 @@ export function recordedDistances(traces: Trace[]): Record<number, number> {
  * The proposals the agents did not take are left out when rejected is false.
  */
 export function buildMap(inputs: MapInput[], dist: Record<number, number>, rejected = true): RouteMap {
-  const stops: Partial<Record<RunId, string[]>> = {};
+  const stops: Partial<Record<LineId, string[]>> = {};
   const nodes = new Map<string, MapNode>();
   const edges = new Map<string, MapEdge>();
   const add = (key: string, init: () => Omit<MapNode, 'col' | 'row' | 'steps'>): MapNode => {
@@ -118,7 +136,7 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>, rejec
     }
     return n;
   };
-  const link = (from: string, to: string, run: RunId | null) => {
+  const link = (from: string, to: string, run: LineId | null) => {
     const key = `${from}>${to}`;
     let e = edges.get(key);
     if (!e) edges.set(key, (e = { from, to, runs: [] }));
@@ -127,7 +145,7 @@ export function buildMap(inputs: MapInput[], dist: Record<number, number>, rejec
 
   // Visited pages and gap boxes first, so a page visited by one agent and rejected by another stays a visited page.
   const visited = new Set<number>();
-  const routeKeys = new Map<RunId, string[]>();
+  const routeKeys = new Map<LineId, string[]>();
   const shown = new Map(inputs.map((i) => [i.run, shownSteps(i.trace, failureOf(i.trace)?.step)]));
   for (const { run, trace } of inputs) for (const s of shown.get(run)!) if (s.kind === 'page') visited.add(trace.path[s.step]);
 

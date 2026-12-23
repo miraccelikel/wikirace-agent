@@ -11,10 +11,11 @@
   import { data } from '../lib/data';
   import type { Route, Routes, RunId, Task, Trace } from '../lib/data/types';
   import {
-    assignSlots, buildMap, HEAD, MAX_SELECTED, recordedDistances, SLOT_COLORS, TAIL,
+    assignSlots, bestInput, buildMap, HEAD, type LineId, optimalRoute, MAX_SELECTED, recordedDistances, SLOT_COLORS, TAIL,
   } from '../lib/compare';
+  import { shortestPath } from '../lib/graph';
   import { failureOf, type Failure as FailureInfo } from '../lib/failure';
-  import { REASON_NAMES, RUNS, runName } from '../lib/names';
+  import { lineName, REASON_NAMES, RUNS, runName } from '../lib/names';
   import { href, router } from '../lib/router.svelte';
 
   let { task, agents }: { task: number | null; agents: string | null } = $props();
@@ -31,7 +32,7 @@
     const s = selected;
     slots = assignSlots(untrack(() => slots), s);
   });
-  const colors = $derived(new Map(slots.flatMap((r, i) => (r ? [[r, SLOT_COLORS[i]] as [RunId, string]] : []))));
+  const colors = $derived(new Map<LineId, string>([...slots.flatMap((r, i) => (r ? [[r, SLOT_COLORS[i]] as [LineId, string]] : [])), ['best', 'var(--goal)']]));
 
   let titles = $state<string[] | null>(null);
   let tasks = $state<Task[] | null>(null);
@@ -61,6 +62,7 @@
     routes = null;
     d0 = null;
     traces = {};
+    computed = null;
     failed = false;
   });
   $effect(() => {
@@ -74,7 +76,9 @@
     });
     data.startDistance(t.id).then((d) => {
       if (current === t) d0 = d;
-    }).catch(() => {});
+    }).catch(() => {
+      if (current === t) failed = true;
+    });
   });
   $effect(() => {
     const t = current;
@@ -92,9 +96,27 @@
   const shown = $derived(slots.filter((r): r is RunId => r !== null && selected.includes(r)));
   const ready = $derived(shown.length > 0 && shown.every((r) => traces[r]));
   const inputs = $derived(ready ? shown.map((r) => ({ run: r, trace: traces[r]! })) : []);
-  const dist = $derived(recordedDistances(inputs.map((i) => i.trace)));
+
+  // A shortest route: the record of an agent that found one, a selected agent first; else computed on the link graph,
+  // which is downloaded (2.7 MB) only then and only after the map is there.
+  const found = $derived(routes && d0 !== null ? optimalRoute(routes, d0, [...selected, ...ALL_RUNS]) : null);
+  let computed = $state.raw<number[] | null>(null);
+  $effect(() => {
+    const t = current;
+    void attempt;
+    if (!t || !routes || d0 === null || found || !ready || untrack(() => computed)) return;
+    data.reverseGraph().then((g) => {
+      if (current === t) computed = shortestPath(g, t.start, t.target);
+    }).catch(() => {
+      if (current === t) failed = true;
+    });
+  });
+  const best = $derived(found?.path ?? computed);
+  let withBest = $state(true); // whether it is drawn on the map
+
+  const dist = $derived({ ...recordedDistances(inputs.map((i) => i.trace)), ...(best ? bestInput(best).dist : {}) });
   let proposals = $state(false); // whether the proposals not taken are drawn
-  const map = $derived(inputs.length ? buildMap(inputs, dist, proposals) : null);
+  const map = $derived(inputs.length ? buildMap(best && withBest ? [...inputs, bestInput(best).input] : inputs, dist, proposals) : null);
 
   // Replay: cursor is the number of clicks played, null when the whole games are shown; at follows it smoothly.
   const longest = $derived(Math.max(0, ...inputs.map((i) => i.trace.path.length - 1)));
@@ -147,7 +169,7 @@
   /** The clicks a gap box stands for, with their pages. */
   const hidden = $derived.by(() => {
     if (!box || box.kind !== 'gap') return [];
-    const run = box.runs[0];
+    const run = box.runs[0] as RunId; // a shortest route is never long enough to be shortened
     return map!.stops[run]!.flatMap((key, step) => (key === box.key ? [{ step, page: traces[run]!.path[step] }] : []));
   });
 
@@ -162,7 +184,7 @@
     router.go('karsilastir', task, { ajanlar: next.join(',') });
   }
 
-  let pointed = $state<RunId | null>(null); // the route row under the pointer, singled out on the map
+  let pointed = $state<LineId | null>(null); // the route row under the pointer, singled out on the map
 </script>
 
 {#if !titles || !tasks}
@@ -200,6 +222,7 @@
             <input type="range" min="0" max={longest} value={cursor ?? longest} oninput={(e) => seek(Number(e.currentTarget.value))} /></label>
           <span class="clock">{cursor === null ? 'Oyunun tamamı' : `${cursor}. tık`}</span>
           {#if cursor !== null}<button class="btn" onclick={() => seek(null)}>Tamamını göster</button>{/if}
+          <label class="check first"><input type="checkbox" bind:checked={withBest} disabled={!best} /> En kısa yol</label>
           <label class="check"><input type="checkbox" bind:checked={proposals} /> Seçilmeyen öneriler</label>
           <div class="zoom" role="group" aria-label="Yakınlaştırma">
             <button onclick={() => rescale(-0.25)} disabled={zoom <= 0.5} aria-label="Uzaklaştır">−</button>
@@ -211,11 +234,11 @@
           selected={picked} onselect={(k) => (picked = k)} />
         {#if box}
           <section class="details" aria-label="Seçilen kutu">
-            <div class="dhead"><h3>{box.page === null ? `${runName(box.runs[0])}: gizlenen sayfalar` : titles[box.page]}</h3>
+            <div class="dhead"><h3>{box.page === null ? `${lineName(box.runs[0])}: gizlenen sayfalar` : titles[box.page]}</h3>
               <button class="btn" onclick={() => (picked = null)}>Kapat</button></div>
             {#if box.kind === 'gap'}
               <ol class="hiddenpages">
-                {#each hidden as h (h.step)}<li><a href={href('izle', current.id, { run: box.runs[0], adim: String(h.step + 1) })}>{h.step}. {titles[h.page]}</a>
+                {#each hidden as h (h.step)}<li><a href={href('izle', current.id, { run: box.runs[0] as RunId, adim: String(h.step + 1) })}>{h.step}. {titles[h.page]}</a>
                   <span>{dist[h.page] === undefined ? 'kayıt yok' : `${dist[h.page]} tık uzakta`}</span></li>{/each}
               </ol>
             {:else}
@@ -223,7 +246,8 @@
                 {#if box.outside}Yaklaştıran {box.outside} bağlantı, ajanın baktığı ilk 10 adayın dışındaydı.{/if}
                 {#if box.kind === 'rejected'}Bir ajana önerildi ama seçilmedi; seçili ajanlardan hiçbiri buraya gitmedi.{/if}</p>
               <ul>
-                {#each box.runs as r (r)}<li><i class="dot" style:background={colors.get(r)}></i>{runName(r)}: {box.steps[r] === 0 ? 'buradan başladı' : `${box.steps[r]}. tıkta geldi`}{box.stuck?.includes(r) ? ', burada tıkandı' : ''}{box.ended?.includes(r) ? ', oyunu burada bitti' : ''}
+                {#if box.steps.best !== undefined}<li><i class="line"></i>En kısa yolun {box.steps.best === 0 ? 'başlangıcı' : `${box.steps.best}. tıkı`}</li>{/if}
+                {#each box.runs.filter((r) => r !== 'best') as r (r)}<li><i class="dot" style:background={colors.get(r)}></i>{runName(r)}: {box.steps[r] === 0 ? 'buradan başladı' : `${box.steps[r]}. tıkta geldi`}{box.stuck?.includes(r) ? ', burada tıkandı' : ''}{box.ended?.includes(r) ? ', oyunu burada bitti' : ''}
                   <a href={href('izle', current.id, { run: r, adim: String(box.steps[r]! + 1) })}>Bu adımı izle</a></li>{/each}
               </ul>
             {/if}
@@ -231,11 +255,19 @@
         {:else}
           <p class="tipline">Bir kutuya tıkla: kim, kaçıncı tıkta geldi. <b>+k ilk 10 dışında</b>: hedefe yaklaştıran ama ajanın baktığı 10 aday arasına girmeyen k bağlantı.</p>
         {/if}
-        <DistanceChart {inputs} {titles} {colors} {cursor} onseek={seek} focus={pointed} />
+        <DistanceChart {inputs} {titles} {colors} {cursor} onseek={seek} focus={pointed === 'best' ? null : pointed} />
       {:else if !failed}
         <p class="loading" role="status">Harita hazırlanıyor…</p>
       {/if}
       <ul class="routes">
+        <li onpointerenter={() => (pointed = best && withBest ? 'best' : null)} onpointerleave={() => (pointed = null)}>
+          <div class="who"><i class="line"></i>En kısa yol {#if d0 !== null}<span class="win">{d0} tık</span>{/if}</div>
+          {#if best}
+            <RouteChain path={best} {titles} head={9} tail={9} />
+            <p class="how">{found ? `Bu yolu ${runName(found.run)} buldu.` : 'Kayıtlı ajanların hiçbiri bu uzunlukta bir yol bulamadı; bağlantı grafından hesaplandı.'}
+              Aynı uzunlukta başka yollar da olabilir.</p>
+          {:else if !failed}<p class="how" role="status">Hesaplanıyor…</p>{/if}
+        </li>
         {#each shown as r (r)}{@render routeRow(r, routes?.[r] ?? null, current.id, titles, traces[r] ? failureOf(traces[r]) : null)}{/each}
       </ul>
     </section>
@@ -288,7 +320,8 @@
   .scrub { flex: 1 1 160px; max-width: 340px; display: flex; }
   .scrub input { width: 100%; accent-color: var(--accent); }
   .clock { min-width: 6.6rem; font-weight: 600; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-  .check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; margin-left: auto; }
+  .check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+  .check.first { margin-left: auto; }
   .check input { width: 17px; height: 17px; accent-color: var(--accent); }
   .zoom { display: flex; border: 1px solid var(--control); border-radius: 10px; overflow: hidden; }
   .zoom button { border: none; background: var(--card); color: var(--ink); min-width: 2.3rem; height: 2.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -307,6 +340,9 @@
   .hiddenpages span { color: var(--muted); font-size: 0.84rem; white-space: nowrap; }
   .routes { list-style: none; margin: 1.1rem 0 0; padding: 0; border-top: 1px solid var(--line); }
   .routes li { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .line { display: inline-block; width: 20px; border-top: 3px dashed var(--goal); flex: none; margin-right: 0.4rem; vertical-align: middle; }
+  .who .line { margin-right: 0; }
+  .how { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.84rem; }
   .who { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; margin-bottom: 0.25rem; flex-wrap: wrap; }
   .win { color: var(--goal); }
   .loss { color: var(--fail); }

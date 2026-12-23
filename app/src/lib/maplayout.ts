@@ -1,8 +1,7 @@
 // Pixel layout of the task map. Boxes sit on a grid (columns by distance, rows from compare.ts); lines run only in the
 // free space between them: vertically in the gutters between columns, horizontally in the channels between rows.
 // Lines that would share a stretch get separate tracks, and gutters and channels grow with their number of tracks.
-import type { MapEdge, MapNode, RouteMap } from './compare';
-import type { RunId } from './data/types';
+import type { LineId, MapEdge, MapNode, RouteMap } from './compare';
 
 export const BOX_W = 190;
 export const MIN_BOX_W = 146;
@@ -22,7 +21,7 @@ export interface MapLine {
   key: string;
   from: string;
   to: string;
-  run: RunId | null; // null: the edge to a proposal that was not taken
+  run: LineId | null; // null: the edge to a proposal that was not taken
   points: Point[];
 }
 
@@ -40,7 +39,7 @@ type Side = 'L' | 'R';
 interface Wire {
   key: string;
   edge: MapEdge;
-  run: RunId | null;
+  run: LineId | null;
   a: MapNode;
   b: MapNode;
   sideA: Side;
@@ -90,7 +89,7 @@ function place(map: RouteMap, boxW: number): MapLayout {
     const gutterA = dc < 0 ? a.col - 1 : a.col;
     const gutterB = dc > 0 ? b.col - 1 : b.col;
     const far = Math.abs(dc) > 1;
-    const runs: (RunId | null)[] = edge.runs.length ? edge.runs : [null];
+    const runs: (LineId | null)[] = edge.runs.length ? edge.runs : [null];
     return runs.map((run) => ({
       key: `${edge.from}>${edge.to}>${run ?? ''}`, edge, run, a, b, sideA, sideB, gutters: far ? [gutterA, gutterB] : [gutterA],
       channel: far ? (a.row < b.row ? b.row : b.row + 1) : null, ya: 0, yb: 0, tracks: [], channelTrack: 0,

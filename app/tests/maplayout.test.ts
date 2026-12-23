@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { buildMap, recordedDistances, type RouteMap } from '../src/lib/compare';
+import { bestInput, buildMap, recordedDistances, type RouteMap } from '../src/lib/compare';
 import { StaticFiles } from '../src/lib/data/source';
 import type { RunId } from '../src/lib/data/types';
+import { shortestPath } from '../src/lib/graph';
 import { assignTracks, BOX_H, layoutMap, roundedPath, type MapLayout, type Point } from '../src/lib/maplayout';
 import { diskFetcher } from './helpers';
 
 const data = new StaticFiles(diskFetcher);
 const RUN_SETS: RunId[][] = [['ppo0', 'n4'], ['ppo1', 'n4', 'b'], ['c0', 'g', 'ppo2']];
 
-async function mapOf(id: number, runs: RunId[]): Promise<RouteMap> {
+async function mapOf(id: number, runs: RunId[], best?: number[]): Promise<RouteMap> {
   const inputs = await Promise.all(runs.map(async (run) => ({ run, trace: await data.trace(run, id) })));
-  return buildMap(inputs, recordedDistances(inputs.map((i) => i.trace)));
+  const dist = recordedDistances(inputs.map((i) => i.trace));
+  if (!best) return buildMap(inputs, dist);
+  const b = bestInput(best);
+  return buildMap([...inputs, b.input], { ...dist, ...b.dist });
 }
 
 const segments = (points: Point[]) => points.slice(1).map((q, i) => [points[i], q] as [Point, Point]);
@@ -52,11 +56,13 @@ function overlaps(l: MapLayout): string[] {
 describe('map layout on recorded games', () => {
   it('gives every box its own cell, and no line runs through a box or on another line', async () => {
     let lines = 0;
+    const [tasks, rev] = await Promise.all([data.tasks(), data.reverseGraph()]);
     for (let id = 0; id < 3200; id += 8) {
       // 8 and 4 share a factor with the task order (one distance group in four), so step through the groups too
       const task = id + ((id / 8) % 4);
       const runs = RUN_SETS[(id / 8) % RUN_SETS.length];
-      const map = await mapOf(task, runs);
+      // half of the maps also carry a shortest route
+      const map = await mapOf(task, runs, (id / 8) % 2 ? shortestPath(rev, tasks[task].start, tasks[task].target)! : undefined);
       expect(new Set(map.nodes.map((n) => `${n.col}:${n.row}`)).size, `task ${task}`).toBe(map.nodes.length);
       const l = layoutMap(map, id % 16 ? 1270 : undefined);
       lines += l.lines.length;

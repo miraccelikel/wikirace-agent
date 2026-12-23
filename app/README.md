@@ -14,6 +14,7 @@ Türkçe Vikipedi'de bağlantıdan bağlantıya hedefe ulaşma oyunu ve projedek
   "Oynat" düğmesi oyunu kendiliğinden ilerletir.
 - **Karşılaştır:** en çok üç ajanın aynı görevdeki rotası, hedefe uzaklığa göre dizilmiş bir haritada. Kaybeden ajanın
   hedefe en çok yaklaştığı ve bir daha geçemediği sayfa işaretlenir; oradan neden ilerleyemediği kayıttan sayılır.
+  Bir en kısa yol listede ve haritada (yeşil kesikli çizgi) gösterilir.
   "Yarışı oynat" rotaları tık tık ilerletir, bir kutuya tıklayınca ayrıntısı açılır; altındaki grafik haritada gizlenen
   tıklar dahil bütün oyunda hedefe uzaklığı gösterir.
 - **Sonuçlar:** bütün ajanların kayıtlı sonuçları (seçim kümesi ve nihai test). Kaynak dosyaların yolu ve karması
@@ -90,7 +91,8 @@ depolarda Pages ücretli plan ister.
 - İndirme başarısız olursa iki kez daha denenir; yine olmazsa ekran bunu söyler ve 5 saniyede bir yeniden dener. "Kayıt
   yok" yalnız kayıt gerçekten yoksa yazar.
 - Karşılaştırma haritası uzaklıkları ajan kayıtlarından okur. 2,7 MB'lık graf yalnız "İpucu", "En kısa yolu göster" ya da
-  "Her adımda kaç tık kaldığını göster" düğmesine basılınca iner.
+  "Her adımda kaç tık kaldığını göster" düğmesine basılınca iner;
+  Karşılaştır'da ise yalnız hiçbir ajan en kısa yolu bulamadıysa, harita çizildikten sonra.
 - Boş önbellekle, `npm run preview` üzerinde ölçülen süreler (ilk açılış / sayfa geçişi / harita): 9 Mbps'te
   0,9 sn / 0,2-0,5 sn / 1,2 sn; 1,6 Mbps'te 3,3 sn / 0,6-1,9 sn / 4,7 sn.
 
@@ -118,7 +120,7 @@ project's agents. Four screens:
   and the decision. The "Oynat" (play) button advances the game by itself.
 - **Karşılaştır (Compare):** the routes of up to three agents on the same task, on a map ordered by distance to the
   target. For a lost game the page where the agent came closest and never got past is marked, with the reasons counted
-  from the record. "Yarışı oynat" replays the routes click by click, a box opens its details when clicked, and the chart
+  from the record. A shortest route is shown in the list and on the map (dashed green line). "Yarışı oynat" replays the routes click by click, a box opens its details when clicked, and the chart
   below shows the distance over the whole game, including the clicks the map hides.
 - **Sonuçlar (Results):** the recorded results of every agent (selection set and final test). The paths and hashes of
   the source files are in `public/data/results/summary.json.gz`.
@@ -195,7 +197,7 @@ on a private repository needs a paid plan.
   record) appears only when there really is no record.
 - The comparison map reads distances from the agents' records. The 2.7 MB graph is downloaded only when "İpucu" (hint), "En kısa
   yolu göster" (show a shortest route) or "Her adımda kaç tık kaldığını göster" (show the distance at every step) is
-  pressed.
+  pressed; in Compare only when no agent found a shortest route, after the map is drawn.
 - Times measured with an empty cache on `npm run preview` (first load / page change / map): 0.9 s / 0.2-0.5 s / 1.2 s at
   9 Mbps; 3.3 s / 0.6-1.9 s / 4.7 s at 1.6 Mbps.
 

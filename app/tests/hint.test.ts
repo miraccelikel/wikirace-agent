@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildMap, recordedDistances } from '../src/lib/compare';
+import { bestInput, buildMap, optimalRoute, recordedDistances } from '../src/lib/compare';
 import { StaticFiles } from '../src/lib/data/source';
 import type { RunId } from '../src/lib/data/types';
-import { bfs, stepsLeft, type Csr } from '../src/lib/graph';
+import { bfs, shortestPath, stepsLeft, type Csr } from '../src/lib/graph';
 import { pointAlong } from '../src/lib/maplayout';
 import { comesLate, shuffle, STARTER_POOL, taskOrder } from '../src/lib/starters';
 import { diskFetcher } from './helpers';
@@ -69,4 +69,28 @@ it('tasks about sex or violence stay in the list, but after all the others', asy
   expect([comesLate('Agapornis'), comesLate('İnternet pornografisi')]).toEqual([false, true]);
   expect(tasks.length - early).toBeLessThan(300);
   for (const id of Object.values(STARTER_POOL).flat()) expect(comesLate(titles[tasks[id].start]) || comesLate(titles[tasks[id].target]), `task ${id}`).toBe(false);
+});
+
+describe('the shortest route on the comparison screen', async () => {
+  const [tasks, rev] = await Promise.all([data.tasks(), data.reverseGraph()]);
+  it('taken from an agent has the length of a computed one', async () => {
+    let taken = 0;
+    for (let id = 0; id < 3200; id += 53) {
+      const [routes, d0] = await Promise.all([data.routes(id), data.startDistance(id)]);
+      const best = optimalRoute(routes, d0, ['ppo0', 'n4', 'b', 'g']);
+      const path = shortestPath(rev, tasks[id].start, tasks[id].target)!;
+      expect(path.length - 1).toBe(d0);
+      if (!best) continue;
+      taken++;
+      expect([best.path[0], best.path[best.path.length - 1], best.path.length]).toEqual([tasks[id].start, tasks[id].target, path.length]);
+    }
+    expect(taken).toBeGreaterThan(5);
+  });
+  it('is its own line, one column closer to the target at every click', async () => {
+    const trace = await data.trace('n4', 1522);
+    const b = bestInput(shortestPath(rev, tasks[1522].start, tasks[1522].target)!);
+    const map = buildMap([{ run: 'n4', trace }, b.input], { ...recordedDistances([trace]), ...b.dist }, false);
+    expect(map.stops.best!.map((key) => map.nodes.find((n) => n.key === key)!.d)).toEqual([4, 3, 2, 1, 0]);
+    expect(map.edges.filter((e) => e.runs.includes('best'))).toHaveLength(4);
+  });
 });

@@ -166,6 +166,19 @@ ruff check src tests
 
 Tests that need data are skipped if the data has not been downloaded.
 
+## Sources and licences
+
+The code is under the [MIT licence](LICENSE). It does not cover the Wikipedia text or the bundled fonts, which keep their
+own licences ([fonts](app/src/assets/fonts)).
+
+The article text and infoboxes under `app/public/data` come from the 1 October 2026 dump of
+[Turkish Wikipedia](https://tr.wikipedia.org) and were written by its contributors. They are shared under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), with images and tables removed and infoboxes rebuilt; the app links every
+article to its original. The project is not affiliated with Wikipedia or the Wikimedia Foundation.
+
+[Built with Bilge](https://bilge.gov.tr/license): the agents use scores computed with TÜBİTAK BİLGEM's Bilge-embedding-1B. The
+model itself is not part of the repository.
+
 ## AI assistance
 - Assisted-by: [Claude Code](https://github.com/anthropics/claude-code)
 - Assisted-by: [Codex](https://github.com/openai/codex)

@@ -4,6 +4,7 @@
   import type { Page } from '../lib/data/types';
   import { OTHER_KIND_NAMES } from '../lib/names';
   import Infobox from './Infobox.svelte';
+  import SourceNote from './SourceNote.svelte';
 
   let { page, titles, visited, playing, onfollow, onintent }: {
     page: Page;
@@ -114,8 +115,7 @@
         </aside>
       {/if}
 
-      <footer class="mw-footer">Bu metin Türkçe Vikipedi'nin 1 Ekim 2026 dökümünden alınmıştır; görseller ve tablolar
-        gösterilmez, bilgi kutusu ham şablon alanlarından yeniden kurulmuştur. Metin CC BY-SA 4.0 lisansı altındadır.</footer>
+      <SourceNote title={titles[page.node]} />
     </div>
   </div>
 </article>

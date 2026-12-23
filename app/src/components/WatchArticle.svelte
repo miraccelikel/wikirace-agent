@@ -4,6 +4,7 @@
   import type { Page, TracePoint } from '../lib/data/types';
   import { chosenIndex } from '../lib/watch';
   import Infobox from './Infobox.svelte';
+  import SourceNote from './SourceNote.svelte';
 
   let { page, titles, point, stepLabel, ranker, target = null }: {
     page: Page; titles: string[]; point: TracePoint | null; stepLabel: string; ranker: boolean; target?: number | null;
@@ -100,6 +101,7 @@
       </div>
     </section>
   {/if}
+  <SourceNote title={titles[page.node]} />
 </article>
 
 <style>

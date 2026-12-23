@@ -98,7 +98,8 @@ depolarda Pages ücretli plan ister.
 
 ### Lisans ve kaynaklar
 
-Makale metni Türkçe Vikipedi'nin 1 Ekim 2026 dökümündendir ve CC BY-SA 4.0 lisansı altındadır. Görseller gösterilmez;
+Makale metni Türkçe Vikipedi'nin 1 Ekim 2026 dökümündendir ve [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.tr) lisansı
+altındadır; her maddenin altında aslına ve lisansa bağlantı vardır. Görseller ve tablolar gösterilmez;
 bilgi kutuları dökümdeki ham şablon alanlarından yeniden kurulur. Yazı tipleri (Inter, Source Serif 4) SIL Open Font
 License 1.1 ile yerel olarak gelir; lisansları `src/assets/fonts/` altındadır.
 
@@ -203,6 +204,6 @@ on a private repository needs a paid plan.
 
 ### Licence and sources
 
-The article text comes from the 1 October 2026 dump of Turkish Wikipedia and is licensed under CC BY-SA 4.0. Images
-are not shown; infoboxes are rebuilt from the raw template fields in the dump. The fonts (Inter, Source Serif 4) are
+The article text comes from the 1 October 2026 dump of Turkish Wikipedia and is licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); every article links to its original and to the licence. Images and tables are not shown; infoboxes are rebuilt from the raw template fields in the dump. The fonts (Inter, Source Serif 4) are
 bundled locally under the SIL Open Font License 1.1; their licences are in `src/assets/fonts/`.

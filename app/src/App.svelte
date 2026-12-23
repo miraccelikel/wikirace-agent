@@ -4,6 +4,7 @@
   import Compare from './screens/Compare.svelte';
   import Results from './screens/Results.svelte';
   import Watch from './screens/Watch.svelte';
+  import { BILGE_URL, LICENCE_URL } from './lib/source';
   import { theme } from './lib/theme.svelte';
 
   const tabs: { screen: Screen; label: string }[] = [
@@ -59,7 +60,14 @@
   {/if}
 </main>
 
+<footer class="site">
+  Madde metinleri <a href="https://tr.wikipedia.org" target="_blank" rel="noopener noreferrer">Türkçe Vikipedi</a>'den,
+  <a href={LICENCE_URL} target="_blank" rel="noopener noreferrer license">CC BY-SA 4.0</a> ·
+  <a href={BILGE_URL} target="_blank" rel="noopener noreferrer">Bilge ile geliştirilmiştir</a>
+</footer>
+
 <style>
+  .site { text-align: center; padding: 0.5rem 1rem 1.5rem; font-size: 0.8rem; color: var(--muted); }
   .bar { background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; column-gap: 1.6rem; padding: 0 1.5rem; min-height: 60px; }
   .brand { color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 0.55rem; }
   .mark { width: 28px; height: 28px; fill: var(--accent); }

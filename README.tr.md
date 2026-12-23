@@ -167,6 +167,20 @@ ruff check src tests
 
 Veri gerektiren testler, veri indirilmemişse atlanır.
 
+## Kaynaklar ve lisanslar
+
+Kod [MIT lisansı](LICENSE) altındadır. Bu lisans Vikipedi metinlerini ve uygulamayla gelen yazı tiplerini kapsamaz; onlar
+kendi lisanslarındadır ([yazı tipleri](app/src/assets/fonts)).
+
+`app/public/data` altındaki madde metinleri ve bilgi kutuları
+[Türkçe Vikipedi'nin](https://tr.wikipedia.org) 1 Ekim 2026 dökümünden alındı ve Vikipedi yazarlarına aittir.
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.tr) lisansıyla paylaşılır; görseller ve tablolar çıkarıldı, bilgi
+kutuları yeniden kuruldu. Uygulama her maddenin aslına bağlantı verir. Projenin Vikipedi ya da Wikimedia Vakfı ile
+bağlantısı yoktur.
+
+[Bilge ile geliştirilmiştir](https://bilge.gov.tr/license): ajanlar TÜBİTAK BİLGEM'in Bilge-embedding-1B modeliyle
+hesaplanan puanları kullanır. Modelin kendisi depoda yoktur.
+
 ## Yapay zekâ desteği
 
 - Assisted-by: [Claude Code](https://github.com/anthropics/claude-code)

@@ -56,6 +56,8 @@ python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"
 ```
 
+To reproduce the experiments with the exact versions they were run with, use [requirements.txt](requirements.txt).
+
 `src` is the source root; modules are imported directly (`from graph import Graph`,
 `from data import wikispeedia`).
 

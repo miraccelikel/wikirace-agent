@@ -1,0 +1,28 @@
+# Exact versions of the direct dependencies the experiments were run with (Python 3.13.7, Windows 11).
+# pyproject.toml holds the minimum versions and is enough for normal use; install this file to reproduce the results:
+#   pip install -r requirements.txt
+#   pip install --no-deps -e .
+
+# core
+lightgbm==4.7.0
+numpy==2.5.4
+requests==2.34.2
+
+# dev
+networkx==3.7
+pytest==9.1.1
+ruff==0.17.1
+
+# embeddings
+sentence-transformers==6.2.0
+transformers==5.20.2
+
+# rl
+gymnasium==1.4.0
+sb3-contrib==2.9.2
+scikit-learn==1.9.1
+stable-baselines3==2.9.2
+tensorboard==2.22.0
+
+# embeddings and rl; the experiments used the CUDA 13.2 build (2.14.1+cu132)
+torch==2.14.1

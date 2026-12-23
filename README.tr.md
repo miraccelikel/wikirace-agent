@@ -53,6 +53,8 @@ python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"
 ```
 
+Deneyleri yapıldıkları sürümlerle yeniden çalıştırmak için [requirements.txt](requirements.txt) dosyasını kullan.
+
 `src` kaynak köküdür; modüller doğrudan içe aktarılır (`from graph import Graph`,
 `from data import wikispeedia`).
 

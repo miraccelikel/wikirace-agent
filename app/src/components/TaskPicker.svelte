@@ -1,28 +1,39 @@
 <script lang="ts">
+  // The list of all tasks. It opens in another random order every time, a page at a time.
   import type { Group, Task } from '../lib/data/types';
   import { href, type Screen } from '../lib/router.svelte';
+  import { taskOrder } from '../lib/starters';
 
-  let { tasks, titles, screen = 'oyna', params, title = 'Bir görev seç', lead }: {
-    tasks: Task[]; titles: string[]; screen?: Screen; params?: Record<string, string>; title?: string; lead?: string;
+  let { tasks, titles, screen = 'oyna', params, title = 'Bir görev seç', lead, level = 1 }: {
+    tasks: Task[]; titles: string[]; screen?: Screen; params?: Record<string, string>; title?: string; lead?: string; level?: 1 | 2;
   } = $props();
 
-  const groups: { id: Group; label: string }[] = [
+  const PAGE = 24;
+  const groups: { id: Group | null; label: string }[] = [
+    { id: null, label: 'Hepsi' },
     { id: '2', label: '2 tık' },
     { id: '3', label: '3 tık' },
     { id: '4', label: '4 tık' },
     { id: '5+', label: '5+ tık' },
   ];
-  let group = $state<Group>('2');
+  let group = $state<Group | null>(null);
   let query = $state('');
+  let draw = $state(0);
+  let limit = $state(PAGE);
 
-  const norm = (s: string) => s.toLocaleLowerCase('tr-TR');
-  const shown = $derived.by(() => {
-    const q = norm(query.trim());
-    return tasks.filter((t) => t.group === group && (!q || norm(titles[t.start]).includes(q) || norm(titles[t.target]).includes(q)));
+  const list = $derived.by(() => {
+    void draw;
+    return taskOrder(tasks, titles);
   });
+  const norm = (s: string) => s.toLocaleLowerCase('tr-TR');
+  const found = $derived.by(() => {
+    const q = norm(query.trim());
+    return list.order.filter((t) => (group === null || t.group === group) && (!q || norm(titles[t.start]).includes(q) || norm(titles[t.target]).includes(q)));
+  });
+  const n = (x: number) => x.toLocaleString('tr-TR');
 
   function random(): void {
-    const t = tasks[Math.floor(Math.random() * tasks.length)];
+    const t = list.order[Math.floor(Math.random() * list.early)];
     location.hash = href(screen, t.id, params);
   }
 </script>
@@ -30,58 +41,62 @@
 <section class="card picker">
   <div class="head">
     <div>
-      <h1>{title}</h1>
+      <svelte:element this={level === 1 ? 'h1' : 'h2'} class="title">{title}</svelte:element>
       <p class="lead">{lead ?? 'Başlangıç sayfasından yalnız bağlantılara tıklayarak hedefe ulaş.'} Görevler seçim kümesinden
-        ({tasks.length.toLocaleString('tr-TR')} görev); gruplar en kısa yolun uzunluğunu gösterir.</p>
+        ({n(tasks.length)} görev); tık sayısı en kısa yolun uzunluğudur.</p>
     </div>
     <button class="btn primary" onclick={random}>Rastgele görev</button>
   </div>
 
   <div class="controls">
-    <div class="groups" role="tablist" aria-label="En kısa yol uzunluğu">
+    <div class="groups" role="group" aria-label="En kısa yol uzunluğu">
       {#each groups as g (g.id)}
-        <button role="tab" aria-selected={group === g.id} class={{ active: group === g.id }} onclick={() => (group = g.id)}>
-          {g.label}
-        </button>
+        <button aria-pressed={group === g.id} class={{ active: group === g.id }} onclick={() => { group = g.id; limit = PAGE; }}>{g.label}</button>
       {/each}
     </div>
     <label class="search">
       <span class="sr-only">Başlık ara</span>
-      <input type="search" placeholder="Başlık ara" bind:value={query} />
+      <input type="search" placeholder="Başlık ara" bind:value={query} oninput={() => (limit = PAGE)} />
     </label>
+    <button class="btn" onclick={() => { draw += 1; limit = PAGE; }}>Karıştır</button>
+    <p class="count" role="status">{n(found.length)} görev</p>
   </div>
 
-  <p class="count">{shown.length.toLocaleString('tr-TR')} görev</p>
   <ol class="list">
-    {#each shown as t (t.id)}
+    {#each found.slice(0, limit) as t (t.id)}
       <li>
         <a href={href(screen, t.id, params)}>
-          <span class="num">#{t.id}</span>
-          <span class="start">{titles[t.start]}</span>
-          <span class="arrow" aria-hidden="true">→</span>
-          <span class="target">{titles[t.target]}</span>
+          <span class="pair"><span>{titles[t.start]}</span> <span class="arrow" aria-hidden="true">→</span> <span class="target">{titles[t.target]}</span></span>
+          <span class="meta">{t.group} tık<small>#{t.id}</small></span>
         </a>
       </li>
     {/each}
   </ol>
+  {#if found.length > limit}
+    <p class="more"><button class="btn" onclick={() => (limit += PAGE)}>{Math.min(PAGE, found.length - limit)} görev daha göster</button></p>
+  {/if}
 </section>
 
 <style>
-  .picker { padding: 1.5rem 1.75rem; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-  h1 { margin: 0 0 0.3rem; font-size: 1.6rem; }
-  .lead { margin: 0; color: var(--muted); max-width: 60ch; }
-  .controls { display: flex; gap: 1rem; align-items: center; margin-top: 1.25rem; flex-wrap: wrap; }
-  .groups { display: flex; gap: 0.35rem; }
-  .groups button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 0.35rem 0.9rem; color: var(--ink); }
-  .groups button.active { background: var(--navy); color: #fff; border-color: var(--navy); }
-  .search input { border: 1px solid var(--line); border-radius: 10px; padding: 0.45rem 0.7rem; min-width: 260px; font: inherit; }
-  .count { color: var(--muted); font-size: 0.85rem; margin: 0.9rem 0 0.4rem; }
-  .list { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; border-top: 1px solid var(--line); }
-  .list a { display: grid; grid-template-columns: 4.2rem 1fr 1.5rem 1fr; gap: 0.5rem; padding: 0.5rem 0.4rem; text-decoration: none;
-    color: var(--ink); border-bottom: 1px solid var(--line); }
-  .list a:hover { background: var(--teal-soft); }
-  .num { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
-  .arrow { color: var(--muted); text-align: center; }
-  .target { color: var(--brick); font-weight: 500; }
+  .picker { padding: 1.6rem 2.1rem 1.8rem; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+  .title { margin: 0 0 0.3rem; font-size: 1.6rem; }
+  .lead { margin: 0; color: var(--muted); max-width: 66ch; }
+  .controls { display: flex; gap: 0.7rem 1rem; align-items: center; margin: 1.2rem 0 0.9rem; flex-wrap: wrap; }
+  .groups { display: flex; background: var(--inset); border-radius: 999px; padding: 3px; }
+  .groups button { border: none; background: none; border-radius: 999px; padding: 0.35rem 0.85rem; color: var(--muted); font-weight: 600; }
+  .groups button:hover { color: var(--ink); }
+  .groups button.active { background: var(--accent); color: var(--on-accent); }
+  .search input { width: 240px; max-width: 100%; }
+  .count { color: var(--muted); font-size: 0.88rem; margin: 0 0 0 auto; }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); column-gap: 1.6rem; }
+  .list a { display: flex; justify-content: space-between; align-items: center; gap: 1rem; height: 100%; padding: 0.6rem 0.5rem; text-decoration: none; color: var(--ink);
+    border-bottom: 1px solid var(--line); font-weight: 500; }
+  .list a:hover { background: var(--accent-soft); border-radius: 8px; }
+  .arrow { color: var(--muted); }
+  .target { color: var(--goal); font-weight: 600; }
+  .meta { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; font-size: 0.84rem; color: var(--muted); }
+  .meta small { font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+  .more { text-align: center; margin: 1.2rem 0 0; }
+  @media (max-width: 800px) { .picker { padding: 1.3rem 1.2rem; } .count { margin-left: 0; } .groups button { padding: 0.35rem 0.65rem; } }
 </style>

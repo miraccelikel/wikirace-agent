@@ -27,7 +27,7 @@ ve navigasyon sorusuna evrildi. Hikâyenin tamamı: [proje özeti](docs/proje-oz
 | `src/wikirace/` | [Uygulama arayüzü ve mimari](docs/architecture/README.md) · N4, B ve PPO v1 |
 | `tests/` | Birim, entegrasyon ve deney testleri |
 | `docs/` | Aşama raporları, protokoller, ön kayıtlar ve karar raporları |
-| `app/` | Sunum uygulaması: ajanın oyunlarını izleme ve aynı görevleri oynama (hazırlanıyor) |
+| `app/` | Sunum uygulaması: görevleri oynama, ajanların oyunlarını izleme ve karşılaştırma ([kılavuz](app/README.md)) |
 
 Veriler ve modeller `data/` altında yerelde tutulur, depoya girmez.
 
@@ -151,3 +151,8 @@ ruff check src tests
 ```
 
 Veri gerektiren testler, veri indirilmemişse atlanır.
+
+## Yapay zekâ desteği
+
+- Assisted-by: [Claude Code](https://github.com/anthropics/claude-code)
+- Assisted-by: [Codex](https://github.com/openai/codex)

@@ -27,10 +27,21 @@ export interface Section {
 /** Kind of place a graph link not visible in the text was found in (index into OTHER_KINDS on the Python side). */
 export type OtherKind = 0 | 1 | 2 | 3 | 4;
 
+/** A row of the infobox: a group heading, or a label with its value (plain text, line breaks, link spans). */
+export type InfoRow = { heading: string } | { label: string; text: string; breaks: number[]; links: LinkSpan[] };
+
+/** The lead's infobox rebuilt from the raw template call of the dump (no images, labels from parameter names). */
+export interface Infobox {
+  template: string;
+  header: string;
+  rows: InfoRow[];
+}
+
 export interface Page {
   node: number;
   sections: Section[];
   other: [number, OtherKind][];
+  infobox: Infobox | null;
 }
 
 export type Reason = 'reached' | 'budget' | 'dead_end' | 'no_options';
@@ -65,4 +76,36 @@ export interface Trace {
   why: Reason;
   clicks: number;
   pts: TracePoint[];
+}
+
+/** Shares over all games of an agent (all_games in the behaviour summaries); within1 includes optimal. */
+export interface AllGames {
+  optimal: number;
+  within1: number;
+  plus11: number;
+  lost: number;
+}
+
+export interface SelectionAgent {
+  games: number;
+  won: number;
+  win_rate: number;
+  spl: number;
+  all_games: AllGames;
+}
+
+export interface FinalPolicy {
+  runs: number;
+  spl: number;
+  success: number;
+  optimal: number;
+  within1: number;
+}
+
+/** results/summary.json.gz: copied verbatim from the reports' summary files, with their paths and hashes. */
+export interface Summary {
+  selection: { set: 'selection'; tasks: number; families: Record<string, string>; agents: Record<string, SelectionAgent> };
+  final_test: { set: 'final_test'; tasks: number; policies: { ranker: FinalPolicy; ppo: FinalPolicy } };
+  sources: Record<string, { path: string; sha256: string }>;
+  documents: { selection: string; final_test: string };
 }

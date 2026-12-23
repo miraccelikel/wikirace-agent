@@ -41,6 +41,54 @@ export function bfs(g: Csr, source: number): Int32Array {
   return dist;
 }
 
+/** One shortest route from start to target that enters none of the closed pages, found on the reverse graph; null when
+ * there is none. */
+export function shortestPath(reverse: Csr, start: number, target: number, closed: Iterable<number> = []): number[] | null {
+  const shut = new Set(closed);
+  shut.delete(start);
+  const next = new Int32Array(reverse.n).fill(-1); // the following page on a shortest route to the target
+  const queue = [target];
+  next[target] = target;
+  for (let head = 0; head < queue.length && next[start] < 0; head++) {
+    const u = queue[head];
+    for (let i = reverse.indptr[u]; i < reverse.indptr[u + 1]; i++) {
+      const v = reverse.indices[i];
+      if (next[v] < 0 && !shut.has(v)) {
+        next[v] = u;
+        queue.push(v);
+      }
+    }
+  }
+  if (next[start] < 0) return null;
+  const path = [start];
+  while (path[path.length - 1] !== target) path.push(next[path[path.length - 1]]);
+  return path;
+}
+
+/**
+ * Fewest clicks from a page to the target when the closed pages (the ones already visited) can no longer be entered;
+ * -1 when they cut off every way. This is what the player's hint shows.
+ */
+export function stepsLeft(reverse: Csr, from: number, target: number, closed: Iterable<number>): number {
+  if (from === target) return 0;
+  const dist = new Int32Array(reverse.n).fill(-1);
+  const shut = new Set(closed);
+  shut.delete(from);
+  const queue = [target];
+  dist[target] = 0;
+  for (let head = 0; head < queue.length; head++) {
+    const u = queue[head];
+    for (let i = reverse.indptr[u]; i < reverse.indptr[u + 1]; i++) {
+      const v = reverse.indices[i];
+      if (dist[v] >= 0 || shut.has(v)) continue;
+      dist[v] = dist[u] + 1;
+      if (v === from) return dist[v];
+      queue.push(v);
+    }
+  }
+  return -1;
+}
+
 /** Success weighted by path length: d0 / max(clicks, d0) for a win, 0 for a loss. */
 export function spl(reached: boolean, clicks: number, d0: number): number {
   return reached && d0 > 0 ? d0 / Math.max(clicks, d0) : 0;

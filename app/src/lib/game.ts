@@ -3,7 +3,7 @@
 
 export const BUDGET = 100;
 
-export type Status = 'playing' | 'reached' | 'budget' | 'dead_end';
+export type Status = 'playing' | 'reached' | 'budget' | 'dead_end' | 'ended';
 
 export class PlayerGame {
   readonly path: number[];
@@ -35,6 +35,11 @@ export class PlayerGame {
     this.visited.add(node);
     if (node === this.target) this.status = 'reached';
     else if (this.clicks >= BUDGET) this.status = 'budget';
+  }
+
+  /** The player stops before reaching the target. */
+  giveUp(): void {
+    if (this.status === 'playing') this.status = 'ended';
   }
 
   /** Called with the graph links of the page just opened: no unvisited link left ends the game. */

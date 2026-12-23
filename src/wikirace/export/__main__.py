@@ -63,6 +63,12 @@ def cmd_content(out: Path) -> None:
     print(export_content(out, _root()))
 
 
+def cmd_infobox(out: Path) -> None:
+    from wikirace.export.infobox import export_infobox
+
+    print(export_infobox(out, _root()))
+
+
 def _validation_path() -> Path:
     return cache_dir() / "validation.json"
 
@@ -153,8 +159,8 @@ def cmd_results(out: Path) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m wikirace.export")
-    parser.add_argument("command", choices=("graph", "tasks", "content", "replay", "validate", "agents", "results",
-                                            "manifest"))
+    parser.add_argument("command", choices=("graph", "tasks", "content", "infobox", "replay", "validate", "agents",
+                                            "results", "manifest"))
     parser.add_argument("run", nargs="?", choices=tuple(RUNS))
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--out", type=Path, default=None)
@@ -168,8 +174,8 @@ def main(argv: list[str] | None = None) -> None:
         m = build_manifest(out)
         print(f"{len(m['files'])} files, {m['total_bytes'] / 1e6:.1f} MB")
     else:
-        {"graph": cmd_graph, "tasks": cmd_tasks, "content": cmd_content, "validate": cmd_validate,
-         "agents": cmd_agents, "results": cmd_results}[args.command](out)
+        {"graph": cmd_graph, "tasks": cmd_tasks, "content": cmd_content, "infobox": cmd_infobox,
+         "validate": cmd_validate, "agents": cmd_agents, "results": cmd_results}[args.command](out)
 
 
 if __name__ == "__main__":

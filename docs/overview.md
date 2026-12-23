@@ -56,13 +56,8 @@ ranker?
 3. **Process.** Every gate, preregistration and final test was written down before results were seen, and the
    protected test sets were opened once. Negative results were reported as they came.
 
-## How it was built
-
-The author designed the study and made every decision. Coding, experiments and report drafts were carried out with
-AI coding agents (Claude Code and GPT Codex), and independent checks were run with a second agent.
-
 ## Where to go next
 
 - [Reading guide](README.md): every document, in order.
-- Application: a static site in `app/` that replays the agent's games and lets you play the same tasks (in
-  progress).
+- Application: a static site in `app/` that replays the agent's games and lets you play the same tasks
+  ([guide](../app/README.md)).

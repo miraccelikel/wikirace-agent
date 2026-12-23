@@ -42,7 +42,7 @@
         <tr class={{ chosen: i === chosen, proposal: i !== chosen && (i === 0 || i === point.a1) }}>
           <td class="rank">{i + 1}</td>
           <td class="title">
-            <span class="t">{titles[v]}</span>
+            <span class="t">{titles[v]}</span>{#if i === chosen}<span class="sr-only"> (seçilen)</span>{/if}
             {#if i === 0}<span class="tag ranker">{RANKER}</span>{/if}
             {#if i === point.a1}<span class="tag bilge">Bilge</span>{/if}
           </td>
@@ -77,40 +77,40 @@
 <style>
   .mind { padding: 1.3rem 1.3rem 1.1rem; min-width: 0; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.8rem; flex-wrap: wrap; }
-  .top .eyebrow { color: var(--teal); }
+  .top .eyebrow { color: var(--accent); }
   h2 { margin: 0.2rem 0 0; font-family: var(--sans); font-size: 1.05rem; }
-  .btn.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .btn.on { background: var(--strong); border-color: var(--strong); color: var(--on-strong); }
   table { width: 100%; border-collapse: separate; border-spacing: 0 2px; margin-top: 0.9rem; font-size: 0.86rem; table-layout: fixed; }
   th { text-align: left; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 0 0.4rem 0.4rem;
     border-bottom: 1px solid var(--line); }
   th:nth-child(1) { width: 1.8rem; } th:nth-child(3) { width: 6.4rem; } th:nth-child(4) { width: 3.6rem; } th:nth-child(5) { width: 2.4rem; }
   td { padding: 0.38rem 0.4rem; vertical-align: middle; }
-  tr.proposal td { background: #f4f7f8; }
-  tr.chosen td { background: var(--teal-soft); box-shadow: inset 0 1.5px 0 var(--teal), inset 0 -1.5px 0 var(--teal); font-weight: 600; }
-  tr.chosen td:first-child { box-shadow: inset 1.5px 1.5px 0 var(--teal), inset 0 -1.5px 0 var(--teal); border-radius: 8px 0 0 8px; }
-  tr.chosen td:last-child { box-shadow: inset -1.5px 1.5px 0 var(--teal), inset 0 -1.5px 0 var(--teal); border-radius: 0 8px 8px 0; }
+  tr.proposal td { background: var(--inset); }
+  tr.chosen td { background: var(--accent-soft); box-shadow: inset 0 1.5px 0 var(--accent), inset 0 -1.5px 0 var(--accent); font-weight: 600; }
+  tr.chosen td:first-child { box-shadow: inset 1.5px 1.5px 0 var(--accent), inset 0 -1.5px 0 var(--accent); border-radius: 8px 0 0 8px; }
+  tr.chosen td:last-child { box-shadow: inset -1.5px 1.5px 0 var(--accent), inset 0 -1.5px 0 var(--accent); border-radius: 0 8px 8px 0; }
   .rank { color: var(--muted); }
   .title { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
   .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tag { flex: none; font-size: 0.68rem; font-weight: 700; color: #fff; padding: 1px 6px; border-radius: 4px; }
-  .tag.ranker { background: var(--navy); }
-  .tag.bilge { background: var(--teal); }
+  .tag { flex: none; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+  .tag.ranker { background: var(--strong); color: var(--on-strong); }
+  .tag.bilge { background: var(--accent); color: var(--on-accent); }
   .score { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
-  .bar { display: inline-block; height: 8px; border-radius: 4px; background: #8fa6b1; margin-right: 0.35rem; vertical-align: middle; }
+  .bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--control); margin-right: 0.35rem; vertical-align: middle; }
   .sim.best { font-weight: 700; }
   .d { font-weight: 700; text-align: center; }
-  .d.hidden { color: #a9b8bf; }
-  .d.closer { color: var(--teal); }
-  .d.farther { color: var(--brick); }
+  .d.hidden { color: var(--muted); }
+  .d.closer { color: var(--goal); }
+  .d.farther { color: var(--fail); }
   .d.same { color: var(--muted); }
-  .decision { margin-top: 0.9rem; border-radius: 12px; background: #f4f7f8; padding: 0.9rem 1rem; }
+  .decision { margin-top: 0.9rem; border-radius: 12px; background: var(--inset); padding: 0.9rem 1rem; }
   .dh { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
-  .choice { font-weight: 700; color: #fff; background: var(--navy); padding: 0.2rem 0.6rem; border-radius: 6px; font-size: 0.9rem; }
-  .choice.bilge { background: var(--teal); }
-  .choice.agree { background: #536570; }
+  .choice { font-weight: 700; color: var(--on-strong); background: var(--strong); padding: 0.2rem 0.6rem; border-radius: 6px; font-size: 0.9rem; }
+  .choice.bilge { background: var(--accent); color: var(--on-accent); }
+  .choice.agree { background: var(--muted); color: var(--card); }
   .decision p { margin: 0.35rem 0; font-size: 0.88rem; line-height: 1.55; }
   .nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin: 0.7rem 0 0; }
-  .nums div { background: #fff; border-radius: 8px; padding: 0.5rem 0.7rem; }
+  .nums div { background: var(--card); border-radius: 8px; padding: 0.5rem 0.7rem; }
   dt { font-size: 0.72rem; color: var(--muted); }
-  dd { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--navy); }
+  dd { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
 </style>

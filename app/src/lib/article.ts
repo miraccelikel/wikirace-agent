@@ -1,5 +1,5 @@
 // Turning a section's plain text, line breaks and link spans into paragraphs of pieces.
-import type { LinkSpan, Page } from './data/types';
+import type { LinkSpan, Page, Section } from './data/types';
 
 export interface Piece {
   text: string;
@@ -40,4 +40,11 @@ export function firstSentence(page: Page, max = 240): string {
   const m = SENTENCE_END.exec(firstLine);
   const sentence = m ? firstLine.slice(0, m.index + 1) : firstLine;
   return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence;
+}
+
+/** True for a titled section with no text of its own and no subsection: only its heading would be left on the page. */
+export function isEmptySection(sections: Section[], i: number): boolean {
+  const s = sections[i];
+  const next = sections[i + 1];
+  return s.level > 0 && !s.text.trim() && !(next && next.level > s.level);
 }

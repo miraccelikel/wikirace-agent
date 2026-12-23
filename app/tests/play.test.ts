@@ -1,6 +1,6 @@
 import { gunzip } from '../src/lib/data/gz';
 import { describe, expect, it } from 'vitest';
-import { firstSentence, paragraphs } from '../src/lib/article';
+import { firstSentence, isEmptySection, paragraphs } from '../src/lib/article';
 import { pageLinks, StaticFiles } from '../src/lib/data/source';
 import type { Page } from '../src/lib/data/types';
 import { BUDGET, PlayerGame } from '../src/lib/game';
@@ -21,8 +21,13 @@ describe('paragraphs', () => {
     expect(paragraphs('abcdef', [0, 6], [[0, 4, 1], [2, 5, 2]])).toEqual([[{ text: 'abcd', node: 1 }, { text: 'ef' }]]);
     expect(paragraphs('  ', [], [])).toEqual([]);
   });
+  it('tells a heading left without content from one that only holds subsections', () => {
+    const sec = (level: number, text = '') => ({ level, title: 'x', text, breaks: [], links: [] });
+    const s = [sec(0), sec(2), sec(3, 'metin'), sec(2), sec(2, 'metin'), sec(2)];
+    expect(s.map((_, i) => isEmptySection(s, i))).toEqual([false, false, false, true, false, true]);
+  });
   it('finds the first sentence of the lead', () => {
-    const page: Page = { node: 0, other: [], sections: [{ level: 0, title: '', text: 'Bir köpek ırkıdır. İskoçya kökenli.', breaks: [], links: [] }] };
+    const page: Page = { node: 0, other: [], infobox: null, sections: [{ level: 0, title: '', text: 'Bir köpek ırkıdır. İskoçya kökenli.', breaks: [], links: [] }] };
     expect(firstSentence(page)).toBe('Bir köpek ırkıdır.');
   });
 });
@@ -49,6 +54,7 @@ describe('routes and names', () => {
   it('parses hashes', () => {
     expect(parseHash('#/izle/1522?run=ppo1')).toMatchObject({ screen: 'izle', task: 1522 });
     expect(parseHash('#/izle/1522?run=ppo1').params.get('run')).toBe('ppo1');
+    expect(parseHash('#/sonuclar')).toMatchObject({ screen: 'sonuclar', task: null });
     expect(parseHash('')).toMatchObject({ screen: 'oyna', task: null });
   });
   it('never shows code names', () => {
@@ -91,5 +97,17 @@ describe('static data layer on the exported files', () => {
     expect(titles[start.node]).toBe('Aile (dizi)');
     expect(pageLinks(start).has(30)).toBe(true); // Türkiye
     expect(pageLinks(start).size).toBe(43); // the recorded number of links on the first decision
+  });
+
+  it('reads the infobox of a page, with links only to graph links of the page', async () => {
+    const page = await data.page(27284); // Aile (dizi)
+    const box = page.infobox!;
+    expect(box.template).toBe('Televizyon bilgi kutusu');
+    const rows = new Map(box.rows.flatMap((r) => ('label' in r ? [[r.label, r]] as const : [])));
+    expect(rows.get('İlk yayın')?.text).toBe('7 Mart 2023');
+    expect(rows.get('Kanal')?.text).toBe('Show TV');
+    const links = pageLinks(page);
+    for (const r of rows.values()) for (const [, , v] of r.links) if (v >= 0) expect(links.has(v)).toBe(true);
+    expect((await data.page(30)).infobox?.template).toBe('Ülke bilgi kutusu'); // Türkiye
   });
 });

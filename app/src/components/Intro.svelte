@@ -41,6 +41,7 @@
     <a href={href('izle', EXAMPLE.task, { run: EXAMPLE.run })}>Bir ajanın oyununu izle</a>
     <a href={href('karsilastir', 1522, { ajanlar: 'ppo1,n4' })}>İki ajanı haritada karşılaştır</a>
     <a href={href('sonuclar')}>Bütün ajanların sonuçları</a>
+    <a href={href('arastirma')}>Oyunun arkasındaki araştırma</a>
   </p>
   </div>
   {#if example}

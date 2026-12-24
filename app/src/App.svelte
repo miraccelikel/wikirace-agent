@@ -2,6 +2,7 @@
   import { href, router, type Screen } from './lib/router.svelte';
   import Play from './screens/Play.svelte';
   import Compare from './screens/Compare.svelte';
+  import Research from './screens/Research.svelte';
   import Results from './screens/Results.svelte';
   import Watch from './screens/Watch.svelte';
   import { BILGE_URL, LICENCE_URL } from './lib/source';
@@ -12,9 +13,10 @@
     { screen: 'izle', label: 'İzle' },
     { screen: 'karsilastir', label: 'Karşılaştır' },
     { screen: 'sonuclar', label: 'Sonuçlar' },
+    { screen: 'arastirma', label: 'Araştırma' },
   ];
   const route = $derived(router.current);
-  const NAMES: Record<Screen, string> = { oyna: 'Oyna', izle: 'İzle', karsilastir: 'Karşılaştır', sonuclar: 'Sonuçlar' };
+  const NAMES: Record<Screen, string> = { oyna: 'Oyna', izle: 'İzle', karsilastir: 'Karşılaştır', sonuclar: 'Sonuçlar', arastirma: 'Araştırma' };
   $effect(() => {
     document.title = `${NAMES[route.screen]}${route.task === null ? '' : ` · görev #${route.task}`} · Wikirace`;
   });
@@ -33,7 +35,7 @@
   <nav aria-label="Ekranlar">
     {#each tabs as t (t.screen)}
       <a class={['tab', { active: route.screen === t.screen }]} aria-current={route.screen === t.screen ? 'page' : undefined}
-        href={href(t.screen, t.screen === 'oyna' || t.screen === 'sonuclar' ? null : route.task)}>{t.label}</a>
+        href={href(t.screen, t.screen === 'izle' || t.screen === 'karsilastir' ? route.task : null)}>{t.label}</a>
     {/each}
   </nav>
   <button class="theme" onclick={theme.toggle} aria-label={theme.current === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'}
@@ -55,6 +57,8 @@
     <Watch task={route.task} run={route.params.get('run')} step={route.params.get('adim')} />
   {:else if route.screen === 'sonuclar'}
     <Results />
+  {:else if route.screen === 'arastirma'}
+    <Research section={route.params.get('bolum')} />
   {:else}
     <Compare task={route.task} agents={route.params.get('ajanlar')} />
   {/if}
@@ -95,4 +99,5 @@
     .tab { padding: 0.35rem 0.7rem; font-size: 0.93rem; }
     main { padding: 0.9rem 0.75rem 2rem; }
   }
+  @media (max-width: 440px) { .tab { padding: 0.35rem 0.45rem; font-size: 0.86rem; } nav { gap: 0; } }
 </style>

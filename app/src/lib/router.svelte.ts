@@ -1,6 +1,7 @@
-// Hash routes: #/oyna, #/oyna/<task>, #/izle/<task>?run=<run>, #/karsilastir/<task>, #/sonuclar.
+// Hash routes: #/oyna, #/oyna/<task>, #/izle/<task>?run=<run>, #/karsilastir/<task>, #/sonuclar, #/arastirma?bolum=<section>.
 
-export type Screen = 'oyna' | 'izle' | 'karsilastir' | 'sonuclar';
+export type Screen = 'oyna' | 'izle' | 'karsilastir' | 'sonuclar' | 'arastirma';
+const SCREENS: readonly string[] = ['oyna', 'izle', 'karsilastir', 'sonuclar', 'arastirma'];
 
 export interface Route {
   screen: Screen;
@@ -11,7 +12,7 @@ export interface Route {
 export function parseHash(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?');
   const [head, id] = path.split('/');
-  const screen: Screen = head === 'izle' || head === 'karsilastir' || head === 'sonuclar' ? head : 'oyna';
+  const screen: Screen = SCREENS.includes(head) ? (head as Screen) : 'oyna';
   const task = id !== undefined && /^\d+$/.test(id) ? Number(id) : null;
   return { screen, task, params: new URLSearchParams(query) };
 }

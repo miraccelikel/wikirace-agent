@@ -19,6 +19,8 @@ Türkçe Vikipedi'de bağlantıdan bağlantıya hedefe ulaşma oyunu ve projedek
   tıklar dahil bütün oyunda hedefe uzaklığı gösterir.
 - **Sonuçlar:** bütün ajanların kayıtlı sonuçları (seçim kümesi ve nihai test). Kaynak dosyaların yolu ve karması
   `public/data/results/summary.json.gz` içindedir.
+- **Araştırma:** projenin amacı, soruları, verisi, yöntemleri, sonuçları, sınırlılıkları ve rapor bağlantıları. Metin
+  `src/lib/research.ts` içindedir; bir test, ekrandaki sayıların raporlarda aynen geçtiğini denetler.
 
 Uygulama sunucusuzdur. Tarayıcı yalnız `public/data` altındaki gzip'li dosyaları okur; canlı Vikipedi, analitik, çerez
 ya da sunucuya gönderilen oyun kaydı yoktur. Açık/koyu tema sisteme uyar; üst çubuktaki düğmeyle seçilen farklı tema
@@ -125,6 +127,8 @@ project's agents. Four screens:
   below shows the distance over the whole game, including the clicks the map hides.
 - **Sonuçlar (Results):** the recorded results of every agent (selection set and final test). The paths and hashes of
   the source files are in `public/data/results/summary.json.gz`.
+- **Araştırma (Research):** the aim, questions, data, methods, findings and limits of the project, with links to the
+  reports. The text is in `src/lib/research.ts`; a test checks that the numbers on the screen stand in the reports.
 
 The app has no server. The browser reads only the gzipped files under `public/data`. There is no live Wikipedia, no
 analytics, no cookies and no game data sent anywhere. The light or dark theme follows the system; a different

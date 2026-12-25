@@ -2,6 +2,8 @@
   // The list of all tasks. It opens in another random order every time, a page at a time.
   import type { Group, Task } from '../lib/data/types';
   import { href, type Screen } from '../lib/router.svelte';
+  import { forgetFinished } from '../lib/saved';
+  import { fold } from '../lib/search';
   import { taskOrder } from '../lib/starters';
   import { intent, warmTask } from '../lib/warm';
 
@@ -26,10 +28,10 @@
     void draw;
     return taskOrder(tasks, titles);
   });
-  const norm = (s: string) => s.toLocaleLowerCase('tr-TR');
+  const folded = $derived(titles.map(fold));
   const found = $derived.by(() => {
-    const q = norm(query.trim());
-    return list.order.filter((t) => (group === null || t.group === group) && (!q || norm(titles[t.start]).includes(q) || norm(titles[t.target]).includes(q)));
+    const q = fold(query.trim());
+    return list.order.filter((t) => (group === null || t.group === group) && (!q || folded[t.start].includes(q) || folded[t.target].includes(q)));
   });
   const n = (x: number) => x.toLocaleString('tr-TR');
 
@@ -43,6 +45,7 @@
     prepare();
     const t = drawn!;
     drawn = undefined;
+    if (screen === 'oyna') forgetFinished(t.id);
     location.hash = href(screen, t.id, params);
   }
 </script>
@@ -74,7 +77,7 @@
   <ol class="list">
     {#each found.slice(0, limit) as t (t.id)}
       <li>
-        <a href={href(screen, t.id, params)} {@attach intent(() => warmTask(screen, t, params))}>
+        <a href={href(screen, t.id, params)} onclick={() => screen === 'oyna' && forgetFinished(t.id)} {@attach intent(() => warmTask(screen, t, params))}>
           <span class="pair"><span>{titles[t.start]}</span> <span class="arrow" aria-hidden="true">→</span> <span class="target">{titles[t.target]}</span></span>
           <span class="meta">{t.group} tık<small>#{t.id}</small></span>
         </a>

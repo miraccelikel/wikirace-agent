@@ -50,7 +50,7 @@ export const REASON_NAMES: Record<Reason, string> = {
 };
 
 /** Where a graph link that is not in the visible text comes from (OTHER_KINDS in src/wikirace/export/content.py). */
-export const OTHER_KIND_NAMES = ['Kaynağı belirsiz', 'Şablon', 'Tablo', 'Kaynakça', 'Görsel açıklaması'] as const;
+export const OTHER_KIND_NAMES = ['Diğer bağlantılar', 'Şablon', 'Tablo', 'Kaynakça', 'Görsel açıklaması'] as const;
 
 export const SET_NAMES = { selection: 'Seçim kümesi', final_test: 'Nihai test' } as const;
 

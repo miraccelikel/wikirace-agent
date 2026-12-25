@@ -19,6 +19,7 @@
   import { BUDGET, PlayerGame, type Status } from '../lib/game';
   import { runName, RUNS } from '../lib/names';
   import { href } from '../lib/router.svelte';
+  import { forgetGame, savedGame, saveGame, unfinishedGame } from '../lib/saved';
   import { intent, warmTask } from '../lib/warm';
   import { untrack } from 'svelte';
 
@@ -53,6 +54,7 @@
   });
 
   let game: PlayerGame | null = null;
+  let gameTask: number | null = null;
   let path = $state<number[]>([]);
   let status = $state<Status>('playing');
   let page = $state<Page | null>(null);
@@ -79,61 +81,101 @@
       if (g.current !== node || status !== 'playing') return; // the player has moved on
       hint = { node, left: stepsLeft(reverse, node, g.target, g.path) };
       hints += 1;
+      keep();
     } catch {
       if (game === g) hintState = 'failed';
     }
   }
   const hintShown = $derived(hint && hint.node === path[path.length - 1] ? hint : null);
 
+  // The game is kept in this tab, so that the back button or another screen does not lose it.
+  let resumed = $state(false); // taken up again, and no click since
+  function keep(): void {
+    if (game && gameTask !== null) saveGame({ task: gameTask, path: game.path, status: game.status, ms: clock.ms, hints });
+  }
+  let forgotten = $state(0);
+  const unfinished = $derived.by(() => {
+    void forgotten;
+    const g = task === null && tasks ? unfinishedGame() : null;
+    return g && tasks![g.task] ? { ...g, ...tasks![g.task] } : null;
+  });
+
   function stopTimer(): void {
     clock.pause();
     seconds = clock.seconds;
+    keep();
     clearInterval(timer);
     timer = undefined;
   }
 
   async function open(node: number): Promise<void> {
+    const g = game;
+    if (!g) return;
     loading = true;
     pageFailed = false;
     clock.pause();
     try {
       const p = await data.page(node);
-      if (!game || game.current !== node) return;
+      if (game !== g) return;
       page = p;
-      game.opened(pageLinks(p));
-      status = game.status;
+      g.opened(pageLinks(p));
+      status = g.status;
       if (status !== 'playing') stopTimer();
       else clock.run();
       window.scrollTo({ top: 0 });
     } catch {
-      if (game?.current === node) pageFailed = true;
+      if (game === g) pageFailed = true;
     } finally {
-      if (!game || game.current === node) loading = false;
+      if (game === g) loading = false;
     }
   }
 
-  function begin(t: Task): void {
+  /** The saved game of the task, if there is one that can be played on. */
+  function restored(t: Task): { game: PlayerGame; ms: number; hints: number } | null {
+    const s = savedGame(t.id);
+    if (!s || s.path[0] !== t.start) return null;
+    try {
+      return { game: PlayerGame.replay(t.target, s.path, s.status), ms: s.ms, hints: s.hints };
+    } catch {
+      return null; // not a game of these rules
+    }
+  }
+
+  function begin(t: Task, anew = false): void {
     stopTimer();
-    clock.reset();
-    game = new PlayerGame(t.start, t.target);
+    const old = anew ? null : restored(t);
+    clock.reset(old?.ms);
+    game = old?.game ?? new PlayerGame(t.start, t.target);
+    gameTask = t.id;
     path = [...game.path];
     status = game.status;
     page = null;
-    seconds = 0;
+    seconds = clock.seconds;
     ending = false;
     hint = null;
-    hints = 0;
+    hints = old?.hints ?? 0;
+    resumed = status === 'playing' && path.length > 1;
     hintState = 'idle';
     description = '';
     data.page(t.target).then((p) => (description = firstSentence(p))).catch(() => (description = ''));
-    timer = setInterval(() => (seconds = clock.seconds), 200);
-    open(t.start);
+    if (status === 'playing') {
+      timer = setInterval(() => {
+        if (seconds === clock.seconds) return;
+        seconds = clock.seconds;
+        keep();
+      }, 200);
+    }
+    // After a last click that ended the game the page before it stays on the screen.
+    open(status === 'reached' || status === 'budget' ? path[path.length - 2] : game.current);
   }
 
   $effect(() => {
     const t = current;
     if (t) untrack(() => begin(t));
-    return stopTimer;
+    return () => {
+      stopTimer();
+      game = null;
+    };
   });
 
   function follow(node: number): void {
@@ -141,6 +183,8 @@
     game.click(node);
     path = [...game.path];
     status = game.status;
+    resumed = false;
+    keep();
     if (status !== 'playing') {
       stopTimer();
       window.scrollTo({ top: 0 });
@@ -179,13 +223,30 @@
 
   const hintText = (left: number) => (left < 0 ? 'Buradan hedefe yol kalmadı' : `Buradan en az ${left} tık`);
   const visited = $derived(new Set(path));
-  const time = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+  const clockText = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const time = $derived(clockText(seconds));
+
+  // The route list shows its newest step.
+  let steps: HTMLOListElement | undefined = $state();
+  $effect(() => {
+    void path;
+    if (steps) steps.scrollTop = steps.scrollHeight;
+  });
 </script>
 
 {#if !titles || !tasks}
   {#if failed}<LoadError onretry={() => { failed = false; attempt += 1; }} />{:else}<p class="loading" role="status">Yükleniyor…</p>{/if}
 {:else if task === null || !current}
   {#if task !== null}<p class="card error" role="alert">#{task} numaralı görev seçim kümesinde yok.</p>{/if}
+  {#if unfinished}
+    <section class="card unfinished" aria-label="Yarım kalan oyun">
+      <p><span class="eyebrow">Yarım kalan oyunun</span>
+        <strong>{titles[unfinished.start]} → <span class="target">{titles[unfinished.target]}</span></strong>
+        <span class="muted">{unfinished.path.length - 1} tık · {clockText(Math.floor(unfinished.ms / 1000))}</span></p>
+      <a class="btn primary" href={href('oyna', unfinished.id)}>Devam et</a>
+      <button class="btn" onclick={() => { forgetGame(unfinished.id); forgotten += 1; }}>Oyunu sil</button>
+    </section>
+  {/if}
   <Intro {tasks} {titles} />
   <TaskPicker {tasks} {titles} level={2} />
 {:else}
@@ -204,9 +265,10 @@
       <div class="meter"><span class="eyebrow">Tık</span><strong>{path.length - 1} / {BUDGET}</strong></div>
       <div class="meter"><span class="eyebrow">Süre</span><strong>{time}</strong></div>
       {#if status === 'playing'}{@render hintBox()}{@render finishBox()}{/if}
-      <button class="btn" onclick={() => current && begin(current)}>Baştan başla</button>
+      <button class="btn" onclick={() => current && begin(current, true)}>Baştan başla</button>
     </div>
   </section>
+  {#if resumed}<p class="resumed" role="status">Oyuna kaldığın yerden devam ediyorsun: {path.length - 1} tık, {titles[path[path.length - 1]]} sayfasındasın.</p>{/if}
   {#if loading && page}<div class="progress" role="progressbar" aria-label="Sayfa yükleniyor"></div>{/if}
   <p class="sr-only" role="status">{hintShown ? hintText(hintShown.left) : hintState === 'failed' ? 'İpucu yüklenemedi' : ''}</p>
 
@@ -226,7 +288,7 @@
     <aside class="side">
       <section class="card panel">
         <h2>Rotan</h2>
-        <ol class="route">
+        <ol class="route" bind:this={steps}>
           {#each path as v, i (i)}
             <li class={{ now: i === path.length - 1 }}><span class="i">{i}</span>{titles[v]}</li>
           {/each}
@@ -244,7 +306,7 @@
       <section class="card panel rules">
         <h2>Kurallar</h2>
         <ul>
-          <li>Yalnız sayfadaki bağlantılara tıkla; geri dönüş yok.</li>
+          <li>Yalnız sayfadaki bağlantılara tıkla; önceki sayfaya dönüş yok. Tarayıcının geri tuşu görev listesine götürür; oyunun saklanır.</li>
           <li>Ziyaret ettiğin sayfalara giden bağlantılar Vikipedi'deki gibi mor ve kapalı.</li>
           <li>Süre yalnız sayfa açıkken işler; sayfa yüklenirken durur.</li>
           <li>En çok {BUDGET} tık. Bağlantısı kalmayan sayfada oyun biter.</li>
@@ -287,6 +349,10 @@
   @keyframes slide { from { left: -40%; } to { left: 100%; } }
   @media (prefers-reduced-motion: reduce) { .progress::after { width: 100%; animation: none; } }
   .loading { color: var(--muted); }
+  .resumed { margin: -0.4rem 0 0.8rem; color: var(--muted); font-size: 0.9rem; }
+  .unfinished { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; padding: 0.9rem 1.4rem; margin-bottom: 1rem; }
+  .unfinished p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; margin: 0 auto 0 0; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
   .error { padding: 1rem 1.2rem; color: var(--fail); }
   .taskbar { display: grid; grid-template-columns: auto 1fr auto; gap: 1.5rem; align-items: center; padding: 0.9rem 1.4rem; margin-bottom: 1rem; }
   .pair { display: flex; align-items: center; gap: 0.9rem; }

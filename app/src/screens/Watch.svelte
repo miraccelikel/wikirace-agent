@@ -1,12 +1,13 @@
 <script lang="ts">
   // Watch: a recorded game step by step, with the ten candidates and the agent's decision at every page.
   import { untrack } from 'svelte';
+  import { prefersReducedMotion } from 'svelte/motion';
   import Failure from '../components/Failure.svelte';
   import LoadError from '../components/LoadError.svelte';
   import Mind from '../components/Mind.svelte';
   import TaskPicker from '../components/TaskPicker.svelte';
   import WatchArticle from '../components/WatchArticle.svelte';
-  import { firstSentence } from '../lib/article';
+  import { firstSentence, leadGoesOn } from '../lib/article';
   import { data } from '../lib/data';
   import type { Page, Routes, RunId, Task, Trace } from '../lib/data/types';
   import { failureOf } from '../lib/failure';
@@ -46,6 +47,7 @@
   let trace = $state<Trace | null>(null);
   let routes = $state<Routes | null>(null);
   let description = $state('');
+  let goesOn = $state(false); // the target's lead is longer than the sentence shown
   let step = $state(0);
   let showD = $state(false);
   let traceError = $state<string | null>(null);
@@ -93,7 +95,7 @@
     });
     data.page(t.start).catch(() => {}); // the first step, while the decisions are still loading
     data.page(t.target).then((p) => {
-      if (current === t) description = firstSentence(p);
+      if (current === t) [description, goesOn] = [firstSentence(p), leadGoesOn(p)];
     }).catch(() => {});
   });
 
@@ -157,6 +159,16 @@
     return ALL_RUNS.filter((r) => r !== run).map((r) => ({ run: r, route: routes![r] ?? null }));
   });
   const failure = $derived(trace ? failureOf(trace) : null);
+
+  // On a narrow screen the route is one line that scrolls sideways; it follows the step.
+  let chain: HTMLOListElement | undefined = $state();
+  $effect(() => {
+    void step;
+    const now = chain?.querySelector<HTMLElement>('.node.now');
+    if (!chain || !now || chain.scrollWidth <= chain.clientWidth) return;
+    const [box, at] = [chain.getBoundingClientRect(), now.getBoundingClientRect()];
+    chain.scrollTo({ left: chain.scrollLeft + at.left - box.left - (box.width - at.width) / 2, behavior: prefersReducedMotion.current ? 'auto' : 'smooth' });
+  });
   const stepLabel = $derived(done
     ? `Son sayfa · ${trace?.clicks} tık`
     : `Adım ${step + 1} / ${last} · ${trace && step < trace.pts.length ? 'karar' : 'otomatik tık'}${failure?.step === step ? ' · burada tıkandı' : ''}`);
@@ -202,7 +214,8 @@
       <span class="arrow" aria-hidden="true">→</span>
       <div><span class="eyebrow target">Hedef</span><strong class="target">{titles[current.target]}</strong></div>
     </div>
-    <p class="desc">Hedefin girişi: “{description}” Ajan hedef hakkında yalnız girişini kullanır.</p>
+    <p class="desc">{#if description}{goesOn ? 'Hedefin girişinin başı' : 'Hedefin girişi'}: “{description}” Ajan hedef hakkında {goesOn
+      ? 'yalnız bu cümleyi değil, girişin tamamını kullanır.' : 'yalnız bu girişi kullanır.'}{/if}</p>
     <div class="meters">
       <div class="meter"><span class="eyebrow">Tık</span><strong>{trace ? Math.min(step, trace.clicks) : 0} / {BUDGET}</strong></div>
       <div class="meter"><span class="eyebrow">En kısa yol</span>
@@ -264,7 +277,7 @@
         <button class="btn primary" onclick={() => go(step + 1)} aria-disabled={done}>Sonraki adım →</button>
         <button class="btn" onclick={togglePlay}>{playing ? 'Duraklat' : done ? 'Baştan oynat' : 'Oynat'}</button>
       </div>
-      <ol class="chain">
+      <ol class="chain" bind:this={chain}>
         {#each routeWindow(trace.path.length, step) as i, j (j)}
           {#if i === null}
             <li class="gap">…</li>

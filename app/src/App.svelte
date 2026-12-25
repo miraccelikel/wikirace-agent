@@ -5,6 +5,7 @@
   import Research from './screens/Research.svelte';
   import Results from './screens/Results.svelte';
   import Watch from './screens/Watch.svelte';
+  import { unfinishedGame } from './lib/saved';
   import { BILGE_URL, LICENCE_URL } from './lib/source';
   import { theme } from './lib/theme.svelte';
 
@@ -17,6 +18,11 @@
   ];
   const route = $derived(router.current);
   const NAMES: Record<Screen, string> = { oyna: 'Oyna', izle: 'İzle', karsilastir: 'Karşılaştır', sonuclar: 'Sonuçlar', arastirma: 'Araştırma' };
+  // Coming back from another screen, the first tab leads to the game that was left; pressed again, to the task list.
+  const tabTask = (s: Screen) => {
+    if (s === 'izle' || s === 'karsilastir') return route.task;
+    return s === 'oyna' && route.screen !== 'oyna' ? (unfinishedGame()?.task ?? null) : null;
+  };
   $effect(() => {
     document.title = `${NAMES[route.screen]}${route.task === null ? '' : ` · görev #${route.task}`} · Wikirace`;
   });
@@ -35,7 +41,7 @@
   <nav aria-label="Ekranlar">
     {#each tabs as t (t.screen)}
       <a class={['tab', { active: route.screen === t.screen }]} aria-current={route.screen === t.screen ? 'page' : undefined}
-        href={href(t.screen, t.screen === 'izle' || t.screen === 'karsilastir' ? route.task : null)}>{t.label}</a>
+        href={href(t.screen, tabTask(t.screen))}>{t.label}</a>
     {/each}
   </nav>
   <button class="theme" onclick={theme.toggle} aria-label={theme.current === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'}

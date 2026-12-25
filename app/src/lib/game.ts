@@ -16,6 +16,14 @@ export class PlayerGame {
     this.visited = new Set([start]);
   }
 
+  /** A saved game: its clicks are made again, under the same rules. A dead end shows when its page is opened. */
+  static replay(target: number, path: number[], status: Status): PlayerGame {
+    const g = new PlayerGame(path[0], target);
+    for (const v of path.slice(1)) g.click(v);
+    if (status === 'ended') g.giveUp();
+    return g;
+  }
+
   get current(): number {
     return this.path[this.path.length - 1];
   }

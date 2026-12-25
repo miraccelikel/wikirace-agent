@@ -93,6 +93,10 @@ depolarda Pages ücretli plan ister.
 - İlk açılış yaklaşık 550 KB (JS, CSS, yazı tipleri, başlıklar, görev listesi). Sıradaki sayfalar önden iner: açılıştaki
   görevlerin ilk sayfaları, imlecin üstünde durduğu bağlantı ya da görev ve İzle'de sonraki üç adım.
 - Oyunun süresi yalnız sayfa açıkken işler; sayfa yüklenirken durur (`src/lib/clock.ts`).
+- Oyunlar tarayıcı sekmesinin kendi belleğinde (`sessionStorage`) tutulur: geri tuşu, başka ekran ya da yenileme oyunu
+  silmez. Hiçbir yere gönderilmez, sekme kapanınca silinir (`src/lib/saved.ts`).
+- Paylaşılan bağlantının önizlemesi `index.html` içindeki `og:` etiketleri ve `public/share.png`dir. Etiketler sitenin tam adresini
+  içerir; adres değişirse güncellenmeli.
 - İndirme başarısız olursa iki kez daha denenir; yine olmazsa ekran bunu söyler ve 5 saniyede bir yeniden dener. "Kayıt
   yok" yalnız kayıt gerçekten yoksa yazar.
 - Her görevin en kısa yolu dışa aktarmada hesaplanır (`watch/shortest.json.gz`, 27 KB). 2,7 MB'lık graf yalnız "İpucu",
@@ -209,6 +213,10 @@ on a private repository needs a paid plan.
 - First load is about 550 KB (JS, CSS, fonts, titles, task list). The next pages are downloaded ahead: the first pages of the
   tasks on the opening screen, the link or task under the pointer, and the next three steps in Watch.
 - The game's clock runs only while a page is open; it stops while a page is loading (`src/lib/clock.ts`).
+- Games are kept in the browser tab's own memory (`sessionStorage`), so the back button, another screen or a reload does
+  not lose them. They are sent nowhere and are gone when the tab is closed (`src/lib/saved.ts`).
+- The preview of a shared link comes from the `og:` tags in `index.html` and `public/share.png`. The tags hold the full
+  address of the site and must be changed if it moves.
 - A failed download is tried twice more; after that the screen says so and tries again every 5 seconds. "Kayıt yok" (no
   record) appears only when there really is no record.
 - One shortest route per task is computed at export (`watch/shortest.json.gz`, 27 KB). The 2.7 MB graph is downloaded only

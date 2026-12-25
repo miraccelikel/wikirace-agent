@@ -3,6 +3,7 @@
   import { data } from '../lib/data';
   import type { Route, Task } from '../lib/data/types';
   import { href } from '../lib/router.svelte';
+  import { forgetFinished } from '../lib/saved';
   import { drawStarters } from '../lib/starters';
   import { intent, warmPages, warmTask } from '../lib/warm';
 
@@ -61,7 +62,7 @@
   </div>
   <ul>
     {#each starters as t (t.id)}
-      <li><a href={href('oyna', t.id)} {@attach intent(() => warmTask('oyna', t))}><span class="pair"><span>{titles[t.start]}</span> <span class="arrow" aria-hidden="true">→</span>
+      <li><a href={href('oyna', t.id)} onclick={() => forgetFinished(t.id)} {@attach intent(() => warmTask('oyna', t))}><span class="pair"><span>{titles[t.start]}</span> <span class="arrow" aria-hidden="true">→</span>
         <span class="target">{titles[t.target]}</span></span><span class="d">{t.group} tık</span></a></li>
     {/each}
   </ul>

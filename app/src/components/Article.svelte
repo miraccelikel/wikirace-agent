@@ -23,7 +23,8 @@
   const otherGroups = $derived.by(() => {
     const out: { kind: string; nodes: number[] }[] = [];
     for (const k of [1, 2, 3, 4, 0]) {
-      const nodes = page.other.filter(([v, kind]) => kind === k && !inBox.has(v)).map(([v]) => v);
+      const nodes = page.other.filter(([v, kind]) => kind === k && !inBox.has(v)).map(([v]) => v)
+        .sort((a, b) => titles[a].localeCompare(titles[b], 'tr'));
       if (nodes.length) out.push({ kind: OTHER_KIND_NAMES[k], nodes });
     }
     return out;
@@ -97,9 +98,8 @@
 
       {#if otherGroups.length}
         <aside class="navbox" aria-labelledby="{uid}-other">
-          <div class="nb-title" id="{uid}-other">Bu sayfadaki diğer bağlantılar</div>
-          <p class="nb-note">Metinde ve bilgi kutusunda görünmeyen ama sayfanın bağlantısı olan maddeler (şablon, tablo, kaynakça, görsel
-            açıklaması; kaynağı belirlenemeyenler ayrı).</p>
+          <div class="nb-title" id="{uid}-other">Metnin dışındaki bağlantılar</div>
+          <p class="nb-note">Bu maddelere de tıklayabilirsin. Vikipedi sayfasında şablon, tablo gibi burada gösterilmeyen yerlerde dururlar.</p>
           <table>
             <tbody>
               {#each otherGroups as g (g.kind)}

@@ -1,6 +1,6 @@
 import { gunzip } from '../src/lib/data/gz';
 import { describe, expect, it } from 'vitest';
-import { firstSentence, isEmptySection, paragraphs } from '../src/lib/article';
+import { firstSentence, isEmptySection, leadGoesOn, paragraphs } from '../src/lib/article';
 import { pageLinks, StaticFiles } from '../src/lib/data/source';
 import type { Page } from '../src/lib/data/types';
 import { BUDGET, PlayerGame } from '../src/lib/game';
@@ -30,6 +30,25 @@ describe('paragraphs', () => {
   it('finds the first sentence of the lead', () => {
     const page: Page = { node: 0, other: [], infobox: null, sections: [{ level: 0, title: '', text: 'Bir köpek ırkıdır. İskoçya kökenli.', breaks: [], links: [] }] };
     expect(firstSentence(page)).toBe('Bir köpek ırkıdır.');
+  });
+  const lead = (text: string, breaks: number[] = []): Page => ({ node: 0, other: [], infobox: null, sections: [{ level: 0, title: '', text, breaks, links: [] }] });
+  it.each([
+    ['Walter Bruce Willis (d. 19 Mart 1955), Amerikalı oyuncu. Emmy ödüllüdür.', 'Walter Bruce Willis (d. 19 Mart 1955), Amerikalı oyuncu.'],
+    ['Harry S. Truman, ABD başkanıdır. 1884 doğumludur.', 'Harry S. Truman, ABD başkanıdır.'],
+    ['58. Türkiye Hükûmeti, II. Abdullah döneminde kuruldu. Kısa sürdü.', '58. Türkiye Hükûmeti, II. Abdullah döneminde kuruldu.'],
+    ['Yetenekli Bay Ripley (özgün adı: The Talented Mr. Ripley. Film), Dr. No gibi bir filmdir. ABD yapımı.', 'Yetenekli Bay Ripley (özgün adı: The Talented Mr. Ripley. Film), Dr. No gibi bir filmdir.'],
+    ['Süper Lig sezonudur. 8 Ağustos 2003 günü başladı.', 'Süper Lig sezonudur.'],
+    ['Yahoo! Inc., bir web sitesidir. ABD merkezlidir.', 'Yahoo! Inc., bir web sitesidir.'],
+    ['Süfyan Amrabat (; d. 1996), futbolcudur.', 'Süfyan Amrabat (d. 1996), futbolcudur.'],
+  ])('does not end the sentence at an abbreviation, an ordinal or inside a parenthesis: %s', (text, sentence) => {
+    expect(firstSentence(lead(text))).toBe(sentence);
+  });
+  it('skips the lines of a template left in the text and says whether the lead goes on', () => {
+    const text = '{{Bilgi kutusu |üst = Ad }}Ad, bir kavramdır.';
+    expect(firstSentence(lead(text, [14, 25, 27]))).toBe('Ad, bir kavramdır.');
+    expect(leadGoesOn(lead('Ad, bir kavramdır.'))).toBe(false);
+    expect(leadGoesOn(lead('Ad, bir kavramdır. İkinci cümle.'))).toBe(true);
+    expect(leadGoesOn(lead('Ad, bir kavramdır.İkinci paragraf.', [18]))).toBe(true);
   });
 });
 
@@ -90,6 +109,17 @@ describe('static data layer on the exported files', () => {
     expect(routes.ppo1![0].map((v) => titles[v])).toEqual(['Aile (dizi)', 'Türkiye', 'Anadolu çoban köpeği', 'Köpek', 'Golden Retriever']);
     expect(routes.n4!.slice(1)).toEqual([false, 'budget', 100]);
     expect(titles[routes.n4![0][2]]).toBe('Birleşik Krallık');
+  });
+
+  it('describes every target with a whole sentence', async () => {
+    const targets = new Set((await data.tasks()).map((t) => t.target));
+    expect(targets.size).toBe(800);
+    for (const v of targets) {
+      const s = firstSentence(await data.page(v));
+      expect(s.length, s).toBeGreaterThan(25);
+      expect(s, s).not.toMatch(/(^|[\s(;])(\p{L}|Mr|Dr|Jr)\.$|^\{\{/u);
+      if (!s.endsWith('…')) expect(s.split('(').length, s).toBeLessThanOrEqual(s.split(')').length);
+    }
   });
 
   it('opens pages whose links are exactly the graph links', async () => {

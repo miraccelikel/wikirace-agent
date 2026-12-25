@@ -14,12 +14,17 @@ export class Clock {
     this.since = null;
   }
 
-  reset(): void {
-    this.spent = 0;
+  /** Stands still at the given time. */
+  reset(ms = 0): void {
+    this.spent = ms;
     this.since = null;
   }
 
+  get ms(): number {
+    return this.spent + (this.since === null ? 0 : this.now() - this.since);
+  }
+
   get seconds(): number {
-    return Math.floor((this.spent + (this.since === null ? 0 : this.now() - this.since)) / 1000);
+    return Math.floor(this.ms / 1000);
   }
 }

@@ -2,6 +2,7 @@
 // live service can implement the same interface (trace() would then come from POST /play).
 import { gunzip, readJson, type Fetcher } from './gz';
 import { parseCsr, type Csr } from '../graph';
+import { gameFile, pageFile, SHARD_TASKS } from './layout';
 import type { Group, Infobox, InfoRow, Page, Route, RunId, Routes, Section, Summary, Task, Trace } from './types';
 
 export interface GameData {
@@ -14,7 +15,9 @@ export interface GameData {
   routes(task: number): Promise<Routes>;
   /** Recorded shortest path length of a task; asked only once a game is over, or outside the Play screen. */
   startDistance(task: number): Promise<number>;
-  /** Reverse graph (2.7 MB), only to show a shortest route on request once a game is over. */
+  /** One shortest route of a task, computed at export; asked only once a game is over, or outside the Play screen. */
+  shortest(task: number): Promise<number[]>;
+  /** Reverse graph (2.7 MB), for the hint and for the pages of the player's own game. */
   reverseGraph(): Promise<Csr>;
   /** A run's decision trace on a task, with true distances (Watch and Compare only). */
   trace(run: RunId, task: number): Promise<Trace>;
@@ -27,25 +30,22 @@ interface PlayFile {
   tasks: [number, number, Group][];
 }
 
-interface ContentFile {
-  first: number;
-  pages: { s: [number, string, string, number[], [number, number, number][]][]; x: [number, number][] }[];
+interface ContentRecord {
+  s: [number, string, string, number[], [number, number, number][]][];
+  x: [number, number][];
 }
 
 type InfoRecord = { t: string; h: string; r: ([string] | [string, string, number[], [number, number, number][]])[] } | null;
 
-interface InfoboxFile {
+interface PageFile {
   first: number;
-  pages: InfoRecord[];
+  pages: [ContentRecord, InfoRecord][];
 }
 
 interface ShardFile<T> {
   first: number;
   tasks: T[];
 }
-
-export const PAGES_PER_SHARD = 32;
-export const SHARD_TASKS = 32;
 
 const pad = (k: number, width: number) => String(k).padStart(width, '0');
 
@@ -74,15 +74,11 @@ export class StaticFiles implements GameData {
   }
 
   async page(node: number): Promise<Page> {
-    const shard = Math.floor(node / PAGES_PER_SHARD);
-    const [f, b] = await Promise.all([
-      this.json<ContentFile>(`content/p${pad(shard, 4)}.json.gz`),
-      this.json<InfoboxFile>(`infobox/b${pad(shard, 4)}.json.gz`),
-    ]);
-    const rec = f.pages[node - f.first];
-    if (!rec) throw new Error(`page ${node} missing from its shard`);
+    const f = await this.json<PageFile>(pageFile(node));
+    const [rec, info] = f.pages[node - f.first] ?? [];
+    if (!rec) throw new Error(`page ${node} missing from its file`);
     const sections: Section[] = rec.s.map(([level, title, text, breaks, links]) => ({ level, title, text, breaks, links }));
-    return { node, sections, other: rec.x as Page['other'], infobox: infoboxOf(b.pages[node - b.first] ?? null) };
+    return { node, sections, other: rec.x as Page['other'], infobox: infoboxOf(info ?? null) };
   }
 
   async routes(task: number): Promise<Routes> {
@@ -99,6 +95,12 @@ export class StaticFiles implements GameData {
     return d;
   }
 
+  async shortest(task: number): Promise<number[]> {
+    const path = (await this.json<{ paths: number[][] }>('watch/shortest.json.gz')).paths[task];
+    if (!path) throw new Error(`no shortest route for task ${task}`);
+    return path;
+  }
+
   private reverse?: Promise<Csr>;
 
   reverseGraph(): Promise<Csr> {
@@ -110,10 +112,9 @@ export class StaticFiles implements GameData {
   }
 
   async trace(run: RunId, task: number): Promise<Trace> {
-    const shard = Math.floor(task / SHARD_TASKS);
-    const f = await this.json<ShardFile<Trace>>(`watch/${run}/t${pad(shard, 3)}.json.gz`);
+    const f = await this.json<ShardFile<Trace>>(gameFile(run, task));
     const t = f.tasks[task - f.first];
-    if (!t) throw new Error(`task ${task} missing from the shard of ${run}`);
+    if (!t) throw new Error(`task ${task} missing from the file of ${run}`);
     return t;
   }
 

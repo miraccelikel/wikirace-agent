@@ -1,0 +1,1 @@
+{"set":"selection","sources":{"selection":{"path":"data/interim/trwiki/20261001/nav/sets_v1/selection.npz","sha256":"5cfd7ce3510ea5268bfab3667a8978320110efa9d23ed2a14100f45b415e4600"},"subgraph":{"path":"data/interim/trwiki/20261001/subgraph.npz","sha256":"32a7ffc2d00aa8bbcaab99bb856179598f3179fab37fdf4e270ae8dfd113493d"}},"tasks":3200}

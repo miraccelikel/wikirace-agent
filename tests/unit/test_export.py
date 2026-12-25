@@ -13,7 +13,7 @@ from wikirace.export import content, records
 from wikirace.export.graph import csr_bytes, parse_csr
 from wikirace.export.io import build_manifest, gz, json_bytes, read_json_gz
 from wikirace.export.replay import stack
-from wikirace.export.tasks import export_tasks, group
+from wikirace.export.tasks import export_shortest, export_tasks, group
 from wikirace.trace import play_trace
 from wikirace.trace import record_game as play_recorded
 
@@ -73,6 +73,13 @@ def test_play_list_has_groups_only(tmp_path):
     play = read_json_gz(tmp_path / "tasks" / "play.json.gz")
     assert play == {"set": "selection", "tasks": [[0, 6, "2"], [4, 6, "5+"]]}
     assert read_json_gz(tmp_path / "watch" / "tasks.json.gz")["d0"] == [2, 7]
+
+
+def test_shortest_routes_have_the_recorded_length(tmp_path):
+    export_shortest(chain(), np.array([0, 4]), np.array([6, 6]), np.array([2, 3]), tmp_path, {})
+    assert read_json_gz(tmp_path / "watch" / "shortest.json.gz")["paths"] == [[0, 3, 6], [4, 0, 3, 6]]
+    with pytest.raises(ValueError):
+        export_shortest(chain(), np.array([0]), np.array([6]), np.array([3]), tmp_path, {})
 
 
 def test_page_record_links():

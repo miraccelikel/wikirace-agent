@@ -29,3 +29,17 @@ def export_tasks(starts: np.ndarray, targets: np.ndarray, d0: np.ndarray, out: P
               "sources": sources}
     write_meta(out, "tasks", record)
     return record
+
+
+def export_shortest(graph, starts: np.ndarray, targets: np.ndarray, d0: np.ndarray, out: Path, sources: dict) -> dict:
+    """One shortest route per task, shown only once a game is over; it saves the browser the 2.7 MB link graph."""
+    paths = []
+    for s, t, d in zip(starts, targets, d0, strict=True):
+        path = graph.shortest_path(int(s), int(t))
+        if path is None or len(path) - 1 != int(d):
+            raise ValueError(f"no route of the recorded length {d} from {s} to {t}")
+        paths.append([int(v) for v in path])
+    write_json_gz(out / "watch" / "shortest.json.gz", {"set": "selection", "paths": paths})
+    record = {"set": "selection", "tasks": len(paths), "sources": sources}
+    write_meta(out, "shortest", record)
+    return record

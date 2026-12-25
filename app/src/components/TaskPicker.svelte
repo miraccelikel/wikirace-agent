@@ -3,6 +3,7 @@
   import type { Group, Task } from '../lib/data/types';
   import { href, type Screen } from '../lib/router.svelte';
   import { taskOrder } from '../lib/starters';
+  import { intent, warmTask } from '../lib/warm';
 
   let { tasks, titles, screen = 'oyna', params, title = 'Bir görev seç', lead, level = 1 }: {
     tasks: Task[]; titles: string[]; screen?: Screen; params?: Record<string, string>; title?: string; lead?: string; level?: 1 | 2;
@@ -32,8 +33,16 @@
   });
   const n = (x: number) => x.toLocaleString('tr-TR');
 
+  // Drawn before the click, so that the game can load while the pointer is on its way.
+  let drawn: Task | undefined;
+  function prepare(): void {
+    drawn ??= list.order[Math.floor(Math.random() * list.early)];
+    warmTask(screen, drawn, params);
+  }
   function random(): void {
-    const t = list.order[Math.floor(Math.random() * list.early)];
+    prepare();
+    const t = drawn!;
+    drawn = undefined;
     location.hash = href(screen, t.id, params);
   }
 </script>
@@ -45,7 +54,7 @@
       <p class="lead">{lead ?? 'Başlangıç sayfasından yalnız bağlantılara tıklayarak hedefe ulaş.'} Görevler seçim kümesinden
         ({n(tasks.length)} görev); tık sayısı en kısa yolun uzunluğudur.</p>
     </div>
-    <button class="btn primary" onclick={random}>Rastgele görev</button>
+    <button class="btn primary" onclick={random} {@attach intent(prepare)}>Rastgele görev</button>
   </div>
 
   <div class="controls">
@@ -65,7 +74,7 @@
   <ol class="list">
     {#each found.slice(0, limit) as t (t.id)}
       <li>
-        <a href={href(screen, t.id, params)}>
+        <a href={href(screen, t.id, params)} {@attach intent(() => warmTask(screen, t, params))}>
           <span class="pair"><span>{titles[t.start]}</span> <span class="arrow" aria-hidden="true">→</span> <span class="target">{titles[t.target]}</span></span>
           <span class="meta">{t.group} tık<small>#{t.id}</small></span>
         </a>

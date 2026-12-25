@@ -61,6 +61,7 @@ Depo kökünde, `PYTHONPATH=src` ile, aşamalar şu sırayla çalışır:
 $env:PYTHONPATH = "src"
 python -m wikirace.export graph      # ileri/geri graf (CSR) ve başlıklar
 python -m wikirace.export tasks      # seçim kümesi görevleri
+python -m wikirace.export shortest   # her görev için bir en kısa yol (birkaç dakika)
 python -m wikirace.export content    # makale metni ve bağlantı aralıkları, yerel dökümden
 python -m wikirace.export infobox    # girişteki bilgi kutusu, yerel dökümden
 python -m wikirace.export replay n4  # ayrıca: b, ppo0, ppo1, ppo2 (Navigator ile yeniden oynatma, önbellekli)
@@ -87,16 +88,23 @@ depolarda Pages ücretli plan ister.
   İzle'de ← ve → adım değiştirir.
 - Metin karşıtlığı etkin öğelerde en az 4,5:1, grafik öğeleri en az 3:1. Sonuç çubuklarının tablo görünümü, haritanın metin karşılığı
   vardır. Renkler `src/app.css` içindedir; `tests/theme.test.ts` karşıtlığı iki temada da denetler.
-- İlk açılış yaklaşık 550 KB (JS, CSS, yazı tipleri, başlıklar, görev listesi). Sayfa geçişi bir içerik
-  parçası (ortalama ~100 KB, en çok ~400 KB) ve bir bilgi kutusu parçası (~10 KB) indirir; aynı parçadaki sayfalar
-  bellekten gelir. İmleç bir bağlantının üstünde durunca o sayfa önden yüklenir.
+- Depodaki veri 32'lik parçalardadır. Derleme (`tools/split.ts`) bunları sayfa başına ortalama 8 KB'lık, oyun başına
+  yaklaşık 12 KB'lık küçük dosyalara böler; geliştirme sunucusu aynı dosyaları istendikçe üretir.
+- İlk açılış yaklaşık 550 KB (JS, CSS, yazı tipleri, başlıklar, görev listesi). Sıradaki sayfalar önden iner: açılıştaki
+  görevlerin ilk sayfaları, imlecin üstünde durduğu bağlantı ya da görev ve İzle'de sonraki üç adım.
+- Oyunun süresi yalnız sayfa açıkken işler; sayfa yüklenirken durur (`src/lib/clock.ts`).
 - İndirme başarısız olursa iki kez daha denenir; yine olmazsa ekran bunu söyler ve 5 saniyede bir yeniden dener. "Kayıt
   yok" yalnız kayıt gerçekten yoksa yazar.
-- Karşılaştırma haritası uzaklıkları ajan kayıtlarından okur. 2,7 MB'lık graf yalnız "İpucu", "En kısa yolu göster" ya da
-  "Her adımda kaç tık kaldığını göster" düğmesine basılınca iner;
-  Karşılaştır'da ise yalnız hiçbir ajan en kısa yolu bulamadıysa, harita çizildikten sonra.
-- Boş önbellekle, `npm run preview` üzerinde ölçülen süreler (ilk açılış / sayfa geçişi / harita): 9 Mbps'te
-  0,9 sn / 0,2-0,5 sn / 1,2 sn; 1,6 Mbps'te 3,3 sn / 0,6-1,9 sn / 4,7 sn.
+- Her görevin en kısa yolu dışa aktarmada hesaplanır (`watch/shortest.json.gz`, 27 KB). 2,7 MB'lık graf yalnız "İpucu",
+  "Her adımda kaç tık kaldığını göster" ve kazanılmayan oyunda kalınan yerden en kısa yol için iner.
+- Boş önbellekle, benzetilen yavaş ağda, `npm run preview` üzerinde tek ölçüm:
+
+| Ne kadar sürede geliyor | 2 Mbps, 300 ms gecikme | 9 Mbps, 100 ms gecikme |
+|---|---|---|
+| Bağlantıyla doğrudan açılan oyun | 2,8 sn | 0,8 sn |
+| Açılış ekranından oyuna geçiş | 0,1 sn | 0,05 sn |
+| Önden inmemiş bir sonraki sayfa | 0,4 sn | 0,2 sn |
+| Karşılaştırma haritası | 3,0 sn | 1,0 sn |
 
 ### Lisans ve kaynaklar
 
@@ -169,6 +177,7 @@ From the repository root, with `PYTHONPATH=src`, run the stages in this order:
 $env:PYTHONPATH = "src"
 python -m wikirace.export graph      # forward/reverse graph (CSR) and titles
 python -m wikirace.export tasks      # selection-set tasks
+python -m wikirace.export shortest   # one shortest route per task (a few minutes)
 python -m wikirace.export content    # article text with link spans, from the local dump
 python -m wikirace.export infobox    # the lead's infobox, from the local dump
 python -m wikirace.export replay n4  # also: b, ppo0, ppo1, ppo2 (replay with Navigator, cached)
@@ -195,16 +204,24 @@ on a private repository needs a paid plan.
   Watch, ← and → change the step.
 - Text contrast of enabled elements is at least 4.5:1, graphical marks at least 3:1. The result bars have a table view and the map a text
   equivalent. The colours are in `src/app.css`; `tests/theme.test.ts` checks their contrast in both themes.
-- First load is about 550 KB (JS, CSS, fonts, titles, task list). A page change downloads one content
-  shard (about 100 KB on average, at most about 400 KB) and one infobox shard (about 10 KB); pages in the same shard
-  come from memory. Resting the pointer on a link loads its page ahead of the click.
+- The data in the repository is in shards of 32. The build (`tools/split.ts`) cuts them into small files, about 8 KB for a
+  page and about 12 KB for a game on average; the development server makes the same files on request.
+- First load is about 550 KB (JS, CSS, fonts, titles, task list). The next pages are downloaded ahead: the first pages of the
+  tasks on the opening screen, the link or task under the pointer, and the next three steps in Watch.
+- The game's clock runs only while a page is open; it stops while a page is loading (`src/lib/clock.ts`).
 - A failed download is tried twice more; after that the screen says so and tries again every 5 seconds. "Kayıt yok" (no
   record) appears only when there really is no record.
-- The comparison map reads distances from the agents' records. The 2.7 MB graph is downloaded only when "İpucu" (hint), "En kısa
-  yolu göster" (show a shortest route) or "Her adımda kaç tık kaldığını göster" (show the distance at every step) is
-  pressed; in Compare only when no agent found a shortest route, after the map is drawn.
-- Times measured with an empty cache on `npm run preview` (first load / page change / map): 0.9 s / 0.2-0.5 s / 1.2 s at
-  9 Mbps; 3.3 s / 0.6-1.9 s / 4.7 s at 1.6 Mbps.
+- One shortest route per task is computed at export (`watch/shortest.json.gz`, 27 KB). The 2.7 MB graph is downloaded only
+  for "İpucu" (hint), "Her adımda kaç tık kaldığını göster" (show the distance at every step) and, after a game that was
+  not won, the shortest way on from the last page.
+- Measured once with an empty cache on a simulated slow network, on `npm run preview`:
+
+| Time until it is there | 2 Mbps, 300 ms latency | 9 Mbps, 100 ms latency |
+|---|---|---|
+| A game opened directly by its link | 2.8 s | 0.8 s |
+| From the opening screen into a game | 0.1 s | 0.05 s |
+| A next page that was not downloaded ahead | 0.4 s | 0.2 s |
+| The comparison map | 3.0 s | 1.0 s |
 
 ### Licence and sources
 

@@ -13,6 +13,7 @@
   import { BUDGET } from '../lib/game';
   import { FAMILY_NAMES, formatNumber, REASON_NAMES, RUNS, runName, type Family } from '../lib/names';
   import { href, router } from '../lib/router.svelte';
+  import { warmPages } from '../lib/warm';
   import { checkTrace, EDGE_NAMES, edgeKind, routeWindow, splOf, startDistance, stepCount } from '../lib/watch';
 
   let { task, run: runParam, step: stepParam = null }: { task: number | null; run: string | null; step?: string | null } = $props();
@@ -90,6 +91,7 @@
     }).catch(() => {
       if (current === t) failed = true;
     });
+    data.page(t.start).catch(() => {}); // the first step, while the decisions are still loading
     data.page(t.target).then((p) => {
       if (current === t) description = firstSentence(p);
     }).catch(() => {});
@@ -110,6 +112,10 @@
     }).catch(() => {
       if (node === v) failed = true;
     });
+  });
+  // The game is recorded, so the next pages are known: they are there when the step is taken.
+  $effect(() => {
+    if (trace && page?.node === node) return warmPages(trace.path.slice(step + 1, step + 4));
   });
 
   const d0 = $derived(trace ? startDistance(trace) : null);

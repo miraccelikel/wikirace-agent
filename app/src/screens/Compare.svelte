@@ -13,7 +13,6 @@
   import {
     assignSlots, bestInput, buildMap, HEAD, type LineId, optimalRoute, MAX_SELECTED, recordedDistances, SLOT_COLORS, TAIL,
   } from '../lib/compare';
-  import { shortestPath } from '../lib/graph';
   import { failureOf, type Failure as FailureInfo } from '../lib/failure';
   import { lineName, REASON_NAMES, RUNS, runName } from '../lib/names';
   import { href, router } from '../lib/router.svelte';
@@ -62,7 +61,7 @@
     routes = null;
     d0 = null;
     traces = {};
-    computed = null;
+    recorded = null;
     failed = false;
   });
   $effect(() => {
@@ -97,21 +96,20 @@
   const ready = $derived(shown.length > 0 && shown.every((r) => traces[r]));
   const inputs = $derived(ready ? shown.map((r) => ({ run: r, trace: traces[r]! })) : []);
 
-  // A shortest route: the record of an agent that found one, a selected agent first; else computed on the link graph,
-  // which is downloaded (2.7 MB) only then and only after the map is there.
+  // A shortest route: the record of an agent that found one, a selected agent first; else the one recorded at export.
   const found = $derived(routes && d0 !== null ? optimalRoute(routes, d0, [...selected, ...ALL_RUNS]) : null);
-  let computed = $state.raw<number[] | null>(null);
+  let recorded = $state.raw<number[] | null>(null);
   $effect(() => {
     const t = current;
     void attempt;
-    if (!t || !routes || d0 === null || found || !ready || untrack(() => computed)) return;
-    data.reverseGraph().then((g) => {
-      if (current === t) computed = shortestPath(g, t.start, t.target);
+    if (!t || !routes || d0 === null || found || untrack(() => recorded)) return;
+    data.shortest(t.id).then((p) => {
+      if (current === t) recorded = p;
     }).catch(() => {
       if (current === t) failed = true;
     });
   });
-  const best = $derived(found?.path ?? computed);
+  const best = $derived(found?.path ?? recorded);
   let withBest = $state(true); // whether it is drawn on the map
 
   const dist = $derived({ ...recordedDistances(inputs.map((i) => i.trace)), ...(best ? bestInput(best).dist : {}) });

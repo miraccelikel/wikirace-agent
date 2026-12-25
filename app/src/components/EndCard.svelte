@@ -1,6 +1,6 @@
 <script lang="ts">
-  // End-of-game card. The shortest path length is read only now; one shortest route is
-  // computed on request, by breadth-first search on the reverse graph.
+  // End-of-game card. The shortest path length and the recorded shortest route are read only now. The way on from the
+  // page the player stopped on is computed on request, by breadth-first search on the reverse graph.
   import { data } from '../lib/data';
   import type { Routes, RunId, Task } from '../lib/data/types';
   import type { Status } from '../lib/game';
@@ -28,9 +28,14 @@
     const t = task;
     d0 = null;
     routes = null;
-    best = null;
+    whole = null;
+    rest = undefined;
     bestState = 'idle';
+    restState = 'idle';
     load(t);
+    // What the button below will need.
+    data.shortest(t.id).catch(() => {});
+    if (needsRest) data.reverseGraph().catch(() => {});
   });
   function load(t: Task): void {
     failed = false;
@@ -58,18 +63,37 @@
 
   // One shortest route from the start and, after a game that was not won, one from the page the player stopped on
   // (visited pages stay closed, as in the game).
-  let best = $state<{ whole: number[]; rest: number[] | null } | null>(null);
+  let whole = $state<number[] | null>(null);
+  let rest = $state<number[] | null | undefined>(undefined); // null: no way was left; undefined: not known yet
   let bestState = $state<'idle' | 'loading' | 'failed'>('idle');
+  let restState = $state<'idle' | 'loading' | 'failed'>('idle');
+  const needsRest = $derived(!won && clicks > 0);
   function showBest(): void {
     const t = task;
     bestState = 'loading';
+    data.shortest(t.id)
+      .then((p) => {
+        if (task !== t) return;
+        whole = p;
+        bestState = 'idle';
+        if (needsRest) showRest();
+      })
+      .catch(() => {
+        if (task === t) bestState = 'failed';
+      });
+  }
+  function showRest(): void {
+    const t = task;
+    restState = 'loading';
     data.reverseGraph()
       .then((rev) => {
         if (task !== t) return;
-        best = { whole: shortestPath(rev, t.start, t.target)!, rest: won ? null : shortestPath(rev, path[path.length - 1], t.target, path) };
-        bestState = 'idle';
+        rest = shortestPath(rev, path[path.length - 1], t.target, path);
+        restState = 'idle';
       })
-      .catch(() => (bestState = 'failed'));
+      .catch(() => {
+        if (task === t) restState = 'failed';
+      });
   }
 
   const agentRuns: RunId[] = ['ppo0', 'ppo1', 'ppo2', 'n4'];
@@ -95,16 +119,20 @@
   <p class="spl-note">SPL: kazanılan oyunda en kısa yol ÷ tık sayısı (en çok 1), kayıpta 0.{#if hints > 0}{' '}Ajanlar kalan uzaklığı hiç görmedi; ipucu yalnız sana açıktı.{/if}</p>
 
   <section class="best" aria-label="En kısa yol" aria-live="polite">
-    {#if best}
-      <h3>En kısa yol <span class="res">{best.whole.length - 1} tık</span></h3>
-      <RouteChain path={best.whole} {titles} head={9} tail={9} />
-      {#if won && clicks === best.whole.length - 1}<p class="note">Sen de en kısa sayıda tıkla ulaştın.</p>{/if}
-      {#if !won && clicks > 0}
-        {#if best.rest}
-          <h3 class="from">Kaldığın yerden <span class="res">{best.rest.length - 1} tık</span></h3>
-          <RouteChain path={best.rest} {titles} head={9} tail={9} />
-        {:else}
+    {#if whole}
+      <h3>En kısa yol <span class="res">{whole.length - 1} tık</span></h3>
+      <RouteChain path={whole} {titles} head={9} tail={9} />
+      {#if won && clicks === whole.length - 1}<p class="note">Sen de en kısa sayıda tıkla ulaştın.</p>{/if}
+      {#if needsRest}
+        {#if rest}
+          <h3 class="from">Kaldığın yerden <span class="res">{rest.length - 1} tık</span></h3>
+          <RouteChain path={rest} {titles} head={9} tail={9} />
+        {:else if rest === null}
           <p class="note">Ziyaret ettiğin sayfalar kapandığı için kaldığın yerden hedefe yol kalmamıştı.</p>
+        {:else if restState === 'failed'}
+          <p class="note"><button class="btn" onclick={showRest}>Kaldığın yerden yolu yeniden ara</button></p>
+        {:else}
+          <p class="note">Kaldığın yerden en kısa yol aranıyor…</p>
         {/if}
       {/if}
       <p class="note">Aynı uzunlukta başka yollar da olabilir.</p>

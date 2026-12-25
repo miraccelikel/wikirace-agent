@@ -57,6 +57,19 @@ def cmd_tasks(out: Path) -> None:
                        {"selection": source(nav_root() / version / file, _root())}))
 
 
+def cmd_shortest(out: Path) -> None:
+    from data.trwiki_graph import SUBGRAPH_PATH
+    from nav_sets import ACTIVE, nav_root
+    from wikirace.export.tasks import export_shortest
+
+    sel = _selection()
+    graph, _ = _graph()
+    version, file = ACTIVE["selection"]
+    print(export_shortest(graph, sel["starts"], sel["targets"], sel["d0"], out,
+                          {"selection": source(nav_root() / version / file, _root()),
+                           "subgraph": source(SUBGRAPH_PATH, _root())}))
+
+
 def cmd_content(out: Path) -> None:
     from wikirace.export.content import export_content
 
@@ -159,8 +172,8 @@ def cmd_results(out: Path) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m wikirace.export")
-    parser.add_argument("command", choices=("graph", "tasks", "content", "infobox", "replay", "validate", "agents",
-                                            "results", "manifest"))
+    parser.add_argument("command", choices=("graph", "tasks", "shortest", "content", "infobox", "replay", "validate",
+                                            "agents", "results", "manifest"))
     parser.add_argument("run", nargs="?", choices=tuple(RUNS))
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--out", type=Path, default=None)
@@ -174,8 +187,9 @@ def main(argv: list[str] | None = None) -> None:
         m = build_manifest(out)
         print(f"{len(m['files'])} files, {m['total_bytes'] / 1e6:.1f} MB")
     else:
-        {"graph": cmd_graph, "tasks": cmd_tasks, "content": cmd_content, "infobox": cmd_infobox,
-         "validate": cmd_validate, "agents": cmd_agents, "results": cmd_results}[args.command](out)
+        {"graph": cmd_graph, "tasks": cmd_tasks, "shortest": cmd_shortest, "content": cmd_content,
+         "infobox": cmd_infobox, "validate": cmd_validate, "agents": cmd_agents,
+         "results": cmd_results}[args.command](out)
 
 
 if __name__ == "__main__":

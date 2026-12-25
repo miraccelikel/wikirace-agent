@@ -14,10 +14,12 @@
   import { data } from '../lib/data';
   import { pageLinks } from '../lib/data/source';
   import type { Page, Task } from '../lib/data/types';
+  import { Clock } from '../lib/clock';
   import { stepsLeft } from '../lib/graph';
   import { BUDGET, PlayerGame, type Status } from '../lib/game';
   import { runName, RUNS } from '../lib/names';
   import { href } from '../lib/router.svelte';
+  import { intent, warmTask } from '../lib/warm';
   import { untrack } from 'svelte';
 
   let { task }: { task: number | null } = $props();
@@ -29,6 +31,11 @@
 
   $effect(() => {
     void attempt;
+    // The first page is asked for as soon as the task is known, before the titles are there.
+    data.tasks().then((ts) => {
+      const t = untrack(() => task);
+      if (t !== null && ts[t]) warmTask('oyna', ts[t]);
+    }).catch(() => {});
     Promise.all([data.titles(), data.tasks()])
       .then(([t, ts]) => {
         titles = t;
@@ -54,6 +61,7 @@
   let loading = $state(false);
   let pageFailed = $state(false); // the open page could not be downloaded; the game waits for it
   let ending = $state(false); // "Oyunu bitir" was pressed and asks to be confirmed
+  const clock = new Clock(); // counts only while a page is there to be read
   let timer: ReturnType<typeof setInterval> | undefined;
 
   // The hint: fewest clicks left from the open page. Computed only when the player asks, for that page only.
@@ -78,6 +86,8 @@
   const hintShown = $derived(hint && hint.node === path[path.length - 1] ? hint : null);
 
   function stopTimer(): void {
+    clock.pause();
+    seconds = clock.seconds;
     clearInterval(timer);
     timer = undefined;
   }
@@ -85,6 +95,7 @@
   async function open(node: number): Promise<void> {
     loading = true;
     pageFailed = false;
+    clock.pause();
     try {
       const p = await data.page(node);
       if (!game || game.current !== node) return;
@@ -92,16 +103,18 @@
       game.opened(pageLinks(p));
       status = game.status;
       if (status !== 'playing') stopTimer();
+      else clock.run();
       window.scrollTo({ top: 0 });
     } catch {
       if (game?.current === node) pageFailed = true;
     } finally {
-      loading = false;
+      if (!game || game.current === node) loading = false;
     }
   }
 
   function begin(t: Task): void {
     stopTimer();
+    clock.reset();
     game = new PlayerGame(t.start, t.target);
     path = [...game.path];
     status = game.status;
@@ -113,7 +126,7 @@
     hintState = 'idle';
     description = '';
     data.page(t.target).then((p) => (description = firstSentence(p))).catch(() => (description = ''));
-    timer = setInterval(() => (seconds += 1), 1000);
+    timer = setInterval(() => (seconds = clock.seconds), 200);
     open(t.start);
   }
 
@@ -194,6 +207,7 @@
       <button class="btn" onclick={() => current && begin(current)}>Baştan başla</button>
     </div>
   </section>
+  {#if loading && page}<div class="progress" role="progressbar" aria-label="Sayfa yükleniyor"></div>{/if}
   <p class="sr-only" role="status">{hintShown ? hintText(hintShown.left) : hintState === 'failed' ? 'İpucu yüklenemedi' : ''}</p>
 
   <div class="layout">
@@ -232,6 +246,7 @@
         <ul>
           <li>Yalnız sayfadaki bağlantılara tıkla; geri dönüş yok.</li>
           <li>Ziyaret ettiğin sayfalara giden bağlantılar Vikipedi'deki gibi mor ve kapalı.</li>
+          <li>Süre yalnız sayfa açıkken işler; sayfa yüklenirken durur.</li>
           <li>En çok {BUDGET} tık. Bağlantısı kalmayan sayfada oyun biter.</li>
           <li>Gri bağlantılar oyun grafında yok, tıklanamaz.</li>
           <li>Takılırsan <b>İpucu</b>, bulunduğun sayfadan hedefe en az kaç tık kaldığını söyler. Kaç kez kullandığın oyun sonunda yazar.</li>
@@ -248,7 +263,7 @@
   {#if hintShown}
     <span class="hint shown">{@render bulb()}{hintText(hintShown.left)}</span>
   {:else}
-    <button class="hint" onclick={askHint} disabled={hintState === 'loading' || loading} title="Bulunduğun sayfadan hedefe en az kaç tık kaldığını gösterir">
+    <button class="hint" onclick={askHint} {@attach intent(() => void data.reverseGraph().catch(() => {}))} disabled={hintState === 'loading' || loading} title="Bulunduğun sayfadan hedefe en az kaç tık kaldığını gösterir">
       {@render bulb()}{hintState === 'loading' ? 'Hesaplanıyor…' : hintState === 'failed' ? 'Yüklenemedi, yeniden dene' : 'İpucu: kaç tık kaldı?'}</button>
   {/if}
 {/snippet}
@@ -265,6 +280,12 @@
 {/snippet}
 
 <style>
+  /* Shown only when the next page takes longer than a moment. */
+  .progress { position: fixed; inset: 0 0 auto; height: 3px; z-index: 30; overflow: hidden; opacity: 0; animation: appear 0.1s 0.25s forwards; }
+  .progress::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--accent); animation: slide 1.1s ease-in-out infinite; }
+  @keyframes appear { to { opacity: 1; } }
+  @keyframes slide { from { left: -40%; } to { left: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .progress::after { width: 100%; animation: none; } }
   .loading { color: var(--muted); }
   .error { padding: 1rem 1.2rem; color: var(--fail); }
   .taskbar { display: grid; grid-template-columns: auto 1fr auto; gap: 1.5rem; align-items: center; padding: 0.9rem 1.4rem; margin-bottom: 1rem; }

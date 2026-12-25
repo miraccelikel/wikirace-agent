@@ -6,6 +6,7 @@ import type { Page } from '../src/lib/data/types';
 import { BUDGET, PlayerGame } from '../src/lib/game';
 import { FAMILY_NAMES, REASON_NAMES, runName, RUNS } from '../src/lib/names';
 import { parseHash } from '../src/lib/router.svelte';
+import { pageFile } from '../src/lib/data/layout';
 import { diskFetcher } from './helpers';
 
 describe('paragraphs', () => {
@@ -74,7 +75,7 @@ describe('static data layer on the exported files', () => {
   });
 
   it('keeps every distance out of the files the play screen loads', async () => {
-    const files = ['tasks/play.json.gz', 'graph/titles.json.gz', 'routes/r047.json.gz', 'content/p0000.json.gz', 'content/p0853.json.gz'];
+    const files = ['tasks/play.json.gz', 'graph/titles.json.gz', 'routes/r047.json.gz', pageFile(0), pageFile(27296)];
     for (const f of files) {
       const text = new TextDecoder().decode(await gunzip(await diskFetcher(f)));
       expect(text, f).not.toMatch(/"(d|dk|d0|nc)":/);

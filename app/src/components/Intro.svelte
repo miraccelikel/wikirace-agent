@@ -4,6 +4,7 @@
   import type { Route, Task } from '../lib/data/types';
   import { href } from '../lib/router.svelte';
   import { drawStarters } from '../lib/starters';
+  import { intent, warmPages, warmTask } from '../lib/warm';
 
   let { tasks, titles }: { tasks: Task[]; titles: string[] } = $props();
 
@@ -12,6 +13,7 @@
     void draw;
     return drawStarters(tasks);
   });
+  $effect(() => warmPages(starters.map((t) => t.start))); // so that the game opens at once
 
   // Success of the PPO agent in the final test, as recorded in the summary file; the sentence is left out without it.
   let agent = $state<{ success: number; tasks: number } | null>(null);
@@ -59,7 +61,7 @@
   </div>
   <ul>
     {#each starters as t (t.id)}
-      <li><a href={href('oyna', t.id)}><span class="pair"><span>{titles[t.start]}</span> <span class="arrow" aria-hidden="true">→</span>
+      <li><a href={href('oyna', t.id)} {@attach intent(() => warmTask('oyna', t))}><span class="pair"><span>{titles[t.start]}</span> <span class="arrow" aria-hidden="true">→</span>
         <span class="target">{titles[t.target]}</span></span><span class="d">{t.group} tık</span></a></li>
     {/each}
   </ul>

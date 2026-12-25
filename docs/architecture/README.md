@@ -50,7 +50,7 @@ Kayıpta da yol korunur. Arayüz en kısa yolu hesaplamaz.
 | `src/wikirace/inference` | Uygulamanın kullandığı Navigator, Result ve model kayıtları |
 | `src/wikirace/trace.py` | Bir oyunun karar izi: her kararda 10 aday, puanlar, iki öneri ve seçim. Dışa aktarma ve ileride canlı oyun servisi aynı işlevi çağırır |
 | `src/wikirace/export` | Sunum uygulamasının verisi: graf, makale metni, seçim görevleri, ajan oyunları, özet sonuçlar ve doğrulama |
-| `app/` | Statik sunum uygulaması (Vite, TypeScript, Svelte): Oyna, İzle, Karşılaştır, Sonuçlar |
+| `app/` | Statik sunum uygulaması (Vite, TypeScript, Svelte): Oyna, İzle, Karşılaştır, Sonuçlar, Araştırma |
 | `src/data` ve `src/learning_steps` | Veri hazırlama ve öğretici deneyler |
 | `src/nav_env.py`, `graph.py`, `nav_rankers.py` | Sürümlenmiş motor ve sıralama kodu |
 | `src/nav_gym.py`, `nav_ppo.py`, `training.py` | Eğitim ortamı, PPO ve mesafe modelleri |
@@ -64,15 +64,17 @@ Eski `python -m` komutlarında modül adları korunur. Eski test yolları için 
 
 Uygulama sunucusuz çalışır; tarayıcı yalnız `app/public/data` altındaki gzip'li dosyaları okur.
 Bu dosyalar `python -m wikirace.export <aşama>` ile yerel kayıtlardan üretilir (`PYTHONPATH=src`).
-Aşamalar `graph`, `tasks`, `content`, `infobox`, `replay`, `validate`, `agents`, `results` ve `manifest` sırasıyla çalışır.
+Aşamalar `graph`, `tasks`, `shortest`, `content`, `infobox`, `replay`, `validate`, `agents`, `results` ve `manifest` sırasıyla çalışır.
 Bütün görevler seçim kümesinden gelir; teyit, test ve arşiv kümeleri açılmaz.
 
 - **Yeniden oynatma ve doğrulama.** Sıralayıcıya uyan ajan, denetimli seçici ve PPO'nun üç tohumu `Navigator` ile
   yeniden oynatılır. Sonuçları mevcut seçim kayıtlarıyla birebir karşılaştırılır; tek uyuşmazlık dışa aktarmayı durdurur.
   Ek etiketli seçici, taklit ağacı ve DAgger seçicisi kendi kayıt dosyalarından alınır.
 - **Uzaklık ayrımı.** Oyna ekranının yüklediği dosyalarda (`tasks/play`, `routes`, `content`, `infobox`, `graph`) gerçek
-  uzaklık yoktur. Uzaklıklar yalnız `watch/` altında durur. İpucu ve en kısa yol,
+  uzaklık yoktur. Uzaklıklar ve en kısa yollar yalnız `watch/` altında durur; oyun bitince okunur. İpucu,
   oyuncu istediğinde bağlantı grafından tarayıcıda hesaplanır.
+- **Küçük dosyalar.** Derleme, `content`, `infobox` ve `watch` parçalarını sitede `pages/` ve `games/` altındaki küçük
+  dosyalara böler (`app/tools/split.ts`); depodaki veri değişmez.
 - **Bilgi kutusu.** Girişteki ilk bilgi kutusu şablonu dökümün ham metninden satır satır yeniden kurulur.
   MediaWiki çalıştırılmadığı için görseller yoktur, alan adları parametre adlarıdır; sık kullanılan tarih, bayrak,
   liste ve evlilik şablonları açılır, diğer iç içe şablonlar makale metnindeki gibi düşer.
